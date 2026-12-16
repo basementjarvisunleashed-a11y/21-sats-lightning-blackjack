@@ -98,6 +98,12 @@
   .lb td,.lb th{padding:4px 6px;text-align:right}
   .lb td:first-child,.lb th:first-child{text-align:left;word-break:break-all}
   footer{text-align:center;color:var(--muted);margin-top:22px;font-style:italic}
+  .gamename{text-align:center;font-size:30px;font-weight:bold;color:var(--gold2);letter-spacing:.5px;margin:4px 0 2px}
+  .gamesub{text-align:center;color:#cfe8d8;font-size:13px;margin-bottom:8px;word-break:break-all}
+  .hash{cursor:pointer;color:var(--ice);word-break:break-all}
+  .hash:hover{color:var(--gold2)}
+  .pass{color:#4ade80;font-weight:bold}.failc{color:var(--red);font-weight:bold}
+  .proofrow{border-top:1px solid #24466e;padding:6px 0;font-size:13px}
 </style>
 </head>
 <body>
@@ -117,6 +123,8 @@
   </header>
 
   <div class="table">
+    <div class="gamename" id="gameName">Block &hellip; &middot; Round &hellip;</div>
+    <div class="gamesub" id="gameSub">Every game is named after the Bitcoin block height it starts at.</div>
     <div class="seat-label">Dealer</div>
     <div class="hand" id="dealerHand"></div>
     <div class="score" id="dealerScore"></div>
@@ -158,6 +166,7 @@
         <li>Table limits: 21 to 21,000 sats a hand.</li>
         <li><b>Tips + Wall of Fame:</b> tip seated players 1-21,000 sats; top tippers are enshrined. <b>Waitlist:</b> priority by hands played, not arrival.</li>
         <li><b>Rail betting:</b> guests bet on seated players before the deal - win/lose 1.9x, blackjack 9x, bust 3.5x (total return). Push refunds win/lose. Main game only; side bets and insurance do not count.</li>
+        <li><b>v7 PROOF:</b> every deck, hand and payment is SHA-256 hash-chained and public. Games are named after the Bitcoin block height. Add your client seed during betting to mix your entropy into the shuffle.</li>
       </ul>
       <div class="fair" id="fairBox">Provably fair shoe: preparing commitment&hellip;</div>
     </div>
@@ -246,16 +255,35 @@
     <div id="posts" class="fair">Loading&hellip;</div>
   </div>
   <div class="panel" style="margin-top:14px">
+    <h2>Proof &mdash; SHA-256 everything, visible to everyone</h2>
+    <div class="fair">No login needed: table, dealer, players, guests and viewers all see the same proof.
+    The shoe seed is committed (SHA-256) before any entropy exists; your client seed + the Bitcoin block hash
+    are mixed in at the deal; the deck hash is fixed before the first card; seed and full deck are revealed at
+    reshuffle. Every hand and every payment is hash-chained to the one before it. Click any hash to copy it.</div>
+    <p><label>Your client seed (public, mixed into the shuffle)
+      <input id="entropySeed" type="text" maxlength="128" size="30" placeholder="any words you like"></label>
+      <button id="entropyBtn" type="button">Contribute entropy</button></p>
+    <p><button id="verifyChainBtn" type="button">Verify hand + payment chains</button>
+       <button id="verifyDeckBtn" type="button">Verify previous shoe deck</button>
+       <span id="verifyResult"></span></p>
+    <div id="proofBox" class="fair">Loading proof&hellip;</div>
+    <h3>Recent hands (hash-chained)</h3>
+    <div id="proofHands" class="fair">Loading&hellip;</div>
+    <h3>Recent payments (hash-chained)</h3>
+    <div id="proofPayments" class="fair">Loading&hellip;</div>
+  </div>
+  <div class="panel" style="margin-top:14px">
     <h2>Ledger</h2>
     <div id="history" class="fair">Loading&hellip;</div>
   </div>
 
-  <footer>One coin, one table, twenty-one. Open source (MIT) - Bitcoin only, sats only - run your own private game. <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">Source</a>. @basementjarvisu &middot; basementjarvisunleashed@gmail.com</footer>
+  <footer>One coin, one table, twenty-one. v7 PROOF: SHA-256 decks, hands and payments, games named by block height. Open source (MIT) - Bitcoin only, sats only - run your own private game. <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">Source</a>. @basementjarvisu &middot; basementjarvisunleashed@gmail.com</footer>
 </div>
 
 <script>
 'use strict';
-// 21 Sats v6 frontend: thin client. The server deals, escrows and settles.
+// 21 Sats v7 PROOF frontend: thin client. The server deals, escrows and
+// settles; proof is public at /api/proof for every viewer.
 var CHIP_VALUES = [21,100,500,1000,2100];
 var selectedBet = 100, currency = 'play', S = null, depositHash = null, pollTimer = null;
 
@@ -288,6 +316,13 @@ function cardHtml(c){
 
 function render(){
   if (!S) return;
+  if (S.game){
+    el('gameName').textContent = S.game.name;
+    el('gameSub').textContent = S.game.slug +
+      (S.game.block_hash ? ' · block hash ' + S.game.block_hash : ' · block hash unavailable') +
+      (S.game.started_at ? ' · started ' + S.game.started_at : ' · betting open') +
+      ' · shoe ' + (S.game.shoe_id||'');
+  }
   el('dealerHand').innerHTML = S.dealer.map(cardHtml).join('');
   el('dealerScore').innerHTML = S.dealer.length
     ? ((S.phase==='player'||S.phase==='insurance') ? 'Showing <b>'+S.dealer_score+'</b>'
@@ -364,10 +399,12 @@ function render(){
       (fm.mock ? ' &middot; <b>MOCK MODE (tests only)</b>' : '')
     : '<span class="locked">Fedimint rail disabled by the operator.</span>';
 
-  el('fairBox').innerHTML = 'Provably fair shoe, committed server-side before dealing.<br>' +
-    'SHA-256 commitment: <code>'+S.shoe.commitment.slice(0,32)+'&hellip;</code>' +
+  el('fairBox').innerHTML = 'Provably fair shoe (v7 PROOF): seed committed before entropy, ' +
+    'client seeds + block hash mixed at the deal, deck hash fixed before the first card.<br>' +
+    'Shoe <code>'+esc(S.shoe.shoe_id||'')+'</code> SHA-256 commitment: <code>'+S.shoe.commitment+'</code><br>' +
+    'Deck commitment: <code>'+(S.shoe.deck_commitment||'not finalized yet - contribute entropy during betting')+'</code>' +
     (S.shoe.previous_seed ? '<br>Previous shoe seed revealed: <code>'+S.shoe.previous_seed+'</code>'
-                          : '<br>Seed is revealed when the shoe is reshuffled.');
+                          : '<br>Seed and full deck are revealed when the shoe is reshuffled.');
   renderControls();
   renderRail();
 }
@@ -844,6 +881,76 @@ el('waitlistLeave').onclick=function(){
     'X-Guest-Token':window.localStorage.getItem('bj_guest_token')||''}})
     .then(function(){ refresh(); });
 };
+function hashHtml(h){ return h ? '<code class="hash" title="click to copy" data-hash="'+esc(h)+'">'+esc(h.slice(0,20))+'&hellip;</code>' : '<code>none</code>'; }
+function wireHashes(box){
+  Array.prototype.forEach.call(box.querySelectorAll('[data-hash]'),function(n){
+    n.onclick=function(){ if (navigator.clipboard) navigator.clipboard.writeText(n.getAttribute('data-hash'));
+      el('verifyResult').textContent='Hash copied.'; };
+  });
+}
+var PROOF=null;
+function loadProof(){
+  return fetch('/api/proof').then(function(r){return r.json();}).then(function(p){
+    PROOF=p;
+    var g=p.game, sh=p.shoe, en=sh.entropy||{};
+    el('proofBox').innerHTML =
+      '<div class="proofrow"><b>'+esc(g.name)+'</b> ('+esc(g.slug)+') &middot; block height '+
+        (g.block_height===null?'unavailable':fmt(g.block_height))+' &middot; '+(g.started_at||'betting open')+
+        '<br>Block hash: '+hashHtml(g.block_hash)+'</div>'+
+      '<div class="proofrow">Shoe <b>'+esc(sh.shoe_id)+'</b> &middot; '+fmt(sh.cards_left)+' cards left &middot; '+
+        (sh.finalized?'finalized':'collecting entropy')+
+        '<br>Server-seed commitment (published before entropy): '+hashHtml(sh.commitment)+
+        '<br>Deck commitment (fixed before first card): '+hashHtml(sh.deck_commitment)+
+        '<br>Entropy transcript: '+fmt(en.client_seed_count||0)+' client seed(s)'+
+        ((en.client_seeds||[]).map(function(e){return '<br>&middot; '+esc(e.label)+': <code>'+esc(e.seed)+'</code> '+hashHtml(e.seed_hash);}).join(''))+
+        '<br>'+esc(en.note||'')+'</div>'+
+      '<div class="proofrow">Hand chain head ('+fmt(p.chains.hands.count)+' hands): '+hashHtml(p.chains.hands.head)+
+        '<br>Payment chain head ('+fmt(p.chains.payments.count)+' entries): '+hashHtml(p.chains.payments.head)+'</div>'+
+      (sh.previous?'<div class="proofrow">Previous shoe <b>'+esc(sh.previous.shoe_id)+'</b> revealed: server seed '+
+        hashHtml(sh.previous.server_seed)+'<br>Deck commitment: '+hashHtml(sh.previous.deck_commitment)+
+        ' &middot; '+fmt((sh.previous.deck||[]).length)+' cards in revealed deck. Press Verify previous shoe deck.</div>':'');
+    el('proofHands').innerHTML=(p.recent_hands||[]).map(function(h){
+      return '<div class="proofrow">#'+h.id+' '+esc(h.round_name||'pre-v7')+' &middot; block '+
+        (h.block_height===null?'n/a':fmt(h.block_height))+' &middot; '+esc(h.at)+' &middot; '+esc(h.player)+
+        ' bet '+fmt(h.bet)+' net '+(h.net>0?'+':'')+fmt(h.net)+' '+h.currency+' sats'+(h.backfilled?' (backfilled)':'')+
+        '<br>hand_hash '+hashHtml(h.hand_hash)+'<br>prev '+hashHtml(h.prev_hash)+'</div>';
+    }).join('')||'No hands yet.';
+    el('proofPayments').innerHTML=(p.recent_payments||[]).map(function(x){
+      return '<div class="proofrow">#'+x.id+' '+esc(x.round_name||'pre-v7')+' &middot; block '+
+        (x.block_height===null?'n/a':fmt(x.block_height))+' &middot; '+esc(x.at)+' &middot; '+esc(x.player)+
+        ' '+(x.delta>0?'+':'')+fmt(x.delta)+' '+x.currency+' sats &middot; '+esc(x.reason)+(x.backfilled?' (backfilled)':'')+
+        '<br>entry_hash '+hashHtml(x.entry_hash)+'<br>prev '+hashHtml(x.prev_hash)+'</div>';
+    }).join('')||'No payments yet.';
+    wireHashes(el('proofBox')); wireHashes(el('proofHands')); wireHashes(el('proofPayments'));
+  }).catch(function(e){ el('proofBox').textContent='Proof unavailable: '+e.message; });
+}
+el('entropyBtn').onclick=function(){
+  api('/api/entropy',{seed:el('entropySeed').value}).then(function(r){
+    el('verifyResult').innerHTML='<span class="pass">Entropy in.</span> Your seed hash '+esc(r.your_seed_hash.slice(0,20))+'&hellip;';
+    loadProof(); refresh();
+  }).catch(function(e){ el('verifyResult').innerHTML='<span class="failc">'+esc(e.message)+'</span>'; });
+};
+el('verifyChainBtn').onclick=function(){
+  fetch('/api/proof/verify-chain').then(function(r){return r.json();}).then(function(v){
+    el('verifyResult').innerHTML = v.ok
+      ? '<span class="pass">PASS</span> '+fmt(v.hands.count)+' hands + '+fmt(v.payments.count)+' payments recomputed, chains intact.'
+      : '<span class="failc">FAIL</span> broken at '+(v.hands.ok?'payment #'+v.payments.broken_at:'hand #'+v.hands.broken_at);
+    loadProof();
+  }).catch(fail);
+};
+el('verifyDeckBtn').onclick=function(){
+  var prev=PROOF&&PROOF.shoe&&PROOF.shoe.previous;
+  if (!prev){ el('verifyResult').textContent='No previous shoe revealed yet - verification opens at the first reshuffle.'; return; }
+  api('/api/proof/verify',{server_seed:prev.server_seed,
+    client_seeds:(prev.client_seeds||[]).map(function(e){return e.seed;}),
+    block:prev.block_entropy, shoe_id:prev.shoe_id,
+    expected_deck_commitment:prev.deck_commitment,
+    expected_commitment:prev.commitment}).then(function(v){
+    el('verifyResult').innerHTML=(v.matches&&v.commitment_matches)
+      ? '<span class="pass">PASS</span> previous deck recomputed from revealed seed + client seeds + block: hashes match.'
+      : '<span class="failc">FAIL</span> recomputed deck does not match the commitment.';
+  }).catch(fail);
+};
 function ensureGuestToken(){
   if (window.localStorage.getItem('bj_session') ||
       window.localStorage.getItem('bj_guest_token')) return Promise.resolve();
@@ -851,10 +958,10 @@ function ensureGuestToken(){
     window.localStorage.setItem('bj_guest_token', r.guest_token);
   }).catch(function(){});
 }
-ensureGuestToken().then(function(){ refresh().then(function(){ loadHistory(); loadChat(); loadLeaderboard(); loadPosts(); }).catch(function(e){
+ensureGuestToken().then(function(){ refresh().then(function(){ loadHistory(); loadChat(); loadLeaderboard(); loadPosts(); loadProof(); }).catch(function(e){
   el('message').textContent='Game server unreachable: '+e.message+' - is the blackjack container running?';
 }); });
-setInterval(function(){ refresh(); loadChat(); }, 3000);
+setInterval(function(){ refresh(); loadChat(); loadProof(); }, 5000);
 setInterval(function(){ loadLeaderboard(); loadPosts(); }, 15000);
 
 </script>

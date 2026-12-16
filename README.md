@@ -136,6 +136,17 @@ total hands played, then account age, decides who sits next.
 See [docs/TRANSPARENCY.md](docs/TRANSPARENCY.md) and
 [docs/VERSIONS.md](docs/VERSIONS.md).
 
+## Proof (v7) — don't trust, verify
+
+Every deck is committed by SHA-256 before the first card and revealed at
+reshuffle. Shuffle entropy mixes the server seed commitment, player/guest
+contributions and the Bitcoin block hash. Every hand and every payment is
+SHA-256 hash-chained to the one before it, publicly verifiable in one
+click. Every game is named after its block height — `Block 980,450 ·
+Round 3` — with timestamp and block hash stamped on all history. The
+Proof panel is open to the table, the dealer, players, guests and
+viewers alike. See `GET /api/proof`.
+
 ## How it works
 
 - **Server-authoritative:** cards, escrow, balances and settlement are
@@ -175,7 +186,7 @@ python3 tests/test_server.py      # integration: multiplayer, cashier, Cashu/Fed
 python3 tests/test_scenarios.py   # rigged-shoe: blackjack, insurance, split+double, soft 17, bust
 ```
 
-59 tests, all passing. The cashier is tested against a mock LNbits; no real
+66 tests, all passing. The cashier is tested against a mock LNbits; no real
 sats move in tests.
 
 ## Offline spare

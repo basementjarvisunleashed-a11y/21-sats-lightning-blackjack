@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-21 Sats - Lightning Blackjack v6 server.
+21 Sats - Lightning Blackjack v7 server (PROOF).
 
 Open-source, self-hosted private table. Run it on your own machine or
 server, invite who you like, keep it private with TABLE_ACCESS_CODE.
@@ -26,6 +26,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from xml.sax.saxutils import escape as xml_escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -71,6 +72,14 @@ TABLE_NAME = os.environ.get("TABLE_NAME", "21 Sats")
 SOURCE_URL = os.environ.get(
     "SOURCE_URL",
     "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack")
+# v7 PROOF: Bitcoin tip for round naming/stamping. Point BLOCK_TIP_URL at
+# your own mempool instance (e.g. http://localhost/api) to self-verify.
+# Endpoints used: {BLOCK_TIP_URL}/blocks/tip/height and .../tip/hash.
+# BLOCK_TIP_URL="" disables fetching (height reported honestly as null).
+# BLOCK_TIP_HEIGHT / BLOCK_TIP_HASH env override = test hook / offline pin.
+BLOCK_TIP_URL = os.environ.get("BLOCK_TIP_URL", "https://mempool.space/api").rstrip("/")
+BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
+VERSION = 7
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
     X_HANDLE = "@" + X_HANDLE
@@ -98,6 +107,200 @@ RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 
 LOCK = threading.RLock()
 
+# --------------------------------------------------------------------------
+# v7 PROOF core: SHA-256 everything, visible to everyone.
+#
+# Deck algorithm (exact, so anyone can recompute):
+#   canonical deck = 6 decks; each deck suits [spade, heart, diamond, club],
+#     ranks A,2..10,J,Q,K; card code = rank+suit, e.g. "A\u2660", "10\u2665".
+#   server_seed = secrets.token_hex(32); commitment = sha256(server_seed)
+#     published BEFORE any entropy is collected or card dealt.
+#   client seeds: each contributor's raw seed is hashed sha256(seed);
+#     sorted seed-hashes enter the mix (order of arrival cannot matter).
+#   block entropy: Bitcoin tip block hash at round start (height if the
+#     hash is unavailable, the literal "unavailable" if neither is).
+#   final_seed = sha256(server_seed + "|" + ",".join(sorted client
+#     seed-hashes) + "|" + block + "|" + shoe_id)   [hex strings, utf-8]
+#   shuffle: Fisher-Yates with random.Random(int(final_seed, 16)):
+#     for i from len(deck)-1 down to 1: j = rng.randrange(i+1); swap i,j.
+#   Cards are drawn by popping from the END of the shuffled list, so the
+#     first card dealt is deck[-1].
+#   deck_commitment = sha256(canonical_json(deck codes) + final_seed),
+#     fixed and published before the first card of the shoe is drawn.
+#   At reshuffle the server seed, client seeds, block and full ordered
+#     deck are revealed; anyone recomputes final_seed, shuffle and hashes.
+#
+# Honest limit: a server could grind server seeds BEFORE publishing the
+# commitment. It cannot grind against the client seeds or the block hash,
+# because neither exists/is known when the commitment is published - that
+# is exactly why both are mixed in. Viewers should record the commitment
+# (it is also published to Nostr when relays are configured).
+#
+# Hand/payment chains: every settled hand and every ledger entry carries
+# prev_hash + hash = sha256(canonical_json(public fields incl. prev_hash)).
+# Canonical JSON = json.dumps(obj, sort_keys=True, separators=(",",":"),
+# ensure_ascii=False). Genesis prev_hash is 64 zeroes.
+# --------------------------------------------------------------------------
+GENESIS_HASH = "0" * 64
+CUT_CARD = 78  # reshuffle when fewer than this many cards remain (75% dealt)
+
+
+def sha256_hex(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def canonical_json(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False)
+
+
+def canonical_hash(obj):
+    return sha256_hex(canonical_json(obj))
+
+
+def iso_ts(ts):
+    if ts is None:
+        return None
+    return datetime.fromtimestamp(int(ts), timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+
+
+def card_code(card):
+    return f"{card['rank']}{card['suit']}"
+
+
+def canonical_deck():
+    return [{"rank": r, "suit": s, "red": red}
+            for _ in range(6) for (s, red) in SUITS for r in RANKS]
+
+
+def shuffle_deck(final_seed):
+    deck = canonical_deck()
+    rng = random.Random(int(final_seed, 16))
+    for i in range(len(deck) - 1, 0, -1):
+        j = rng.randrange(i + 1)
+        deck[i], deck[j] = deck[j], deck[i]
+    return deck
+
+
+def derive_final_seed(server_seed, client_seed_hashes, block, shoe_id):
+    return sha256_hex("|".join(
+        [server_seed, ",".join(sorted(client_seed_hashes)),
+         str(block), shoe_id]))
+
+
+def deck_commitment_for(deck, final_seed):
+    return sha256_hex(canonical_json([card_code(c) for c in deck])
+                      + final_seed)
+
+
+def verify_deck_proof(server_seed, client_seeds, block, shoe_id,
+                      client_seed_hashes=None):
+    """Recompute a shoe from revealed material. client_seeds are raw
+    contributor seeds; or pass client_seed_hashes directly."""
+    if client_seed_hashes is None:
+        client_seed_hashes = [sha256_hex(s) for s in (client_seeds or [])]
+    final_seed = derive_final_seed(server_seed, client_seed_hashes,
+                                   block, shoe_id)
+    deck = shuffle_deck(final_seed)
+    return {
+        "shoe_id": shoe_id,
+        "commitment": sha256_hex(server_seed),
+        "client_seed_hashes": sorted(client_seed_hashes),
+        "block": str(block),
+        "final_seed": final_seed,
+        "deck_commitment": deck_commitment_for(deck, final_seed),
+        "deck": [card_code(c) for c in deck],
+        "first_cards_dealt": [card_code(c) for c in reversed(deck[-12:])],
+        "algorithm": ("final_seed=sha256(server_seed|sorted client "
+                      "seed-hashes|block|shoe_id); Fisher-Yates "
+                      "random.Random(int(final_seed,16)).randrange; "
+                      "draw pops from end"),
+    }
+
+
+# --- Bitcoin block tip (height + hash), cached, honest on failure --------
+_BLOCK_TIP_CACHE = {"at": 0.0, "value": None, "key": None}
+
+
+def fetch_block_tip():
+    """Return {height, hash, source} - height/hash None when unavailable.
+    Never fabricates a height."""
+    override_h = os.environ.get("BLOCK_TIP_HEIGHT", "")
+    override_hash = os.environ.get("BLOCK_TIP_HASH", "")
+    if override_h or override_hash:
+        try:
+            height = int(override_h) if override_h else None
+        except ValueError:
+            height = None
+        return {"height": height, "hash": override_hash or None,
+                "source": "env-override"}
+    if not BLOCK_TIP_URL:
+        return {"height": None, "hash": None, "source": "disabled"}
+    now = time.time()
+    cache = _BLOCK_TIP_CACHE
+    if cache["value"] is not None and cache["key"] == BLOCK_TIP_URL:
+        ttl = 30 if cache["value"]["height"] is not None else 10
+        if now - cache["at"] < ttl:
+            return cache["value"]
+    height = block_hash = None
+    try:
+        req = urllib.request.Request(
+            BLOCK_TIP_URL + "/blocks/tip/height",
+            headers={"User-Agent": "21sats-blackjack/7"})
+        with urllib.request.urlopen(req, timeout=BLOCK_TIP_TIMEOUT) as r:
+            height = int(r.read().decode().strip())
+    except Exception:
+        height = None
+    if height is not None:
+        try:
+            req = urllib.request.Request(
+                BLOCK_TIP_URL + "/blocks/tip/hash",
+                headers={"User-Agent": "21sats-blackjack/7"})
+            with urllib.request.urlopen(req, timeout=BLOCK_TIP_TIMEOUT) as r:
+                block_hash = r.read().decode().strip() or None
+        except Exception:
+            block_hash = None
+    value = {"height": height, "hash": block_hash,
+             "source": BLOCK_TIP_URL if height is not None else "unavailable"}
+    cache.update(at=now, value=value, key=BLOCK_TIP_URL)
+    return value
+
+
+def round_name_for(height, round_id):
+    if height is None:
+        return (f"Block unavailable \u00b7 Round {round_id}",
+                f"block-unavailable-round-{round_id}")
+    return (f"Block {height:,} \u00b7 Round {round_id}",
+            f"block-{height}-round-{round_id}")
+
+
+def _new_round_stamp(round_id):
+    tip = fetch_block_tip()
+    name, slug = round_name_for(tip["height"], round_id)
+    now = int(time.time())
+    return {"round_id": round_id, "name": name, "slug": slug,
+            "block_height": tip["height"], "block_hash": tip["hash"],
+            "block_source": tip["source"], "named_ts": now,
+            "named_at": iso_ts(now)}
+
+
+def current_stamp():
+    """Stamp for payments/history: the live round if one is running, else
+    the pending (betting) round, naming it from the block tip on first
+    use so escrows carry the same game name the round will be dealt as."""
+    if GAME.get("phase") in ("insurance", "player", "done") and \
+            GAME.get("round_name"):
+        return {"round_id": GAME.get("round_id", 0),
+                "name": GAME["round_name"], "slug": GAME.get("round_slug"),
+                "block_height": GAME.get("block_height"),
+                "block_hash": GAME.get("block_hash")}
+    pending = GAME.get("pending_round")
+    if not pending or pending.get("round_id") != GAME.get("round_id", 0) + 1:
+        pending = _new_round_stamp(GAME.get("round_id", 0) + 1)
+        GAME["pending_round"] = pending
+    return pending
+
 
 # --------------------------------------------------------------------------
 # Storage
@@ -108,6 +311,74 @@ def db():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     return conn
+
+
+def _add_columns(c, table, columns):
+    existing = [r[1] for r in c.execute(f"PRAGMA table_info({table})")]
+    for name, decl in columns.items():
+        if name not in existing:
+            c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+
+
+def _ledger_canonical(row):
+    """Public fields of a ledger entry - exactly what /api/proof/payments
+    shows, so anyone can recompute entry_hash. ref itself (may hold a
+    payment hash) is never published; only sha256(ref) enters the hash."""
+    return {
+        "id": row["id"], "ts": row["ts"], "player": row["player_label"],
+        "currency": row["currency"], "delta": row["delta"],
+        "balance_after": row["balance_after"], "reason": row["reason"],
+        "ref_hash": sha256_hex(row["ref"] or ""),
+        "block_height": row["block_height"],
+        "block_hash": row["block_hash"],
+        "round_name": row["round_name"], "round_slug": row["round_slug"],
+        "backfilled": bool(row["backfilled"]),
+        "prev_hash": row["prev_hash"],
+    }
+
+
+def _hand_canonical(row):
+    try:
+        detail = json.loads(row["detail"])
+    except Exception:
+        detail = {"raw": row["detail"]}
+    return {
+        "id": row["id"], "ts": row["ts"], "player": row["player_label"],
+        "currency": row["currency"], "bet": row["bet"], "net": row["net"],
+        "detail": detail,
+        "block_height": row["block_height"],
+        "block_hash": row["block_hash"],
+        "round_name": row["round_name"], "round_slug": row["round_slug"],
+        "shoe_id": row["shoe_id"],
+        "shoe_commitment": row["shoe_commitment"],
+        "deck_commitment": row["deck_commitment"],
+        "backfilled": bool(row["backfilled"]),
+        "prev_hash": row["prev_hash"],
+    }
+
+
+def _backfill_chains(c):
+    """Chain pre-v7 hands/payments in id order, marked backfilled. Rows
+    already chained are left untouched; linkage follows id order."""
+    for table, hash_col, canon in (
+            ("ledger", "entry_hash", _ledger_canonical),
+            ("hands", "hand_hash", _hand_canonical)):
+        prev = GENESIS_HASH
+        for row in c.execute(f"SELECT * FROM {table} ORDER BY id ASC"):
+            row = dict(row)
+            if row.get(hash_col):
+                prev = row[hash_col]
+                continue
+            if not row.get("player_label"):
+                row["player_label"] = player_label(row.get("player") or GUEST, c)
+            row["prev_hash"] = prev
+            row["backfilled"] = 1
+            digest = canonical_hash(canon(row))
+            c.execute(
+                f"UPDATE {table} SET player_label=?, prev_hash=?, "
+                f"{hash_col}=?, backfilled=1 WHERE id=?",
+                (row["player_label"], prev, digest, row["id"]))
+            prev = digest
 
 
 def init_db():
@@ -285,6 +556,24 @@ def init_db():
         pcols = [r[1] for r in c.execute("PRAGMA table_info(players)")]
         if "display_name" not in pcols:
             c.execute("ALTER TABLE players ADD COLUMN display_name TEXT")
+        # v7 PROOF columns: hash chains + block-height stamps.
+        _add_columns(c, "ledger", {
+            "player_label": "TEXT", "prev_hash": "TEXT",
+            "entry_hash": "TEXT", "block_height": "INTEGER",
+            "block_hash": "TEXT", "round_name": "TEXT",
+            "round_slug": "TEXT", "backfilled": "INTEGER NOT NULL DEFAULT 0"})
+        _add_columns(c, "hands", {
+            "player_label": "TEXT", "prev_hash": "TEXT",
+            "hand_hash": "TEXT", "block_height": "INTEGER",
+            "block_hash": "TEXT", "round_name": "TEXT",
+            "round_slug": "TEXT", "shoe_id": "TEXT",
+            "shoe_commitment": "TEXT", "deck_commitment": "TEXT",
+            "backfilled": "INTEGER NOT NULL DEFAULT 0"})
+        _add_columns(c, "tips", {"block_height": "INTEGER",
+                                 "round_name": "TEXT"})
+        _add_columns(c, "rail_bets", {"block_height": "INTEGER",
+                                      "round_name": "TEXT"})
+        _backfill_chains(c)
         row = c.execute("SELECT play_balance, real_balance FROM account WHERE id=1").fetchone()
         c.execute(
             "INSERT OR IGNORE INTO players (pubkey, play_balance, real_balance, created) VALUES ('guest', ?, ?, ?)",
@@ -311,16 +600,37 @@ def balances(c, player=GUEST):
 
 
 def adjust(c, currency, delta, reason, ref="", player=GUEST):
+    """Every payment: balance move + hash-chained, block-stamped ledger
+    entry, atomically in the caller's transaction."""
     ensure_player(c, player)
     col = "play_balance" if currency == "play" else "real_balance"
     c.execute(f"UPDATE players SET {col} = {col} + ? WHERE pubkey=?", (delta, player))
     after = balances(c, player)[currency]
     if after < 0:
         raise ValueError("insufficient balance")
-    c.execute(
-        "INSERT INTO ledger (ts, currency, delta, balance_after, reason, ref, player) VALUES (?,?,?,?,?,?,?)",
-        (int(time.time()), currency, delta, after, reason, ref, player),
-    )
+    stamp = current_stamp()
+    prev_row = c.execute(
+        "SELECT entry_hash FROM ledger ORDER BY id DESC LIMIT 1").fetchone()
+    prev = prev_row["entry_hash"] if prev_row and prev_row["entry_hash"] \
+        else GENESIS_HASH
+    ts = int(time.time())
+    label = player_label(player, c)
+    cur = c.execute(
+        "INSERT INTO ledger (ts, currency, delta, balance_after, reason, "
+        "ref, player, player_label, prev_hash, block_height, block_hash, "
+        "round_name, round_slug, backfilled) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
+        (ts, currency, delta, after, reason, ref, player, label, prev,
+         stamp["block_height"], stamp["block_hash"], stamp["name"],
+         stamp["slug"]))
+    row = {"id": cur.lastrowid, "ts": ts, "player_label": label,
+           "currency": currency, "delta": delta, "balance_after": after,
+           "reason": reason, "ref": ref,
+           "block_height": stamp["block_height"],
+           "block_hash": stamp["block_hash"], "round_name": stamp["name"],
+           "round_slug": stamp["slug"], "backfilled": 0, "prev_hash": prev}
+    c.execute("UPDATE ledger SET entry_hash=? WHERE id=?",
+              (canonical_hash(_ledger_canonical(row)), cur.lastrowid))
     return after
 
 
@@ -362,33 +672,175 @@ def is_blackjack(cards):
 
 
 class Shoe:
+    """One shoe, fully provable (see PROOF core above for the algorithm).
+
+    Lifecycle: created with a published server-seed commitment and NO
+    deck yet -> players/guests contribute client seeds during betting ->
+    at the first deal the seed is finalized with client + block entropy,
+    the deck commitment is fixed/published, then cards are drawn ->
+    at reshuffle everything is revealed for recomputation."""
+
     def __init__(self):
-        self.seed = ""
-        self.commit = ""
+        self.previous = None        # revealed previous shoe (dict)
+        self.previous_seed = ""     # compat: previous server seed
+        self._new_shoe()
+
+    def _new_shoe(self):
+        self.shoe_id = secrets.token_hex(8)
+        self.server_seed = secrets.token_hex(32)
+        self.commit = sha256_hex(self.server_seed)
+        self.created_ts = int(time.time())
+        self.client_seeds = []      # [{player,label,seed,seed_hash,ts}]
+        self.finalized = False
+        self.final_seed = None      # secret until reveal
+        self.deck_commitment = None
+        self.block_height = None
+        self.block_hash = None
+        self.block_entropy = None
+        self.finalized_ts = None
         self.cards = []
-        self.previous_seed = ""
-        self.reshuffle(reveal=False)
+        self.full_deck = []
+        self.rounds_played = 0
+        self.legacy = False
+        # compat aliases
+        self.seed = self.server_seed
+
+    def add_client_seed(self, player, label, seed):
+        entry = {"player": player, "label": label, "seed": seed,
+                 "seed_hash": sha256_hex(seed), "ts": int(time.time())}
+        self.client_seeds = [e for e in self.client_seeds
+                             if e["player"] != player] + [entry]
+        return entry
+
+    def finalize(self, block_height, block_hash):
+        """Mix entropy and fix the deck. Must run before any card of this
+        shoe is drawn; the deck commitment is the pre-deal publication."""
+        if self.finalized:
+            return
+        self.block_height = block_height
+        self.block_hash = block_hash
+        self.block_entropy = (block_hash or
+                              (str(block_height) if block_height is not None
+                               else "unavailable"))
+        self.final_seed = derive_final_seed(
+            self.server_seed,
+            [e["seed_hash"] for e in self.client_seeds],
+            self.block_entropy, self.shoe_id)
+        self.full_deck = shuffle_deck(self.final_seed)
+        self.cards = list(self.full_deck)
+        self.deck_commitment = deck_commitment_for(self.full_deck,
+                                                   self.final_seed)
+        self.finalized = True
+        self.finalized_ts = int(time.time())
+
+    def reveal(self):
+        return {
+            "shoe_id": self.shoe_id,
+            "server_seed": self.server_seed,
+            "commitment": self.commit,
+            "client_seeds": [{"label": e["label"], "seed": e["seed"],
+                              "seed_hash": e["seed_hash"], "ts": e["ts"]}
+                             for e in self.client_seeds],
+            "block_height": self.block_height,
+            "block_hash": self.block_hash,
+            "block_entropy": self.block_entropy,
+            "final_seed": self.final_seed,
+            "deck_commitment": self.deck_commitment,
+            "deck": [card_code(c) for c in self.full_deck],
+            "rounds_played": self.rounds_played,
+            "created_ts": self.created_ts,
+            "finalized_ts": self.finalized_ts,
+            "legacy": self.legacy,
+        }
 
     def reshuffle(self, reveal=True):
-        if reveal and self.seed:
-            self.previous_seed = self.seed
-        self.seed = secrets.token_hex(16)
-        self.commit = hashlib.sha256(self.seed.encode()).hexdigest()
-        deck = [
-            {"rank": r, "suit": s, "red": red}
-            for _ in range(6)
-            for (s, red) in SUITS
-            for r in RANKS
-        ]
-        rng = random.Random(int(self.seed, 16))
-        rng.shuffle(deck)
-        self.cards = deck
+        if reveal and self.finalized:
+            self.previous = self.reveal()
+            self.previous_seed = self.server_seed
+        self._new_shoe()
 
     def draw(self):
         if not self.cards:
             # Emergency reshuffle: never let a hand die on an empty shoe.
+            # No betting window, so block entropy only - transcript says so.
             self.reshuffle()
+            tip = fetch_block_tip()
+            self.finalize(tip["height"], tip["hash"])
         return self.cards.pop()
+
+    def entropy_transcript(self):
+        return {
+            "shoe_id": self.shoe_id,
+            "server_commitment": self.commit,
+            "commitment_published_ts": self.created_ts,
+            "client_seeds": [{"label": e["label"], "seed": e["seed"],
+                              "seed_hash": e["seed_hash"], "ts": e["ts"]}
+                             for e in self.client_seeds],
+            "client_seed_count": len(self.client_seeds),
+            "block_height": self.block_height,
+            "block_hash": self.block_hash,
+            "block_entropy": self.block_entropy,
+            "finalized": self.finalized,
+            "finalized_ts": self.finalized_ts,
+            "deck_commitment": self.deck_commitment,
+            "note": ("No client seeds contributed - server + block entropy "
+                     "only." if self.finalized and not self.client_seeds
+                     else "Contribute a client seed during betting to mix "
+                          "your entropy into the shuffle."
+                     if not self.finalized else
+                     "Seed finalized with client + block entropy; server "
+                     "seed revealed at reshuffle."),
+        }
+
+    def public(self):
+        return {
+            "shoe_id": self.shoe_id,
+            "cards_left": len(self.cards),
+            "commitment": self.commit,
+            "deck_commitment": self.deck_commitment,
+            "finalized": self.finalized,
+            "entropy": self.entropy_transcript(),
+            "previous_seed": self.previous_seed or None,
+            "previous": self.previous,
+        }
+
+    def to_json(self):
+        return json.dumps({
+            "shoe_id": self.shoe_id, "server_seed": self.server_seed,
+            "commit": self.commit, "created_ts": self.created_ts,
+            "client_seeds": self.client_seeds,
+            "finalized": self.finalized, "final_seed": self.final_seed,
+            "deck_commitment": self.deck_commitment,
+            "block_height": self.block_height,
+            "block_hash": self.block_hash,
+            "block_entropy": self.block_entropy,
+            "finalized_ts": self.finalized_ts, "cards": self.cards,
+            "full_deck": self.full_deck,
+            "rounds_played": self.rounds_played, "legacy": self.legacy,
+            "previous": self.previous,
+            "previous_seed": self.previous_seed})
+
+    def from_json(self, raw):
+        d = json.loads(raw)
+        self.shoe_id = d["shoe_id"]
+        self.server_seed = d["server_seed"]
+        self.seed = self.server_seed
+        self.commit = d["commit"]
+        self.created_ts = d.get("created_ts") or int(time.time())
+        self.client_seeds = d.get("client_seeds") or []
+        self.finalized = bool(d.get("finalized"))
+        self.final_seed = d.get("final_seed")
+        self.deck_commitment = d.get("deck_commitment")
+        self.block_height = d.get("block_height")
+        self.block_hash = d.get("block_hash")
+        self.block_entropy = d.get("block_entropy")
+        self.finalized_ts = d.get("finalized_ts")
+        self.cards = d.get("cards") or []
+        self.full_deck = d.get("full_deck") or []
+        self.rounds_played = d.get("rounds_played") or 0
+        self.legacy = bool(d.get("legacy"))
+        self.previous = d.get("previous")
+        self.previous_seed = d.get("previous_seed") or ""
 
 
 # --------------------------------------------------------------------------
@@ -399,7 +851,7 @@ MIN_SIDE_BET = 21
 MAX_SIDE_BET = 2100
 
 GAME = {
-    "version": 6,
+    "version": VERSION,
     "round_id": 0,
     "phase": "betting",  # betting | insurance | player | done
     "dealer": [],
@@ -407,13 +859,19 @@ GAME = {
     "active_seat": 0,
     "message": "Place your bet, sir.",
     "stats": {"hands": 0, "wins": 0, "losses": 0, "pushes": 0, "blackjacks": 0},
+    # v7: every game is named after the Bitcoin block height it starts at.
+    "round_name": None, "round_slug": None, "block_height": None,
+    "block_hash": None, "started_ts": None, "pending_round": None,
+    "proof_published_round": 0,
 }
 SHOE = Shoe()
 
 
 def save_game(c):
     kv_set(c, "game", json.dumps(GAME))
-    kv_set(c, "shoe_seed", SHOE.seed)
+    kv_set(c, "shoe_state", SHOE.to_json())
+    # legacy keys kept in sync for downgrade safety
+    kv_set(c, "shoe_seed", SHOE.server_seed)
     kv_set(c, "shoe_cards", json.dumps(SHOE.cards))
     kv_set(c, "shoe_previous_seed", SHOE.previous_seed)
 
@@ -423,8 +881,11 @@ def _fresh_game(message="Place your bet, sir."):
                                    "pushes": 0, "blackjacks": 0}
     round_id = GAME.get("round_id", 0)
     GAME.clear()
-    GAME.update(version=6, round_id=round_id, phase="betting", dealer=[],
-                seats=[], active_seat=0, message=message, stats=stats)
+    GAME.update(version=VERSION, round_id=round_id, phase="betting",
+                dealer=[], seats=[], active_seat=0, message=message,
+                stats=stats, round_name=None, round_slug=None,
+                block_height=None, block_hash=None, started_ts=None,
+                pending_round=None, proof_published_round=0)
 
 
 def load_game():
@@ -470,21 +931,39 @@ def load_game():
             else:
                 GAME.clear()
                 GAME.update(saved)
-                GAME["version"] = 6
+                GAME["version"] = VERSION
                 GAME.setdefault("round_id", 0)
                 GAME.setdefault("active_seat", 0)
                 GAME.setdefault("seats", [])
                 GAME.setdefault("dealer", [])
                 GAME.setdefault("stats", {"hands": 0, "wins": 0, "losses": 0,
                                            "pushes": 0, "blackjacks": 0})
+                for key in ("round_name", "round_slug", "block_height",
+                            "block_hash", "started_ts", "pending_round"):
+                    GAME.setdefault(key, None)
+                GAME.setdefault("proof_published_round", 0)
         _reconcile_rail_on_load(c)
-        seed = kv_get(c, "shoe_seed")
-        cards = kv_get(c, "shoe_cards")
-        if seed and cards:
-            SHOE.seed = seed
-            SHOE.commit = hashlib.sha256(seed.encode()).hexdigest()
-            SHOE.cards = json.loads(cards)
-            SHOE.previous_seed = kv_get(c, "shoe_previous_seed", "") or ""
+        shoe_raw = kv_get(c, "shoe_state")
+        if shoe_raw:
+            SHOE.from_json(shoe_raw)
+        else:
+            seed = kv_get(c, "shoe_seed")
+            cards = kv_get(c, "shoe_cards")
+            if seed and cards:
+                # Pre-v7 shoe: keep dealing it, honestly marked legacy -
+                # its full deck was never committed, so it cannot be
+                # retro-proven. The next shoe is fully provable.
+                SHOE.shoe_id = "legacy-" + sha256_hex(seed)[:12]
+                SHOE.server_seed = seed
+                SHOE.seed = seed
+                SHOE.commit = sha256_hex(seed)
+                SHOE.cards = json.loads(cards)
+                SHOE.full_deck = []
+                SHOE.finalized = True
+                SHOE.final_seed = seed
+                SHOE.deck_commitment = None
+                SHOE.legacy = True
+                SHOE.previous_seed = kv_get(c, "shoe_previous_seed", "") or ""
 
 
 def player_label(player, c=None):
@@ -569,7 +1048,8 @@ def public_state(c, player=GUEST):
         elif GAME["phase"] == "insurance" and not my_seat.get("insurance_decided"):
             is_turn = True
     return {
-        "version": 6,
+        "version": VERSION,
+        "game": game_view(),
         "round_id": GAME.get("round_id", 0),
         "phase": GAME["phase"],
         "dealer": dealer,
@@ -614,24 +1094,176 @@ def public_state(c, player=GUEST):
                          "Win/lose is the seat's main-game net only "
                          "(side bets and insurance excluded); a push "
                          "refunds win/lose picks."},
-        "shoe": {
-            "cards_left": len(SHOE.cards),
-            "commitment": SHOE.commit,
-            "previous_seed": SHOE.previous_seed or None,
-        },
+        "shoe": SHOE.public(),
+        "proof": proof_summary(c, recent=0),
         "cashier": cashier_status(),
         "cashu": cashu_status(),
         "fedimint": fedimint_status(),
         "private_table": True,
-        "transparency": {"version": 6, "license": "MIT",
+        "transparency": {"version": VERSION, "license": "MIT",
                          "source_url": SOURCE_URL, "open_source": True,
-                         "bitcoin_only": True, "denomination": "sats"},
+                         "bitcoin_only": True, "denomination": "sats",
+                         "proof": "SHA-256 decks, hands and payments; "
+                                  "games named by block height"},
         "social": {"table_name": TABLE_NAME, "x_handle": X_HANDLE},
         "waitlist": waitlist_view(c, player),
         "wall": wall_of_fame(c, player, recent_limit=5),
         "tips": {"min_tip": MIN_TIP, "max_tip": MAX_TIP,
                  "note": "Tip a seated player; top tippers make the Wall of Fame."},
     }
+
+
+# ---- v7 PROOF: public, no login - table, dealer, players, guests, viewers
+def game_view():
+    pending = GAME.get("pending_round")
+    if GAME.get("phase") in ("insurance", "player", "done") and \
+            GAME.get("round_name"):
+        return {"name": GAME["round_name"], "slug": GAME.get("round_slug"),
+                "round_id": GAME.get("round_id", 0),
+                "phase": GAME["phase"],
+                "block_height": GAME.get("block_height"),
+                "block_hash": GAME.get("block_hash"),
+                "started_ts": GAME.get("started_ts"),
+                "started_at": iso_ts(GAME.get("started_ts")),
+                "shoe_id": SHOE.shoe_id}
+    if pending:
+        return {"name": pending["name"], "slug": pending["slug"],
+                "round_id": pending["round_id"], "phase": GAME["phase"],
+                "block_height": pending["block_height"],
+                "block_hash": pending["block_hash"],
+                "started_ts": None, "started_at": None,
+                "named_at": pending.get("named_at"),
+                "shoe_id": SHOE.shoe_id}
+    # Nothing named yet: peek at the tip (cached) for display only; the
+    # binding name is fixed when betting opens / the round is dealt.
+    tip = fetch_block_tip()
+    name, slug = round_name_for(tip["height"], GAME.get("round_id", 0) + 1)
+    return {"name": name, "slug": slug,
+            "round_id": GAME.get("round_id", 0) + 1, "phase": GAME["phase"],
+            "block_height": tip["height"], "block_hash": tip["hash"],
+            "block_source": tip["source"], "started_ts": None,
+            "started_at": None, "shoe_id": SHOE.shoe_id}
+
+
+def _chain_head(c, table, hash_col):
+    row = c.execute(
+        f"SELECT COUNT(*) AS n, (SELECT {hash_col} FROM {table} "
+        f"ORDER BY id DESC LIMIT 1) AS head FROM {table}").fetchone()
+    return {"count": row["n"], "head": row["head"] or GENESIS_HASH}
+
+
+def _payment_view(row):
+    view = _ledger_canonical(dict(row))
+    view["entry_hash"] = row["entry_hash"]
+    view["at"] = iso_ts(row["ts"])
+    return view
+
+
+def _hand_view(row):
+    view = _hand_canonical(dict(row))
+    view["hand_hash"] = row["hand_hash"]
+    view["at"] = iso_ts(row["ts"])
+    return view
+
+
+def proof_hands(c, limit=50):
+    limit = max(1, min(200, int(limit)))
+    rows = c.execute("SELECT * FROM hands ORDER BY id DESC LIMIT ?",
+                     (limit,)).fetchall()
+    return {"hands": [_hand_view(r) for r in rows],
+            "chain": _chain_head(c, "hands", "hand_hash")}
+
+
+def proof_payments(c, limit=50):
+    limit = max(1, min(200, int(limit)))
+    rows = c.execute("SELECT * FROM ledger ORDER BY id DESC LIMIT ?",
+                     (limit,)).fetchall()
+    return {"payments": [_payment_view(r) for r in rows],
+            "chain": _chain_head(c, "ledger", "entry_hash")}
+
+
+def _verify_chain(c, table, hash_col, canon):
+    prev = GENESIS_HASH
+    count = 0
+    for row in c.execute(f"SELECT * FROM {table} ORDER BY id ASC"):
+        count += 1
+        if row["prev_hash"] != prev or not row[hash_col] or \
+                canonical_hash(canon(dict(row))) != row[hash_col]:
+            return {"ok": False, "count": count, "broken_at": row["id"],
+                    "head": prev}
+        prev = row[hash_col]
+    return {"ok": True, "count": count, "broken_at": None, "head": prev}
+
+
+def verify_chains(c):
+    hands = _verify_chain(c, "hands", "hand_hash", _hand_canonical)
+    payments = _verify_chain(c, "ledger", "entry_hash", _ledger_canonical)
+    return {"ok": hands["ok"] and payments["ok"],
+            "hands": hands, "payments": payments,
+            "checked_at": iso_ts(int(time.time()))}
+
+
+def proof_summary(c, recent=10):
+    summary = {
+        "version": VERSION,
+        "game": game_view(),
+        "shoe": SHOE.public(),
+        "chains": {"hands": _chain_head(c, "hands", "hand_hash"),
+                   "payments": _chain_head(c, "ledger", "entry_hash")},
+        "algorithm": {
+            "deck": ("commitment=sha256(server_seed) published before "
+                     "entropy; final_seed=sha256(server_seed|sorted "
+                     "client seed-hashes|block hash|shoe_id); "
+                     "Fisher-Yates random.Random(int(final_seed,16)); "
+                     "deck_commitment=sha256(canonical deck codes + "
+                     "final_seed) fixed before first card; seed+deck "
+                     "revealed at reshuffle"),
+            "hands": "hand_hash=sha256(canonical JSON incl. prev_hash)",
+            "payments": "entry_hash=sha256(canonical JSON incl. prev_hash)",
+            "canonical_json": ("json.dumps(sort_keys=True, "
+                               "separators=(',',':'), ensure_ascii=False)"),
+            "honest_limits": [
+                "A server could grind seeds before publishing the "
+                "commitment; it cannot grind against client seeds or "
+                "the block hash, which do not exist yet at commitment "
+                "time - that is why both are mixed in.",
+                "Hash chains prove history was not altered after the "
+                "fact only if viewers record/publish chain heads (Nostr "
+                "publication anchors them when relays are set).",
+                "Block height is null when the tip source is "
+                "unreachable - never fabricated.",
+            ],
+        },
+        "endpoints": ["/api/proof", "/api/proof/hands",
+                      "/api/proof/payments", "/api/proof/verify-chain",
+                      "POST /api/proof/verify", "POST /api/entropy"],
+    }
+    if recent:
+        summary["recent_hands"] = proof_hands(c, recent)["hands"]
+        summary["recent_payments"] = proof_payments(c, recent)["payments"]
+    return summary
+
+
+def contribute_entropy(c, seed, player=GUEST):
+    # Betting phase, or the done table after a reshuffle opened a fresh
+    # shoe whose first round has not been seated yet.
+    if GAME["phase"] not in ("betting", "done"):
+        raise ValueError("client seeds are collected during betting, "
+                         "before the deal")
+    if SHOE.finalized:
+        raise ValueError("this shoe is already finalized - your seed "
+                         "counts from the next shoe")
+    if not isinstance(seed, str) or not (1 <= len(seed.strip()) <= 128) or \
+            not all(ch.isprintable() for ch in seed):
+        raise ValueError("seed must be 1 to 128 printable characters "
+                         "(it becomes public in the entropy transcript)")
+    seed = seed.strip()
+    entry = SHOE.add_client_seed(player, _short_label(player, c), seed)
+    save_game(c)
+    return {"ok": True, "your_seed_hash": entry["seed_hash"],
+            "entropy": SHOE.entropy_transcript(),
+            "note": "Your seed is public in the transcript and mixed into "
+                    "the shuffle at the deal."}
 
 
 def _validate_bet(bet, currency):
@@ -726,6 +1358,8 @@ def _rail_view(row, player=GUEST):
         "amount": row["amount"], "currency": row["currency"],
         "status": row["status"], "payout": row["payout"],
         "odds": RAIL_ODDS[row["pick"]],
+        "block_height": row["block_height"] if "block_height" in row.keys() else None,
+        "round_name": row["round_name"] if "round_name" in row.keys() else None,
     }
 
 
@@ -770,12 +1404,14 @@ def place_rail_bet(c, seat_index, pick, amount, currency, player=GUEST):
         raise ValueError("insufficient balance for that rail bet")
     adjust(c, currency, -amount, "rail bet escrow",
            ref=f"round {rid} seat {seat_index + 1} {pick}", player=player)
+    stamp = current_stamp()
     cur = c.execute(
         "INSERT INTO rail_bets (ts, round_id, bettor, seat_player, "
-        "seat_index, pick, amount, currency, status, payout) "
-        "VALUES (?,?,?,?,?,?,?,?, 'pending', 0)",
+        "seat_index, pick, amount, currency, status, payout, "
+        "block_height, round_name) "
+        "VALUES (?,?,?,?,?,?,?,?, 'pending', 0, ?, ?)",
         (int(time.time()), rid, player, seat["player"], seat_index, pick,
-         amount, currency))
+         amount, currency, stamp["block_height"], stamp["name"]))
     GAME["message"] = (
         f"Rail bet: {_short_label(player)} backs seat {seat_index + 1} "
         f"({pick}) for {amount} {currency} sats at {RAIL_ODDS[pick]}x.")
@@ -952,10 +1588,42 @@ def deal(c, bet=None, currency="play", player=GUEST, side_pairs=0, side_21_3=0):
     _start_round(c)
 
 
-def _start_round(c):
-    GAME["round_id"] = GAME.get("round_id", 0) + 1
-    if len(SHOE.cards) < 78:
+def _maybe_reshuffle_after_settle(c):
+    """Cut card reached: reveal the old shoe and open a fresh one NOW, so
+    the betting phase can collect client-seed entropy for it."""
+    if SHOE.finalized and len(SHOE.cards) < CUT_CARD:
         SHOE.reshuffle()
+        GAME["message"] = (GAME["message"] +
+                           " Shoe reshuffled: previous seed and deck "
+                           "revealed in the Proof panel.").strip()
+        save_game(c)
+
+
+def _after_settle(c):
+    publish_round_proof(c)
+    _maybe_reshuffle_after_settle(c)
+    _maybe_promote_after_settle(c)
+
+
+def _start_round(c):
+    stamp = current_stamp()  # names the game after the block height
+    GAME["round_id"] = stamp["round_id"]
+    GAME["round_name"] = stamp["name"]
+    GAME["round_slug"] = stamp["slug"]
+    GAME["block_height"] = stamp["block_height"]
+    GAME["block_hash"] = stamp["block_hash"]
+    GAME["started_ts"] = int(time.time())
+    GAME["pending_round"] = None
+    if SHOE.finalized and len(SHOE.cards) < CUT_CARD:
+        # Cut reached without a betting window (e.g. restart): reveal and
+        # finalize the new shoe with block entropy only.
+        SHOE.reshuffle()
+    if not SHOE.finalized:
+        # Fix entropy + deck commitment BEFORE any card is drawn, and
+        # persist it - this record is the pre-deal publication.
+        SHOE.finalize(stamp["block_height"], stamp["block_hash"])
+        save_game(c)
+    SHOE.rounds_played += 1
     GAME["dealer"] = []
     GAME["active_seat"] = 0
     for seat in GAME["seats"]:
@@ -987,15 +1655,44 @@ def _record_seat(c, seat):
         return
     seat["settled"] = True
     seat["done"] = True
-    detail = json.dumps({
+    detail_obj = {
         "dealer": GAME["dealer"], "hands": seat["hands"],
         "side_results": seat["side_results"], "message": GAME["message"],
-    })
+        "round_name": GAME.get("round_name"),
+        "block_height": GAME.get("block_height"),
+        "shoe_id": SHOE.shoe_id, "deck_commitment": SHOE.deck_commitment,
+    }
+    detail = json.dumps(detail_obj)
+    prev_row = c.execute(
+        "SELECT hand_hash FROM hands ORDER BY id DESC LIMIT 1").fetchone()
+    prev = prev_row["hand_hash"] if prev_row and prev_row["hand_hash"] \
+        else GENESIS_HASH
+    ts = int(time.time())
+    label = player_label(seat["player"], c)
     cur = c.execute(
-        "INSERT INTO hands (ts, currency, bet, net, detail, player) VALUES (?,?,?,?,?,?)",
-        (int(time.time()), seat["currency"], seat["total_bet"], seat["net"],
-         detail, seat["player"]),
+        "INSERT INTO hands (ts, currency, bet, net, detail, player, "
+        "player_label, prev_hash, block_height, block_hash, round_name, "
+        "round_slug, shoe_id, shoe_commitment, deck_commitment, "
+        "backfilled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
+        (ts, seat["currency"], seat["total_bet"], seat["net"], detail,
+         seat["player"], label, prev, GAME.get("block_height"),
+         GAME.get("block_hash"), GAME.get("round_name"),
+         GAME.get("round_slug"), SHOE.shoe_id, SHOE.commit,
+         SHOE.deck_commitment),
     )
+    row = {"id": cur.lastrowid, "ts": ts, "player_label": label,
+           "currency": seat["currency"], "bet": seat["total_bet"],
+           "net": seat["net"], "detail": detail,
+           "block_height": GAME.get("block_height"),
+           "block_hash": GAME.get("block_hash"),
+           "round_name": GAME.get("round_name"),
+           "round_slug": GAME.get("round_slug"), "shoe_id": SHOE.shoe_id,
+           "shoe_commitment": SHOE.commit,
+           "deck_commitment": SHOE.deck_commitment, "backfilled": 0,
+           "prev_hash": prev}
+    seat["hand_hash"] = canonical_hash(_hand_canonical(row))
+    c.execute("UPDATE hands SET hand_hash=? WHERE id=?",
+              (seat["hand_hash"], cur.lastrowid))
     seat["hand_id"] = cur.lastrowid
     publish_result(seat["net"], seat["total_bet"], player=seat["player"],
                    currency=seat["currency"], message=GAME["message"])
@@ -1073,7 +1770,7 @@ def _advance_to_next_seat(c, msgs=None):
     if all_msgs:
         GAME["message"] = " ".join(all_msgs)
     save_game(c)
-    _maybe_promote_after_settle(c)
+    _after_settle(c)
 
 
 def _next_hand(c, seat):
@@ -1165,7 +1862,7 @@ def _settle(c):
     if rail_msgs:
         GAME["message"] = (GAME["message"] + " " + " ".join(rail_msgs)).strip()
     save_game(c)
-    _maybe_promote_after_settle(c)
+    _after_settle(c)
 
 
 def action(c, act, player=GUEST):
@@ -1727,10 +2424,12 @@ def send_tip(c, seat=None, player_ref=None, amount=None, currency="play",
            ref=f"to {_short_label(recipient, c)}", player=player)
     adjust(c, currency, amount, "tip received",
            ref=f"from {_short_label(player, c)}", player=recipient)
+    stamp = current_stamp()
     cur = c.execute(
-        "INSERT INTO tips (ts, from_player, to_player, amount, currency, message) "
-        "VALUES (?,?,?,?,?,?)",
-        (int(now), player, recipient, amount, currency, message))
+        "INSERT INTO tips (ts, from_player, to_player, amount, currency, "
+        "message, block_height, round_name) VALUES (?,?,?,?,?,?,?,?)",
+        (int(now), player, recipient, amount, currency, message,
+         stamp["block_height"], stamp["name"]))
     row = c.execute("SELECT * FROM tips WHERE id=?", (cur.lastrowid,)).fetchone()
     announce = (f"Tip: {_short_label(player, c)} sent {amount} {currency} sats "
                 f"to {_short_label(recipient, c)}." +
@@ -1752,7 +2451,9 @@ def _tip_view(c, row, player=GUEST):
             "you_sent": row["from_player"] == player,
             "you_received": row["to_player"] == player,
             "amount": row["amount"], "currency": row["currency"],
-            "message": row["message"]}
+            "message": row["message"],
+            "block_height": row["block_height"] if "block_height" in row.keys() else None,
+            "round_name": row["round_name"] if "round_name" in row.keys() else None}
 
 
 def wall_of_fame(c, player=GUEST, recent_limit=20):
@@ -2970,10 +3671,11 @@ def publish_result(net, total_bet, player=GUEST, currency="play", message=""):
     who = "a guest" if not _is_pubkey(player) else nostr_lib.npub_encode(player)[:20] + "..."
     outcome = f"won {net} sats" if net > 0 else (f"lost {-net} sats" if net < 0 else "pushed")
     content = (
-        f"21 Sats Blackjack: {who} {outcome} on a {total_bet}-sat "
-        f"{currency}-sats hand. {message}\n"
-        f"Shoe commitment: {SHOE.commit[:32]}...\n"
-        "#21sats #blackjack #lightning #nostr"
+        f"21 Sats Blackjack {GAME.get('round_name') or ''}: {who} "
+        f"{outcome} on a {total_bet}-sat {currency}-sats hand. {message}\n"
+        f"Shoe commitment: {SHOE.commit}\n"
+        f"Deck commitment: {SHOE.deck_commitment}\n"
+        "#21sats #blackjack #lightning #nostr #proof"
     )
     tags = [["t", "21sats"], ["t", "blackjack"], ["t", "lightning"]]
     if _is_pubkey(player):
@@ -2989,6 +3691,45 @@ def publish_result(net, total_bet, player=GUEST, currency="play", message=""):
                 print(f"nostr publish {relay} failed: {e}", flush=True)
 
     threading.Thread(target=_publish, daemon=True).start()
+
+
+def publish_round_proof(c):
+    """Anchor the round's proof on Nostr: game name (block height),
+    commitments and both chain heads, once per settled round."""
+    if not NOSTR_PUBLISH:
+        return False
+    if GAME.get("proof_published_round") == GAME.get("round_id"):
+        return False
+    GAME["proof_published_round"] = GAME.get("round_id", 0)
+    hands = _chain_head(c, "hands", "hand_hash")
+    payments = _chain_head(c, "ledger", "entry_hash")
+    content = (
+        f"21 Sats Blackjack proof - {GAME.get('round_name')} "
+        f"({GAME.get('round_slug')})\n"
+        f"Started {iso_ts(GAME.get('started_ts'))} at block "
+        f"{GAME.get('block_height')} {GAME.get('block_hash') or ''}\n"
+        f"Shoe {SHOE.shoe_id} commitment {SHOE.commit}\n"
+        f"Deck commitment {SHOE.deck_commitment}\n"
+        f"Entropy: {len(SHOE.client_seeds)} client seed(s) + block\n"
+        f"Hand chain head {hands['head']} ({hands['count']} hands)\n"
+        f"Payment chain head {payments['head']} "
+        f"({payments['count']} entries)\n"
+        "Verify: /api/proof/verify-chain - open source, Bitcoin only.\n"
+        "#21sats #blackjack #bitcoin #lightning #nostr #proof")
+    tags = [["t", "21sats"], ["t", "blackjack"], ["t", "proof"]]
+    event = nostr_lib.sign_event(table_secret(), 1, content, tags)
+
+    def _publish():
+        for relay in NOSTR_RELAYS:
+            try:
+                result = nostr_lib.publish_to_relay(relay, event)
+                print(f"nostr proof publish {relay}: {result[:120]}",
+                      flush=True)
+            except Exception as e:
+                print(f"nostr proof publish {relay} failed: {e}", flush=True)
+
+    threading.Thread(target=_publish, daemon=True).start()
+    return True
 
 
 def current_player(handler, c):
@@ -3080,7 +3821,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path.startswith("/api/") and path != "/api/health" and not access_ok(self):
+        # Proof is public to table, dealer, players, guests and viewers -
+        # no login, no access code.
+        if path.startswith("/api/") and path != "/api/health" and \
+                not path.startswith("/api/proof") and not access_ok(self):
             return self.send_json({"error": "table access code required", "code_required": True}, 401)
         try:
             with LOCK:
@@ -3092,11 +3836,30 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_header("X-Content-Type-Options", "nosniff")
                     self.end_headers()
                     self.wfile.write(body)
+                elif path == "/api/proof":
+                    with db() as c:
+                        self.send_json(proof_summary(c, recent=10))
+                elif path == "/api/proof/hands":
+                    q = parse_qs(urlparse(self.path).query)
+                    with db() as c:
+                        self.send_json(proof_hands(
+                            c, q.get("limit", ["50"])[0]))
+                elif path == "/api/proof/payments":
+                    q = parse_qs(urlparse(self.path).query)
+                    with db() as c:
+                        self.send_json(proof_payments(
+                            c, q.get("limit", ["50"])[0]))
+                elif path == "/api/proof/verify-chain":
+                    with db() as c:
+                        self.send_json(verify_chains(c))
                 elif path == "/api/health":
                     with db() as c:
                         state = public_state(c)
                     self.send_json({
-                        "ok": True, "service": "21-sats-blackjack", "version": 6,
+                        "ok": True, "service": "21-sats-blackjack",
+                        "version": VERSION,
+                        "game": state["game"],
+                        "proof_chains": state["proof"]["chains"],
                         "private_table": True,
                         "access_code_required": bool(TABLE_ACCESS_CODE),
                         "mock_lnbits": MOCK_LNBITS,
@@ -3177,9 +3940,9 @@ class Handler(BaseHTTPRequestHandler):
                     with db() as c:
                         player = current_player(self, c)
                         ledger = [dict(r) for r in c.execute(
-                            "SELECT ts, currency, delta, balance_after, reason FROM ledger WHERE player=? ORDER BY id DESC LIMIT 50", (player,))]
+                            "SELECT ts, currency, delta, balance_after, reason, entry_hash, block_height, round_name FROM ledger WHERE player=? ORDER BY id DESC LIMIT 50", (player,))]
                         hands = [dict(r) for r in c.execute(
-                            "SELECT ts, currency, bet, net FROM hands WHERE player=? ORDER BY id DESC LIMIT 50", (player,))]
+                            "SELECT ts, currency, bet, net, hand_hash, block_height, round_name FROM hands WHERE player=? ORDER BY id DESC LIMIT 50", (player,))]
                     self.send_json({"ledger": ledger, "hands": hands})
                 else:
                     self.send_json({"error": "not found"}, 404)
@@ -3190,13 +3953,35 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if not access_ok(self):
+        if path != "/api/proof/verify" and not access_ok(self):
             return self.send_json({"error": "table access code required", "code_required": True}, 401)
         try:
             body = self.read_json()
             with LOCK, db() as c:
                 player = current_player(self, c)
-                if path == "/api/guest":
+                if path == "/api/proof/verify":
+                    server_seed = body.get("server_seed") or ""
+                    shoe_id = body.get("shoe_id") or ""
+                    if not server_seed or not shoe_id:
+                        raise ValueError("verify needs server_seed and "
+                                         "shoe_id (revealed at reshuffle)")
+                    result = verify_deck_proof(
+                        server_seed, body.get("client_seeds") or [],
+                        body.get("block", "unavailable"), shoe_id,
+                        client_seed_hashes=body.get("client_seed_hashes"))
+                    expected = body.get("expected_deck_commitment") or \
+                        body.get("deck_commitment")
+                    if expected:
+                        result["expected_deck_commitment"] = expected
+                        result["matches"] = \
+                            result["deck_commitment"] == expected
+                    if body.get("expected_commitment"):
+                        result["commitment_matches"] = \
+                            result["commitment"] == \
+                            body["expected_commitment"]
+                elif path == "/api/entropy":
+                    result = contribute_entropy(c, body.get("seed"), player)
+                elif path == "/api/guest":
                     result = create_guest_token(c)
                 elif path == "/api/tip":
                     result = send_tip(c, body.get("seat"), body.get("player"),
@@ -3323,7 +4108,7 @@ def main():
     init_db()
     load_game()
     server = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
-    print(f"21 Sats Blackjack v6 listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
+    print(f"21 Sats Blackjack v7 PROOF listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
     server.serve_forever()
 
 

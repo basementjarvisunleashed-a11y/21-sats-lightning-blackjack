@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration tests for 21 Sats Blackjack v6 (mock LNbits)."""
+"""Integration tests for 21 Sats Blackjack v7 PROOF (mock LNbits)."""
 import json
 import os
 import random
@@ -10,6 +10,11 @@ import time
 import unittest
 import urllib.request
 from pathlib import Path
+
+os.environ.setdefault("BLOCK_TIP_HEIGHT", "980429")
+os.environ.setdefault(
+    "BLOCK_TIP_HASH",
+    "00000000000000000002aabbccddeeff00112233445566778899aabbccddeeff")
 
 HERE = Path(__file__).parent
 ROOT = HERE if (HERE / "server.py").exists() else HERE.parent
@@ -51,6 +56,8 @@ class BlackjackV2Test(unittest.TestCase):
             "FEDIMINT_MOCK": "1",
             "FEDIMINT_FEDERATION_ID": "fed1mocktest",
             "STATIC_INDEX": str(INDEX_HTML),
+            "BLOCK_TIP_HEIGHT": "980429",
+            "BLOCK_TIP_HASH": "00000000000000000002aabbccddeeff00112233445566778899aabbccddeeff",
             "CASHIER_CONFIG": str(Path(cls.tmp.name) / "nope.json"),
         }
         cls.proc = subprocess.Popen(
@@ -254,7 +261,7 @@ class BlackjackV2Test(unittest.TestCase):
         _, ph = api("/api/history", token=p2)
         self.assertEqual(gh["hands"][0]["net"], guest_seat["net"])
         self.assertEqual(ph["hands"][0]["net"], p2_seat["net"])
-        self.assertEqual(s["version"], 6)
+        self.assertEqual(s["version"], 7)
 
     def test_v3_seat_limit(self):
         api("/api/faucet", {})
@@ -313,9 +320,9 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v4_flex_comments_likes_standings(self):
         # health/state version + social config
         _, h = api("/api/health")
-        self.assertEqual(h["version"], 6)
+        self.assertEqual(h["version"], 7)
         _, st = api("/api/state")
-        self.assertEqual(st["version"], 6)
+        self.assertEqual(st["version"], 7)
         self.assertIn("table_name", st["social"])
         self.assertTrue(st["social"]["x_handle"].startswith("@"))
         # settle a hand, flex it
@@ -401,7 +408,7 @@ class BlackjackV2Test(unittest.TestCase):
             self.play_hand()
         status, s = api("/api/seat", {"bet": 100, "currency": "play"}, seated)
         self.assertEqual(status, 200, s)
-        self.assertEqual(s["version"], 6)
+        self.assertEqual(s["version"], 7)
         self.assertTrue(s["rail"]["open"])
         self.assertEqual(s["rail"]["odds"]["blackjack"], 9.0)
         _, guest_before = api("/api/state")
@@ -467,7 +474,7 @@ class BlackjackV2Test(unittest.TestCase):
         self.assertEqual(g["balances"]["play"], 21000)
         status, st = api("/api/state", guest_token=gt)
         self.assertTrue(st["player"]["guest_token_identity"])
-        self.assertEqual(st["version"], 6)
+        self.assertEqual(st["version"], 7)
         # seat the shared guest, tip them from the token guest
         status, s = api("/api/seat", {"bet": 100, "currency": "play"})
         if status != 200:  # table busy from earlier test: settle/clear first
@@ -541,6 +548,39 @@ class BlackjackV2Test(unittest.TestCase):
             guard += 1
             act = "no_insurance" if s["phase"] == "insurance" else "stand"
             status, s = api("/api/action", {"action": act})
+
+    def test_v7_proof_public_endpoints(self):
+        import hashlib as hl
+        status, s = api("/api/state")
+        self.assertEqual(s["version"], 7)
+        self.assertTrue(s["game"]["name"].startswith("Block 980,429"), s["game"])
+        self.assertEqual(len(s["shoe"]["commitment"]), 64)
+        self.assertIn("entropy", s["shoe"])
+        # entropy: accepted during betting on a fresh shoe, else honest 400
+        status, r = api("/api/entropy", {"seed": "viewer-entropy"})
+        self.assertIn(status, (200, 400), r)
+        # proof endpoints need no login/code
+        status, proof = api("/api/proof")
+        self.assertEqual(status, 200)
+        self.assertEqual(proof["version"], 7)
+        self.assertIn("chains", proof)
+        status, v = api("/api/proof/verify-chain")
+        self.assertTrue(v["ok"], v)
+        status, hands = api("/api/proof/hands?limit=5")
+        self.assertTrue(all(h["hand_hash"] for h in hands["hands"]))
+        status, pays = api("/api/proof/payments?limit=5")
+        self.assertTrue(all(p["entry_hash"] for p in pays["payments"]))
+        # deck verify recomputes from revealed material
+        body = {"server_seed": "ab" * 32, "client_seeds": ["mine"],
+                "block": "00" * 32, "shoe_id": "testshoe"}
+        status, out = api("/api/proof/verify", body)
+        self.assertEqual(status, 200, out)
+        self.assertEqual(out["commitment"],
+                         hl.sha256(("ab" * 32).encode()).hexdigest())
+        self.assertEqual(len(out["deck"]), 312)
+        body["expected_deck_commitment"] = out["deck_commitment"]
+        status, out2 = api("/api/proof/verify", body)
+        self.assertTrue(out2["matches"])
 
     def test_v3_ecash_cashu_and_fedimint_http(self):
         # fresh player so real balance starts at 0 regardless of test order
@@ -616,6 +656,7 @@ class AccessCodeTest(unittest.TestCase):
         tmp = tf.TemporaryDirectory()
         env = {**os.environ, "PORT": "22122", "DATA_DIR": tmp.name,
                "LNBITS_MOCK": "1", "TABLE_ACCESS_CODE": "blueberry21",
+               "BLOCK_TIP_HEIGHT": "980429",
                "STATIC_INDEX": str(INDEX_HTML)}
         proc = subprocess.Popen([sys.executable, str(SERVER_PY)],
                                 env=env, stdout=subprocess.PIPE,
@@ -636,6 +677,11 @@ class AccessCodeTest(unittest.TestCase):
                 self.fail("state without code should be rejected")
             except urllib.error.HTTPError as e:
                 self.assertEqual(e.code, 401)
+            # proof is public to viewers: no code needed
+            with urllib.request.urlopen(base + "/api/proof", timeout=5) as r:
+                self.assertEqual(json.loads(r.read())["version"], 7)
+            with urllib.request.urlopen(base + "/api/proof/verify-chain", timeout=5) as r:
+                self.assertTrue(json.loads(r.read())["ok"])
             # wrong code -> 401, right code -> 200
             for code, want in (("wrong", 401), ("blueberry21", 200)):
                 req = urllib.request.Request(base + "/api/state",
@@ -1066,6 +1112,157 @@ class V6UnitTest(unittest.TestCase):
             self.assertEqual(sv.waitlist_view(c)["queue"], [])
             self.assertIn("insufficient", sv.GAME["message"])
             c.commit()
+
+
+class V7ProofUnitTest(unittest.TestCase):
+    """v7 PROOF: decks, entropy, chains, block-height naming."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import server as sv
+        cls.sv = sv
+        cls.saved_dir = sv.DATA_DIR
+        cls.saved_shoe = sv.SHOE
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.sv.DATA_DIR = cls.saved_dir
+        cls.sv.SHOE = cls.saved_shoe
+        cls.sv._fresh_game()
+
+    def setUp(self):
+        sv = self.sv
+        self.tmp = tempfile.TemporaryDirectory()
+        sv.DATA_DIR = Path(self.tmp.name)
+        sv.SHOE = sv.Shoe()
+        sv._fresh_game()
+        sv.init_db()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def finish(self, c, player="guest"):
+        sv = self.sv
+        guard = 0
+        while sv.GAME["phase"] in ("insurance", "player") and guard < 40:
+            guard += 1
+            sv.action(c, "no_insurance" if sv.GAME["phase"] == "insurance"
+                      else "stand", player=player)
+
+    def test_deck_commitment_pre_deal_entropy_and_reveal(self):
+        sv = self.sv
+        with sv.db() as c:
+            commitment = sv.SHOE.commit
+            self.assertEqual(len(commitment), 64)
+            self.assertIsNone(sv.SHOE.deck_commitment)  # not finalized yet
+            r = sv.contribute_entropy(c, "blueberries-on-ice", player="guest")
+            self.assertEqual(r["entropy"]["client_seed_count"], 1)
+            sv.take_seat(c, 100, "play")
+            sv.deal(c)
+            # deck fixed before first card; first cards are deck tail
+            self.assertEqual(len(sv.SHOE.deck_commitment), 64)
+            self.assertEqual(sv.GAME["seats"][0]["hands"][0]["cards"][0],
+                             sv.SHOE.full_deck[-1])
+            self.assertEqual(sv.GAME["dealer"][0], sv.SHOE.full_deck[-2])
+            with self.assertRaisesRegex(ValueError, "betting|finalized"):
+                sv.contribute_entropy(c, "too late", player="guest")
+            self.finish(c)
+            # reveal at reshuffle recomputes exactly
+            rev = sv.SHOE.reveal()
+            v = sv.verify_deck_proof(
+                rev["server_seed"],
+                [e["seed"] for e in rev["client_seeds"]],
+                rev["block_entropy"], rev["shoe_id"])
+            self.assertEqual(v["commitment"], commitment)
+            self.assertEqual(v["deck_commitment"], rev["deck_commitment"])
+            self.assertEqual(v["deck"], rev["deck"])
+            self.assertEqual(len(v["deck"]), 312)
+            c.commit()
+
+    def test_entropy_mixing_changes_seed(self):
+        sv = self.sv
+        base = sv.derive_final_seed("aa" * 32, [], "blockhash", "shoe1")
+        with_client = sv.derive_final_seed(
+            "aa" * 32, [sv.sha256_hex("mine")], "blockhash", "shoe1")
+        other_block = sv.derive_final_seed("aa" * 32, [], "other", "shoe1")
+        self.assertNotEqual(base, with_client)
+        self.assertNotEqual(base, other_block)
+        # arrival order cannot matter: hashes are sorted
+        h = [sv.sha256_hex("a"), sv.sha256_hex("b")]
+        self.assertEqual(
+            sv.derive_final_seed("aa" * 32, h, "blk", "s"),
+            sv.derive_final_seed("aa" * 32, list(reversed(h)), "blk", "s"))
+
+    def test_hand_and_payment_chains_and_tamper(self):
+        sv = self.sv
+        with sv.db() as c:
+            sv.contribute_entropy(c, "chain-seed")
+            sv.take_seat(c, 100, "play")
+            sv.deal(c)
+            self.finish(c)
+            sv.send_tip(c, player_ref="guest", amount=21, player="tipper")
+            v = sv.verify_chains(c)
+            self.assertTrue(v["ok"], v)
+            self.assertGreaterEqual(v["hands"]["count"], 1)
+            self.assertGreaterEqual(v["payments"]["count"], 3)
+            hands = sv.proof_hands(c)["hands"]
+            self.assertTrue(hands[0]["round_name"].startswith("Block 980,429"))
+            self.assertEqual(hands[0]["block_height"], 980429)
+            pays = sv.proof_payments(c)["payments"]
+            self.assertTrue(all(p["entry_hash"] and p["prev_hash"]
+                                for p in pays))
+            self.assertNotIn("ref", pays[0])  # no invoices/secrets public
+            # tamper a payment -> chain breaks at that row
+            victim = pays[-1]["id"]
+            c.execute("UPDATE ledger SET delta=delta+100000 WHERE id=?",
+                      (victim,))
+            v2 = sv.verify_chains(c)
+            self.assertFalse(v2["ok"])
+            self.assertEqual(v2["payments"]["broken_at"], victim)
+            c.rollback()
+
+    def test_backfill_chains_old_rows(self):
+        sv = self.sv
+        with sv.db() as c:
+            now = int(time.time())
+            c.execute("INSERT INTO ledger (ts,currency,delta,balance_after,"
+                      "reason,ref,player) VALUES (?,?,?,?,?,?,?)",
+                      (now, "play", -100, 20900, "bet escrow", "", "guest"))
+            c.execute("INSERT INTO hands (ts,currency,bet,net,detail,player)"
+                      " VALUES (?,?,?,?,?,?)",
+                      (now, "play", 100, -100, "{}", "guest"))
+            sv._backfill_chains(c)
+            v = sv.verify_chains(c)
+            self.assertTrue(v["ok"], v)
+            row = c.execute("SELECT backfilled, entry_hash FROM ledger"
+                            ).fetchone()
+            self.assertEqual(row["backfilled"], 1)
+            self.assertEqual(len(row["entry_hash"]), 64)
+            c.commit()
+
+    def test_block_naming_and_honest_failure(self):
+        sv = self.sv
+        name, slug = sv.round_name_for(980429, 12)
+        self.assertEqual(name, "Block 980,429 \u00b7 Round 12")
+        self.assertEqual(slug, "block-980429-round-12")
+        saved_url = sv.BLOCK_TIP_URL
+        saved_h = os.environ.pop("BLOCK_TIP_HEIGHT", None)
+        saved_hash = os.environ.pop("BLOCK_TIP_HASH", None)
+        try:
+            sv.BLOCK_TIP_URL = ""
+            tip = sv.fetch_block_tip()
+            self.assertIsNone(tip["height"])  # never fabricated
+            name, slug = sv.round_name_for(tip["height"], 3)
+            self.assertIn("unavailable", name)
+        finally:
+            sv.BLOCK_TIP_URL = saved_url
+            if saved_h:
+                os.environ["BLOCK_TIP_HEIGHT"] = saved_h
+            if saved_hash:
+                os.environ["BLOCK_TIP_HASH"] = saved_hash
+        # env override = test hook
+        self.assertEqual(sv.fetch_block_tip()["height"], 980429)
 
 
 if __name__ == "__main__":

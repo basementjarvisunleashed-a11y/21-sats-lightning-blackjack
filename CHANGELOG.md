@@ -1,5 +1,26 @@
 # Changelog
 
+## v7.0.0 — 2026-12-16
+
+The proof version. Don't trust the table — verify it.
+
+- **Decks provable by SHA-256:** shoe seed commitment and full ordered
+  deck hash published before the first card; seed + deck revealed at
+  reshuffle; exact shuffle algorithm documented and replayable.
+- **Provable shuffle entropy:** server seed commitment + player/guest
+  entropy contributions + Bitcoin block hash mixed into the final seed,
+  transcript public, `POST /api/proof/verify` replays it for anyone.
+- **Hands hash-chained:** every settled hand SHA-256 chained to the
+  previous (cards, bets, payouts, commitments, timestamp, block height).
+- **Payments hash-chained:** every ledger entry chained the same way;
+  public proof feeds and one-click chain verification, PASS/FAIL.
+- **Named after the block:** every game is `Block <height> · Round N`,
+  stamped with UTC timestamp, block height and hash from the Bitcoin
+  tip (operator's own mempool supported); all history placed to its
+  block height. Proof panel public to table, dealer, players, guests
+  and viewers; round proof published to Nostr.
+- 66 tests.
+
 ## v6.0.0 — 2026-12-16
 
 Tips, Wall of Fame, guest NIP login, history-priority waitlist.

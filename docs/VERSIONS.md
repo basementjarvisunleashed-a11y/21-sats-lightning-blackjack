@@ -6,6 +6,7 @@ rewritten. Download any version as a zip, or check it out by commit.
 
 | Version | What landed | Commit | Download |
 |---|---|---|---|
+| v8.0.0 | Anyone/invite per game, dealer Core+LND gate, in-game fedi founding | [`2c08511`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/2c08511625c9e5c70078fb8dfc5faf890253a564) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/2c08511625c9e5c70078fb8dfc5faf890253a564.zip) |
 | v7.0.0 | Proof: SHA256 decks/entropy, hand+payment hash chains, block-height games | [`44080fc`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/44080fc735812a12e8ec0f3c7a8e2a752ce9e615) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/44080fc735812a12e8ec0f3c7a8e2a752ce9e615.zip) |
 | v6.0.0 | Tips, Wall of Fame, guest NIP login, history waitlist | [`72ea80f`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/72ea80fbed9c06aff0315f2c5a573a6dfaeb3ab2) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/72ea80fbed9c06aff0315f2c5a573a6dfaeb3ab2.zip) |
 | v5.0.0 | Rail betting: guests bet on the players | [`b21174f`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/b21174f57247bd38695658e3f69019dc1e9a61db) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/b21174f57247bd38695658e3f69019dc1e9a61db.zip) |

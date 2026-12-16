@@ -1,5 +1,13 @@
 # Changelog
 
+## v8.1.0 — 2026-12-16
+
+New table GUI: premium blue-ice oval felt, dealer arc, five seats,
+tap-to-add chips, one plain-words next-step action dock, huge action
+buttons, and every feature in tidy tabs (Rail, Tips & Wall, Waitlist,
+Cashier, Social, Proof, Dealer & Fedi). Mobile-first, single file,
+all 41 API endpoints unchanged.
+
 ## v8.0.0 — 2026-12-16
 
 Sovereignty + federation.

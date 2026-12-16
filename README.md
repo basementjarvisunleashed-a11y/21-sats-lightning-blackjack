@@ -92,6 +92,12 @@ in: bets 21–21,000 sats, deposits/withdrawals max 210,000 sats. Set
 - **One table, private by design:** one hand at a time, spectating built
   in — only the player who dealt can act.
 
+## Documentation
+
+- [Architecture & trust model](docs/ARCHITECTURE.md)
+- [HTTP API reference](docs/API.md)
+- [Deploy online: Caddy TLS / Tor onion](docs/DEPLOY.md)
+
 ## Configuration
 
 | Variable | Default | Meaning |

@@ -73,6 +73,15 @@ Actions add `surrender` (first action only, half refunded).
 | POST | `/api/posts/<id>/like` | `{}` | toggle like |
 | GET | `/api/standings?window=all\|week\|day&currency=play\|real` | — | ranked standings |
 
+## Rail betting (v5)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| POST | `/api/rail` | `{seat, pick, amount, currency}` | bet on a seated player before the deal |
+| GET | `/api/rail/history` | — | your last 50 rail bets |
+
+Picks: `win`/`lose` 1.9x, `blackjack` 9x, `bust` 3.5x (total return).
+
 Errors are `{error: "..."}` with HTTP 400 (bad request), 401 (access code
 required), or 500. Amounts are integer sats throughout.
 

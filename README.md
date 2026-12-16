@@ -116,6 +116,13 @@ the table feed with **comments and likes**. **Standings** rank everyone
 all-time, weekly or daily, play and real sats separated: win rate, net,
 biggest win, streak, blackjacks, points = net + wins x 21.
 
+## Rail betting (v5)
+
+Guests bet on the players. Before the deal, anyone not in a seat can back
+or fade it: seat **wins/loses** pays 1.9x, seat **blackjack** 9x, seat
+**busts** 3.5x, push refunds win/lose picks. Escrowed server-side, settled
+with the round, ranked in standings. The rail finally gets action.
+
 ## How it works
 
 - **Server-authoritative:** cards, escrow, balances and settlement are
@@ -155,7 +162,7 @@ python3 tests/test_server.py      # integration: multiplayer, cashier, Cashu/Fed
 python3 tests/test_scenarios.py   # rigged-shoe: blackjack, insurance, split+double, soft 17, bust
 ```
 
-42 tests, all passing. The cashier is tested against a mock LNbits; no real
+52 tests, all passing. The cashier is tested against a mock LNbits; no real
 sats move in tests.
 
 ## Offline spare

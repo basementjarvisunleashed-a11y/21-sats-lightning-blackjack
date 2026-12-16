@@ -26,6 +26,9 @@ def rig(cards_in_draw_order):
     server.GAME.update(phase="betting", dealer=[], seats=[], active_seat=0,
                        message="")
     server.GAME["stats"] = {"hands": 0, "wins": 0, "losses": 0, "pushes": 0, "blackjacks": 0}
+    with server.db() as c:
+        c.execute("DELETE FROM rail_bets")
+        c.commit()
 
 
 class Scenarios(unittest.TestCase):
@@ -212,6 +215,195 @@ class V3Scenarios(unittest.TestCase):
         self.assertEqual(server.GAME["phase"], "betting")
         self.assertEqual(server.GAME["seats"], [])
         self.assertEqual(self.balance(player), before + 750)
+
+
+class V5RailScenarios(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        server.init_db()
+
+    def balance(self, player):
+        with server.db() as c:
+            return server.balances(c, player)["play"]
+
+    def test_rail_win_payout_1_9x_and_lose_pick_loses(self):
+        seat_p, rail_win, rail_lose = "a1" * 32, "b1" * 32, "c1" * 32
+        rig(["10", "8", "9", "7"])  # seat 19, dealer 15 -> draws 2 -> 17
+        bw, bl = self.balance(rail_win), self.balance(rail_lose)
+        with server.db() as c:
+            server.take_seat(c, 100, "play", seat_p)
+            server.place_rail_bet(c, 0, "win", 1000, "play", rail_win)
+            server.place_rail_bet(c, 0, "lose", 1000, "play", rail_lose)
+            row = c.execute("SELECT play_balance FROM players WHERE pubkey=?", (rail_win,)).fetchone()
+            self.assertEqual(row[0], bw - 1000)  # escrowed
+            server.deal(c, player=seat_p)
+            server.action(c, "stand", seat_p)
+            c.commit()
+            rows = {r["bettor"]: dict(r) for r in
+                    c.execute("SELECT * FROM rail_bets")}
+        self.assertEqual(server.GAME["phase"], "done")
+        self.assertEqual(rows[rail_win]["status"], "won")
+        self.assertEqual(rows[rail_win]["payout"], 1900)
+        self.assertEqual(rows[rail_lose]["status"], "lost")
+        self.assertEqual(self.balance(rail_win), bw + 900)
+        self.assertEqual(self.balance(rail_lose), bl - 1000)
+        with server.db() as c:
+            reasons = [r[0] for r in c.execute(
+                "SELECT reason FROM ledger WHERE player=? ORDER BY id DESC LIMIT 2",
+                (rail_win,))]
+        self.assertEqual(reasons, ["rail bet payout", "rail bet escrow"])
+
+    def test_rail_lose_pick_pays_and_push_refunds(self):
+        seat_p, rail = "a2" * 32, "b2" * 32
+        rig(["10", "10", "8", "9"])  # seat 18, dealer 19: seat loses
+        before = self.balance(rail)
+        with server.db() as c:
+            server.take_seat(c, 100, "play", seat_p)
+            server.place_rail_bet(c, 0, "lose", 101, "play", rail)
+            server.deal(c, player=seat_p)
+            server.action(c, "stand", seat_p)
+            c.commit()
+        self.assertEqual(self.balance(rail), before - 101 + 191)  # floor(101*1.9)
+        # push: seat 18 vs dealer 18 refunds win and lose picks
+        rail2, rail3 = "c2" * 32, "d2" * 32
+        rig(["10", "10", "8", "8"])
+        b2, b3 = self.balance(rail2), self.balance(rail3)
+        with server.db() as c:
+            server.take_seat(c, 100, "play", seat_p)
+            server.place_rail_bet(c, 0, "win", 500, "play", rail2)
+            server.place_rail_bet(c, 0, "lose", 500, "play", rail3)
+            server.deal(c, player=seat_p)
+            server.action(c, "stand", seat_p)
+            c.commit()
+            statuses = [r[0] for r in c.execute(
+                "SELECT status FROM rail_bets ORDER BY id")]
+        self.assertEqual(statuses, ["refunded", "refunded"])
+        self.assertEqual(self.balance(rail2), b2)
+        self.assertEqual(self.balance(rail3), b3)
+
+    def test_rail_blackjack_9x(self):
+        seat_p, rail, rail_win = "a3" * 32, "b3" * 32, "c3" * 32
+        rig(["A", "9", "K", "7"])  # seat blackjack
+        before, bw = self.balance(rail), self.balance(rail_win)
+        with server.db() as c:
+            server.take_seat(c, 100, "play", seat_p)
+            server.place_rail_bet(c, 0, "blackjack", 100, "play", rail)
+            server.place_rail_bet(c, 0, "win", 100, "play", rail_win)
+            server.deal(c, player=seat_p)
+            c.commit()
+        self.assertEqual(server.GAME["phase"], "done")
+        self.assertEqual(self.balance(rail), before - 100 + 900)
+        self.assertEqual(self.balance(rail_win), bw - 100 + 190)
+
+    def test_rail_bust_3_5x_and_surrender_is_not_bust(self):
+        seat_p, rail = "a4" * 32, "b4" * 32
+        rig(["10", "9", "6", "7", "K"])  # seat 16 hits K and busts
+        before = self.balance(rail)
+        with server.db() as c:
+            server.take_seat(c, 100, "play", seat_p)
+            server.place_rail_bet(c, 0, "bust", 101, "play", rail)
+            server.deal(c, player=seat_p)
+            server.action(c, "hit", seat_p)
+            c.commit()
+        self.assertEqual(self.balance(rail), before - 101 + 353)  # floor(101*3.5)
+        # surrender: main net negative (lose pick wins), but not a bust
+        rail_bust, rail_lose = "c4" * 32, "d4" * 32
+        rig(["10", "9", "6", "7"])
+        bb, bl = self.balance(rail_bust), self.balance(rail_lose)
+        with server.db() as c:
+            server.take_seat(c, 100, "play", seat_p)
+            server.place_rail_bet(c, 0, "bust", 100, "play", rail_bust)
+            server.place_rail_bet(c, 0, "lose", 100, "play", rail_lose)
+            server.deal(c, player=seat_p)
+            server.action(c, "surrender", seat_p)
+            c.commit()
+        self.assertEqual(self.balance(rail_bust), bb - 100)
+        self.assertEqual(self.balance(rail_lose), bl - 100 + 190)
+
+    def test_rail_side_bets_excluded_from_outcome(self):
+        # Seat loses main game but perfect pair pays: seat net positive,
+        # main_net negative, so win pick loses and lose pick wins.
+        seat_p, rail_win, rail_lose = "a5" * 32, "b5" * 32, "c5" * 32
+        rig([card("8"), card("8", "\u2665", True), card("8"),
+             card("10", "\u2663")])
+        bw, bl = self.balance(rail_win), self.balance(rail_lose)
+        with server.db() as c:
+            server.take_seat(c, 100, "play", seat_p, side_pairs=100)
+            server.place_rail_bet(c, 0, "win", 100, "play", rail_win)
+            server.place_rail_bet(c, 0, "lose", 100, "play", rail_lose)
+            server.deal(c, player=seat_p)
+            server.action(c, "stand", seat_p)
+            c.commit()
+        self.assertGreater(server.GAME["seats"][0]["net"], 0)
+        self.assertLess(server.GAME["seats"][0]["main_net"], 0)
+        self.assertEqual(self.balance(rail_win), bw - 100)
+        self.assertEqual(self.balance(rail_lose), bl - 100 + 190)
+
+    def test_rail_rejections_and_exposure_cap(self):
+        seat_p, other = "a6" * 32, "b6" * 32
+        rig(["10", "8", "9", "7"])
+        with server.db() as c:
+            with self.assertRaises(ValueError):  # no seats reserved yet
+                server.place_rail_bet(c, 0, "win", 100, "play", other)
+            server.take_seat(c, 100, "play", seat_p)
+            with self.assertRaises(ValueError):  # own seat
+                server.place_rail_bet(c, 0, "win", 100, "play", seat_p)
+            with self.assertRaises(ValueError):  # bad pick
+                server.place_rail_bet(c, 0, "push", 100, "play", other)
+            with self.assertRaises(ValueError):  # amount too small / too big
+                server.place_rail_bet(c, 0, "win", 20, "play", other)
+            with self.assertRaises(ValueError):
+                server.place_rail_bet(c, 0, "win", 2101, "play", other)
+            with self.assertRaises(ValueError):  # no such seat
+                server.place_rail_bet(c, 3, "win", 100, "play", other)
+            server.place_rail_bet(c, 0, "win", 100, "play", other)
+            with self.assertRaises(ValueError):  # duplicate per seat
+                server.place_rail_bet(c, 0, "lose", 100, "play", other)
+            # exposure cap: 100 already on, add 10 x 2100 would exceed 21000
+            for i in range(9):
+                server.place_rail_bet(c, 0, "win", 2100, "play",
+                                      f"{0xe0 + i:02x}" * 32)
+            with self.assertRaises(ValueError):  # 100 + 9*2100 + 2100 > cap
+                server.place_rail_bet(c, 0, "win", 2100, "play", "f6" * 32)
+            server.deal(c, player=seat_p)
+            with self.assertRaises(ValueError):  # after the deal
+                server.place_rail_bet(c, 0, "win", 100, "play", "f7" * 32)
+            server.action(c, "stand", seat_p)
+            c.commit()
+
+    def test_rail_refunded_on_load_if_round_never_deals(self):
+        seat_p, rail = "a7" * 32, "b7" * 32
+        rig(["10", "8", "9", "7"])
+        before = self.balance(rail)
+        with server.db() as c:
+            server.take_seat(c, 100, "play", seat_p)
+            server.place_rail_bet(c, 0, "win", 500, "play", rail)
+            # simulate seats reset / restart with no seats to deal
+            server.GAME.update(phase="betting", seats=[], dealer=[])
+            server.save_game(c)
+            c.commit()
+        self.assertEqual(self.balance(rail), before - 500)
+        server.load_game()
+        self.assertEqual(self.balance(rail), before)
+        with server.db() as c:
+            row = c.execute("SELECT status, payout FROM rail_bets").fetchone()
+        self.assertEqual((row["status"], row["payout"]), ("refunded", 500))
+
+    def test_rail_standings_fields(self):
+        seat_p, rail = "a8" * 32, "b8" * 32
+        rig(["A", "9", "K", "7"])
+        with server.db() as c:
+            server.take_seat(c, 100, "play", seat_p)
+            server.place_rail_bet(c, 0, "blackjack", 100, "play", rail)
+            server.deal(c, player=seat_p)
+            st = server.standings(c, "all", "play", rail)
+            c.commit()
+        mine = [r for r in st["standings"] if r["you"]]
+        self.assertEqual(len(mine), 1)
+        self.assertEqual(mine[0]["rail_net"], 800)
+        self.assertEqual(mine[0]["rail_wins"], 1)
+        self.assertEqual(mine[0]["rail_bets"], 1)
+        self.assertEqual(mine[0]["hands"], 0)  # rail-only player still ranked
 
 
 if __name__ == "__main__":

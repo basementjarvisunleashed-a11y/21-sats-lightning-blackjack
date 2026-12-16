@@ -1,5 +1,18 @@
 # Changelog
 
+## v5.0.0 — 2026-12-16
+
+Rail betting: guests bet on the players.
+
+- Spectators/guests (and seated players on other seats) bet on seated
+  players before the deal: win/lose 1.9x, blackjack 9x, bust 3.5x,
+  push refunds win/lose picks. Never your own seat, never after cards.
+- Escrowed, capped (21-2,100 per bet, 21,000 exposure per seat),
+  settled automatically with the round, ledger-recorded, restart-safe
+  refunds. Standings gain rail net/wins.
+- 52 tests: rail payout matrix, rejections, exposure cap, guest-vs-seated
+  HTTP flow, plus all v2-v4 regression.
+
 ## v4.0.0 — 2026-12-16
 
 The social table: flex, post, comment, standings.

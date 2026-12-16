@@ -156,6 +156,7 @@
         <li>Insurance pays 2:1 when the dealer shows an ace. Surrender your first two cards for half back.</li>
         <li>Up to 5 seats vs one dealer hand. Side bets: Perfect Pairs (6:1 / 12:1 / 25:1) and 21+3 (5:1 to 100:1), 21-2,100 sats.</li>
         <li>Table limits: 21 to 21,000 sats a hand.</li>
+        <li><b>Rail betting:</b> guests bet on seated players before the deal - win/lose 1.9x, blackjack 9x, bust 3.5x (total return). Push refunds win/lose. Main game only; side bets and insurance do not count.</li>
       </ul>
       <div class="fair" id="fairBox">Provably fair shoe: preparing commitment&hellip;</div>
     </div>
@@ -198,6 +199,13 @@
       <p class="fair">Your ecash stays inside your federation; the table only sees the Lightning leg through the operator's gateway. Trust is your federation's guardians plus the gateway operator.</p>
     </div>
   </div>
+  <div class="panel" style="margin-top:14px">
+    <h2>Bet on the players (rail)</h2>
+    <div class="fair">Not seated? You can still bet - on the players at the table. Rail bets close the moment the round is dealt, so no betting after cards are seen. One rail bet per seat, 21-2,100 sats, in the currency selected above. Win/lose pays <b>1.9x</b>, blackjack <b>9x</b>, bust <b>3.5x</b> (total return incl. stake). A push refunds win/lose picks. Outcomes use the seat's main-game result only - side bets and insurance do not count.</div>
+    <p><label>Rail amount (sats) <input id="railAmount" type="number" value="100" min="21" max="2100" step="1"></label></p>
+    <div id="railBox" class="fair">Loading&hellip;</div>
+    <div id="railMine" class="fair"></div>
+  </div>
   <div class="panels">
     <div class="panel">
       <h2>Table chat</h2>
@@ -229,7 +237,7 @@
 
 <script>
 'use strict';
-// 21 Sats v4 frontend: thin client. The server deals, escrows and settles.
+// 21 Sats v5 frontend: thin client. The server deals, escrows and settles.
 var CHIP_VALUES = [21,100,500,1000,2100];
 var selectedBet = 100, currency = 'play', S = null, depositHash = null, pollTimer = null;
 
@@ -343,6 +351,46 @@ function render(){
     (S.shoe.previous_seed ? '<br>Previous shoe seed revealed: <code>'+S.shoe.previous_seed+'</code>'
                           : '<br>Seed is revealed when the shoe is reshuffled.');
   renderControls();
+  renderRail();
+}
+function renderRail(){
+  var box=el('railBox'); if(!box || !S) return;
+  var odds=(S.rail&&S.rail.odds)||{win:1.9,lose:1.9,blackjack:9,bust:3.5};
+  var picks=['win','lose','blackjack','bust'];
+  if (!S.seats.length){
+    box.innerHTML='No seats reserved yet. Rail betting opens when players take seats - before the deal.';
+  } else if (S.phase!=='betting'){
+    box.innerHTML='Rail betting is closed for this round (cards are out). It reopens when the next seats are taken.';
+  } else {
+    box.innerHTML=S.seats.map(function(seat,i){
+      var who=seat.you?'You':(seat.player==='guest'?'Guest':seat.player.slice(0,14)+'...');
+      var mine=(S.rail_bets||[]).some(function(r){return r.you&&r.seat===i&&r.status==='pending';});
+      var btns=picks.map(function(pick){
+        var dis=seat.you||mine;
+        return '<button type="button" data-rail-seat="'+i+'" data-rail-pick="'+pick+'" '+(dis?'disabled':'')+'>'+
+          pick+' '+odds[pick]+'x</button>';
+      }).join(' ');
+      return '<div class="post"><span class="who">Seat '+(i+1)+' &middot; '+esc(who)+'</span> '+
+        '<span class="betline">bet '+fmt(seat.bet)+' '+seat.currency+' sats</span><div class="row">'+btns+
+        (seat.you?' <span class="betline">your seat - no rail bet</span>':'')+
+        (mine?' <span class="betline">rail bet placed</span>':'')+'</div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-rail-seat]'),function(b){
+      b.onclick=function(){
+        var amount=parseInt(el('railAmount').value,10);
+        api('/api/rail',{seat:parseInt(b.getAttribute('data-rail-seat'),10),
+                         pick:b.getAttribute('data-rail-pick'),
+                         amount:amount,currency:currency})
+          .then(function(st){ S=st; render(); loadHistory(); }).catch(fail);
+      };
+    });
+  }
+  var bets=S.rail_bets||[];
+  el('railMine').innerHTML=bets.length?('<b>Rail bets this round:</b>'+bets.map(function(r){
+    var st=r.status==='pending'?'pending':(r.status+' - payout '+fmt(r.payout));
+    return '<div>'+(r.you?'<b>You</b>':esc(r.bettor))+' &middot; seat '+(r.seat+1)+' &middot; '+r.pick+
+      ' &middot; '+fmt(r.amount)+' '+r.currency+' sats @ '+r.odds+'x &middot; '+st+'</div>';
+  }).join('')):'<div>No rail bets this round yet.</div>';
 }
 
 function btn(label, primary, disabled){
@@ -551,12 +599,13 @@ function loadStandings(){
   api('/api/standings?window='+standWindow+'&currency='+standCurrency).then(function(r){
     var medals=['\uD83E\uDD47','\uD83E\uDD48','\uD83E\uDD49'];
     el('standings').innerHTML = r.standings.length
-      ? '<table class="lb"><tr><th>#</th><th>Player</th><th>Hands</th><th>Win%</th><th>Net</th><th>Streak</th><th>BJ</th><th>Points</th></tr>' +
+      ? '<table class="lb"><tr><th>#</th><th>Player</th><th>Hands</th><th>Win%</th><th>Net</th><th>Streak</th><th>BJ</th><th>Rail net</th><th>Rail wins</th><th>Points</th></tr>' +
         r.standings.map(function(row){
           return '<tr class="'+(row.you?'you':'')+'"><td>'+(medals[row.rank-1]||row.rank)+'</td><td>'+esc(row.player)+
             '</td><td>'+fmt(row.hands)+'</td><td>'+Math.round(row.win_rate*100)+'%</td><td>'+
             (row.net>0?'+':'')+fmt(row.net)+'</td><td>'+(row.current_streak>0?'+':'')+row.current_streak+
-            '</td><td>'+fmt(row.blackjacks)+'</td><td>'+fmt(row.points)+'</td></tr>';
+            '</td><td>'+fmt(row.blackjacks)+'</td><td>'+((row.rail_net||0)>0?'+':'')+fmt(row.rail_net||0)+
+            '</td><td>'+fmt(row.rail_wins||0)+'</td><td>'+fmt(row.points)+'</td></tr>';
         }).join('') + '</table>'
       : 'No settled hands in this window yet.';
   }).catch(function(){});

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration tests for 21 Sats Blackjack v4 (mock LNbits)."""
+"""Integration tests for 21 Sats Blackjack v5 (mock LNbits)."""
 import json
 import os
 import random
@@ -252,7 +252,7 @@ class BlackjackV2Test(unittest.TestCase):
         _, ph = api("/api/history", token=p2)
         self.assertEqual(gh["hands"][0]["net"], guest_seat["net"])
         self.assertEqual(ph["hands"][0]["net"], p2_seat["net"])
-        self.assertEqual(s["version"], 4)
+        self.assertEqual(s["version"], 5)
 
     def test_v3_seat_limit(self):
         api("/api/faucet", {})
@@ -311,9 +311,9 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v4_flex_comments_likes_standings(self):
         # health/state version + social config
         _, h = api("/api/health")
-        self.assertEqual(h["version"], 4)
+        self.assertEqual(h["version"], 5)
         _, st = api("/api/state")
-        self.assertEqual(st["version"], 4)
+        self.assertEqual(st["version"], 5)
         self.assertIn("table_name", st["social"])
         self.assertTrue(st["social"]["x_handle"].startswith("@"))
         # settle a hand, flex it
@@ -389,6 +389,72 @@ class BlackjackV2Test(unittest.TestCase):
         status, lb = api("/api/leaderboard")
         self.assertEqual(status, 200)
         self.assertIn("leaderboard", lb)
+
+
+    def test_v5_rail_betting_guest_on_seated_player(self):
+        seated = self.login_player("5a" * 32)
+        # finish any prior round, then reserve a seat for the nostr player
+        _, s = api("/api/state")
+        if s["phase"] in ("insurance", "player"):
+            self.play_hand()
+        status, s = api("/api/seat", {"bet": 100, "currency": "play"}, seated)
+        self.assertEqual(status, 200, s)
+        self.assertEqual(s["version"], 5)
+        self.assertTrue(s["rail"]["open"])
+        self.assertEqual(s["rail"]["odds"]["blackjack"], 9.0)
+        _, guest_before = api("/api/state")
+        guest_start = guest_before["balances"]["play"]
+        # guest (no seat) rail-bets the seated player
+        status, s = api("/api/rail", {"seat": 0, "pick": "win",
+                                      "amount": 100, "currency": "play"})
+        self.assertEqual(status, 200, s)
+        self.assertEqual(s["rail_bet"]["status"], "pending")
+        self.assertEqual(s["balances"]["play"], guest_start - 100)
+        self.assertEqual(len(s["rail_bets"]), 1)
+        self.assertTrue(s["rail_bets"][0]["you"])
+        # duplicate and own-seat rejected
+        status, _ = api("/api/rail", {"seat": 0, "pick": "lose",
+                                      "amount": 100, "currency": "play"})
+        self.assertEqual(status, 400)
+        status, _ = api("/api/rail", {"seat": 0, "pick": "win",
+                                      "amount": 100, "currency": "play"}, seated)
+        self.assertEqual(status, 400)
+        # deal and finish the hand as the seated player
+        status, s = api("/api/deal", {}, seated)
+        self.assertEqual(status, 200, s)
+        status, _ = api("/api/rail", {"seat": 0, "pick": "win",
+                                      "amount": 100, "currency": "play"},
+                        self.login_player("5b" * 32))
+        self.assertEqual(status, 400)  # rail closed after the deal
+        guard = 0
+        while s["phase"] in ("insurance", "player"):
+            guard += 1
+            self.assertLess(guard, 60)
+            if s["phase"] == "insurance":
+                status, s = api("/api/action", {"action": "no_insurance"}, seated)
+            else:
+                status, s = api("/api/action", {"action": "stand"}, seated)
+            self.assertEqual(status, 200, s)
+        self.assertEqual(s["phase"], "done")
+        _, s = api("/api/state")  # guest view: rail bet flagged as yours
+        settled = [r for r in s["rail_bets"] if r["you"]]
+        self.assertEqual(len(settled), 1)
+        self.assertIn(settled[0]["status"], ("won", "lost", "refunded"))
+        # accounting: guest balance = start - stake + payout
+        _, guest_after = api("/api/state")
+        self.assertEqual(guest_after["balances"]["play"],
+                         guest_start - 100 + settled[0]["payout"])
+        # history + standings rail fields
+        status, hist = api("/api/rail/history")
+        self.assertEqual(status, 200)
+        self.assertGreaterEqual(len(hist["rail_bets"]), 1)
+        status, st = api("/api/standings?window=all&currency=play")
+        self.assertEqual(status, 200)
+        guest_rows = [r for r in st["standings"] if r["you"]]
+        self.assertTrue(guest_rows)
+        self.assertIn("rail_net", guest_rows[0])
+        self.assertIn("rail_wins", guest_rows[0])
+        self.assertGreaterEqual(guest_rows[0]["rail_bets"], 1)
 
     def test_v3_ecash_cashu_and_fedimint_http(self):
         # fresh player so real balance starts at 0 regardless of test order

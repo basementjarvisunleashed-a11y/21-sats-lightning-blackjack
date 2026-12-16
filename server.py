@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-21 Sats - Lightning Blackjack v4 server.
+21 Sats - Lightning Blackjack v5 server.
 
 Open-source, self-hosted private table. Run it on your own machine or
 server, invite who you like, keep it private with TABLE_ACCESS_CODE.
@@ -73,6 +73,14 @@ if X_HANDLE and not X_HANDLE.startswith("@"):
 
 MIN_BET = 21
 MAX_BET = 21000
+# Rail betting (v5): guests/spectators bet on seated players before the deal.
+# Payouts are total return including stake, floored to whole sats.
+MIN_RAIL_BET = 21
+MAX_RAIL_BET = 2100
+RAIL_SEAT_CAP = 21000  # max total rail amount per seat per round
+RAIL_ODDS = {"win": 1.9, "lose": 1.9, "blackjack": 9.0, "bust": 3.5}
+_RAIL_PAYOUT = {"win": (19, 10), "lose": (19, 10),
+                "blackjack": (9, 1), "bust": (7, 2)}
 FAUCET = 21000
 MAX_DEPOSIT = 210000
 MAX_WITHDRAW = 210000
@@ -219,6 +227,19 @@ def init_db():
                 ts INTEGER NOT NULL,
                 PRIMARY KEY (post_id, player)
             );
+            CREATE TABLE IF NOT EXISTS rail_bets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts INTEGER NOT NULL,
+                round_id INTEGER NOT NULL,
+                bettor TEXT NOT NULL,
+                seat_player TEXT NOT NULL,
+                seat_index INTEGER NOT NULL,
+                pick TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                currency TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                payout INTEGER NOT NULL DEFAULT 0
+            );
             INSERT OR IGNORE INTO account (id, play_balance, real_balance)
             VALUES (1, %d, 0);
             """
@@ -343,7 +364,8 @@ MIN_SIDE_BET = 21
 MAX_SIDE_BET = 2100
 
 GAME = {
-    "version": 3,
+    "version": 5,
+    "round_id": 0,
     "phase": "betting",  # betting | insurance | player | done
     "dealer": [],
     "seats": [],
@@ -364,9 +386,10 @@ def save_game(c):
 def _fresh_game(message="Place your bet, sir."):
     stats = GAME.get("stats") or {"hands": 0, "wins": 0, "losses": 0,
                                    "pushes": 0, "blackjacks": 0}
+    round_id = GAME.get("round_id", 0)
     GAME.clear()
-    GAME.update(version=3, phase="betting", dealer=[], seats=[],
-                active_seat=0, message=message, stats=stats)
+    GAME.update(version=5, round_id=round_id, phase="betting", dealer=[],
+                seats=[], active_seat=0, message=message, stats=stats)
 
 
 def load_game():
@@ -412,12 +435,14 @@ def load_game():
             else:
                 GAME.clear()
                 GAME.update(saved)
-                GAME.setdefault("version", 3)
+                GAME["version"] = 5
+                GAME.setdefault("round_id", 0)
                 GAME.setdefault("active_seat", 0)
                 GAME.setdefault("seats", [])
                 GAME.setdefault("dealer", [])
                 GAME.setdefault("stats", {"hands": 0, "wins": 0, "losses": 0,
                                            "pushes": 0, "blackjacks": 0})
+        _reconcile_rail_on_load(c)
         seed = kv_get(c, "shoe_seed")
         cards = kv_get(c, "shoe_cards")
         if seed and cards:
@@ -457,6 +482,7 @@ def _public_seat(s, player):
         "side_21_3": s.get("side_21_3", 0),
         "side_results": s.get("side_results", {}),
         "net": s.get("net"),
+        "main_net": s.get("main_net"),
         "hand_id": s.get("hand_id"),
         "done": bool(s.get("done")),
     }
@@ -493,7 +519,8 @@ def public_state(c, player=GUEST):
         elif GAME["phase"] == "insurance" and not my_seat.get("insurance_decided"):
             is_turn = True
     return {
-        "version": 4,
+        "version": 5,
+        "round_id": GAME.get("round_id", 0),
         "phase": GAME["phase"],
         "dealer": dealer,
         "dealer_score": dealer_score,
@@ -523,7 +550,17 @@ def public_state(c, player=GUEST):
         },
         "limits": {"min_bet": MIN_BET, "max_bet": MAX_BET, "faucet": FAUCET,
                    "min_side_bet": MIN_SIDE_BET, "max_side_bet": MAX_SIDE_BET,
-                   "max_seats": MAX_SEATS},
+                   "max_seats": MAX_SEATS,
+                   "min_rail_bet": MIN_RAIL_BET, "max_rail_bet": MAX_RAIL_BET,
+                   "rail_seat_cap": RAIL_SEAT_CAP},
+        "rail_bets": _rail_bets_for_state(c, player),
+        "rail": {"odds": RAIL_ODDS, "min_bet": MIN_RAIL_BET,
+                 "max_bet": MAX_RAIL_BET, "seat_cap": RAIL_SEAT_CAP,
+                 "open": GAME["phase"] == "betting" and bool(GAME["seats"]),
+                 "note": "Rail bets close when the round is dealt. "
+                         "Win/lose is the seat's main-game net only "
+                         "(side bets and insurance excluded); a push "
+                         "refunds win/lose picks."},
         "shoe": {
             "cards_left": len(SHOE.cards),
             "commitment": SHOE.commit,
@@ -564,7 +601,9 @@ def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
     side_pairs = _validate_side(side_pairs, "perfect pairs")
     side_21_3 = _validate_side(side_21_3, "21+3")
     if GAME["phase"] == "done":
-        # New round: clear the finished table before seating.
+        # New round: clear the finished table before seating. Settle any
+        # rail bets left pending by an interrupted settlement first.
+        _settle_rail_bets(c)
         GAME.update(phase="betting", dealer=[], seats=[], active_seat=0)
     if len(GAME["seats"]) >= MAX_SEATS:
         raise ValueError(f"table is full ({MAX_SEATS} seats)")
@@ -586,12 +625,192 @@ def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
         "insurance_bet": bet // 2, "insurance_taken": False,
         "insurance_decided": False,
         "side_pairs": side_pairs, "side_21_3": side_21_3, "side_results": {},
-        "net": -total, "total_bet": total, "done": False, "settled": False,
+        "net": -total, "main_net": -bet, "total_bet": total,
+        "done": False, "settled": False,
     })
     GAME["message"] = (f"{len(GAME['seats'])} of {MAX_SEATS} seats taken. "
                        "Any seated player may deal the round.")
     save_game(c)
 
+
+# ---- rail betting (v5): guests bet on the seated players ------------------
+# Anyone who is not the seat's player - pure guests/spectators and seated
+# players backing (or fading) other seats - may bet on a seat during the
+# betting phase, before any cards are seen. The solo auto-deal flow has no
+# betting window, so rail betting needs seats reserved first.
+# Outcomes use the seat's MAIN-GAME net only: side bets and insurance are
+# excluded. Push (main net 0) refunds win/lose picks.
+
+def _current_rail_round_id():
+    """Rail bets placed while betting belong to the round about to be dealt
+    (round_id increments in _start_round); afterwards they are that round's."""
+    rid = GAME.get("round_id", 0)
+    return rid + 1 if GAME["phase"] == "betting" else rid
+
+
+def _rail_view(row, player=GUEST):
+    return {
+        "id": row["id"], "ts": row["ts"], "round_id": row["round_id"],
+        "bettor": _short_label(row["bettor"]), "you": row["bettor"] == player,
+        "seat_player": _short_label(row["seat_player"]),
+        "seat": row["seat_index"], "pick": row["pick"],
+        "amount": row["amount"], "currency": row["currency"],
+        "status": row["status"], "payout": row["payout"],
+        "odds": RAIL_ODDS[row["pick"]],
+    }
+
+
+def _rail_bets_for_state(c, player=GUEST):
+    rows = c.execute(
+        "SELECT * FROM rail_bets WHERE round_id=? ORDER BY id ASC",
+        (_current_rail_round_id(),)).fetchall()
+    return [_rail_view(r, player) for r in rows]
+
+
+def place_rail_bet(c, seat_index, pick, amount, currency, player=GUEST):
+    if GAME["phase"] != "betting" or not GAME["seats"]:
+        raise ValueError(
+            "rail betting is open only while seats are reserved and before "
+            "the deal - no betting after cards are seen (the solo auto-deal "
+            "flow has no rail window; take seats first)")
+    if pick not in RAIL_ODDS:
+        raise ValueError("pick must be win, lose, blackjack or bust")
+    if not isinstance(seat_index, int) or isinstance(seat_index, bool) or \
+            not (0 <= seat_index < len(GAME["seats"])):
+        raise ValueError("seat must be the index of a reserved seat")
+    _validate_bet(amount, currency)  # currency + real-sats gates
+    if amount > MAX_RAIL_BET:
+        raise ValueError(f"rail bet must be {MIN_RAIL_BET} to {MAX_RAIL_BET} sats")
+    seat = GAME["seats"][seat_index]
+    if seat["player"] == player:
+        raise ValueError("you cannot rail-bet your own seat")
+    rid = _current_rail_round_id()
+    dup = c.execute(
+        "SELECT 1 FROM rail_bets WHERE round_id=? AND bettor=? AND "
+        "seat_index=? AND status='pending'", (rid, player, seat_index)).fetchone()
+    if dup:
+        raise ValueError("one rail bet per player per seat per round")
+    exposure = c.execute(
+        "SELECT COALESCE(SUM(amount),0) FROM rail_bets WHERE round_id=? "
+        "AND seat_index=? AND status='pending'", (rid, seat_index)).fetchone()[0]
+    if exposure + amount > RAIL_SEAT_CAP:
+        raise ValueError(
+            f"rail cap reached for seat {seat_index + 1} "
+            f"({RAIL_SEAT_CAP} sats total per seat per round)")
+    if balances(c, player)[currency] < amount:
+        raise ValueError("insufficient balance for that rail bet")
+    adjust(c, currency, -amount, "rail bet escrow",
+           ref=f"round {rid} seat {seat_index + 1} {pick}", player=player)
+    cur = c.execute(
+        "INSERT INTO rail_bets (ts, round_id, bettor, seat_player, "
+        "seat_index, pick, amount, currency, status, payout) "
+        "VALUES (?,?,?,?,?,?,?,?, 'pending', 0)",
+        (int(time.time()), rid, player, seat["player"], seat_index, pick,
+         amount, currency))
+    GAME["message"] = (
+        f"Rail bet: {_short_label(player)} backs seat {seat_index + 1} "
+        f"({pick}) for {amount} {currency} sats at {RAIL_ODDS[pick]}x.")
+    save_game(c)
+    row = c.execute("SELECT * FROM rail_bets WHERE id=?",
+                    (cur.lastrowid,)).fetchone()
+    return _rail_view(row, player)
+
+
+def rail_history(c, player=GUEST, limit=50):
+    rows = c.execute(
+        "SELECT * FROM rail_bets WHERE bettor=? ORDER BY id DESC LIMIT ?",
+        (player, max(1, min(100, int(limit))))).fetchall()
+    return {"rail_bets": [_rail_view(r, player) for r in rows]}
+
+
+def _seat_main_net(seat):
+    if seat.get("main_net") is not None:
+        return seat["main_net"]
+    return seat.get("net") or 0  # pre-v5 seat fallback
+
+
+def _settle_rail_bets(c):
+    """Settle pending rail bets for the current round. Returns messages."""
+    rows = c.execute(
+        "SELECT * FROM rail_bets WHERE round_id=? AND status='pending' "
+        "ORDER BY id ASC", (GAME.get("round_id", 0),)).fetchall()
+    msgs = []
+    for row in rows:
+        idx = row["seat_index"]
+        if not (0 <= idx < len(GAME["seats"])):
+            adjust(c, row["currency"], row["amount"], "rail bet refund",
+                   ref=f"round {row['round_id']} seat gone",
+                   player=row["bettor"])
+            c.execute("UPDATE rail_bets SET status='refunded', payout=? "
+                      "WHERE id=?", (row["amount"], row["id"]))
+            continue
+        seat = GAME["seats"][idx]
+        main_net = _seat_main_net(seat)
+        first = seat["hands"][0]["cards"] if seat["hands"] else []
+        is_bj = is_blackjack(first) if len(first) == 2 else False
+        is_bust = bool(seat["hands"]) and all(
+            hand_value(h["cards"])["total"] > 21 for h in seat["hands"])
+        pick, amount = row["pick"], row["amount"]
+        if pick in ("win", "lose") and main_net == 0:
+            status, payout, reason = "refunded", amount, "rail bet refund"
+        elif (pick == "win" and main_net > 0) or \
+                (pick == "lose" and main_net < 0) or \
+                (pick == "blackjack" and is_bj) or \
+                (pick == "bust" and is_bust):
+            num, den = _RAIL_PAYOUT[pick]
+            status, payout, reason = "won", amount * num // den, "rail bet payout"
+        else:
+            status, payout, reason = "lost", 0, None
+        if payout:
+            adjust(c, row["currency"], payout, reason,
+                   ref=f"round {row['round_id']} seat {idx + 1} {pick}",
+                   player=row["bettor"])
+        c.execute("UPDATE rail_bets SET status=?, payout=? WHERE id=?",
+                  (status, payout, row["id"]))
+        label = _short_label(row["bettor"])
+        if status == "won":
+            msgs.append(f"Rail: {label} {pick} on seat {idx + 1} pays "
+                        f"{payout} {row['currency']} sats.")
+        elif status == "refunded":
+            msgs.append(f"Rail: {label} {pick} on seat {idx + 1} refunded "
+                        f"(push).")
+        else:
+            msgs.append(f"Rail: {label} {pick} on seat {idx + 1} loses "
+                        f"{amount}.")
+    return msgs
+
+
+def _refund_pending_rail(c, reason):
+    rows = c.execute(
+        "SELECT * FROM rail_bets WHERE status='pending'").fetchall()
+    for row in rows:
+        adjust(c, row["currency"], row["amount"], "rail bet refund",
+               ref=reason, player=row["bettor"])
+        c.execute("UPDATE rail_bets SET status='refunded', payout=? WHERE id=?",
+                  (row["amount"], row["id"]))
+    return len(rows)
+
+
+def _reconcile_rail_on_load(c):
+    """Restart safety: a round that never deals refunds its rail bets; a
+    finished round settles them; a live round keeps them pending."""
+    try:
+        pending = c.execute(
+            "SELECT COUNT(*) FROM rail_bets WHERE status='pending'"
+        ).fetchone()[0]
+    except Exception:
+        return
+    if not pending:
+        return
+    if GAME["phase"] == "betting" and not GAME["seats"]:
+        n = _refund_pending_rail(c, "round never dealt (restart)")
+        print(f"rail: refunded {n} bet(s), round never dealt", flush=True)
+    elif GAME["phase"] == "done":
+        if GAME["seats"]:
+            _settle_rail_bets(c)
+        else:
+            _refund_pending_rail(c, "round gone (restart)")
+    # betting with seats / insurance / player: round can still finish.
 
 # ---- side bets -----------------------------------------------------------
 def perfect_pairs(cards):
@@ -665,6 +884,7 @@ def deal(c, bet=None, currency="play", player=GUEST, side_pairs=0, side_21_3=0):
 
 
 def _start_round(c):
+    GAME["round_id"] = GAME.get("round_id", 0) + 1
     if len(SHOE.cards) < 78:
         SHOE.reshuffle()
     GAME["dealer"] = []
@@ -738,6 +958,7 @@ def _resolve_blackjacks(c, prefix_msgs=None):
         if player_bj and dealer_bj:
             adjust(c, seat["currency"], hand["bet"], "push refund", player=seat["player"])
             seat["net"] += hand["bet"]
+            seat["main_net"] = seat.get("main_net", -hand["bet"]) + hand["bet"]
             hand["result"] = "push"
             GAME["stats"]["pushes"] += 1
             msgs.append(f"{player_label(seat['player'])[:12]}: both blackjack, push.")
@@ -746,6 +967,8 @@ def _resolve_blackjacks(c, prefix_msgs=None):
             adjust(c, seat["currency"], hand["bet"] + profit,
                    "blackjack payout 3:2", player=seat["player"])
             seat["net"] += hand["bet"] + profit
+            seat["main_net"] = (seat.get("main_net", -hand["bet"])
+                                + hand["bet"] + profit)
             hand["result"] = "BLACKJACK"
             GAME["stats"]["wins"] += 1
             GAME["stats"]["blackjacks"] += 1
@@ -776,8 +999,10 @@ def _advance_to_next_seat(c, msgs=None):
             save_game(c)
             return
     GAME["phase"] = "done"
-    if msgs:
-        GAME["message"] = " ".join(msgs)
+    rail_msgs = _settle_rail_bets(c)
+    all_msgs = list(msgs or []) + rail_msgs
+    if all_msgs:
+        GAME["message"] = " ".join(all_msgs)
     save_game(c)
 
 
@@ -845,6 +1070,7 @@ def _settle(c):
                 adjust(c, seat["currency"], h["bet"] * 2, "win payout",
                        player=seat["player"])
                 seat["net"] += h["bet"] * 2
+                seat["main_net"] = seat.get("main_net", 0) + h["bet"] * 2
                 h["result"] = "win"
                 GAME["stats"]["wins"] += 1
                 msgs.append(f"{tag}dealer busts, win {h['bet']} sats." if dv > 21
@@ -857,6 +1083,7 @@ def _settle(c):
                 adjust(c, seat["currency"], h["bet"], "push refund",
                        player=seat["player"])
                 seat["net"] += h["bet"]
+                seat["main_net"] = seat.get("main_net", 0) + h["bet"]
                 h["result"] = "push"
                 GAME["stats"]["pushes"] += 1
                 msgs.append(f"{tag}push at {pv}, bet returned.")
@@ -864,6 +1091,9 @@ def _settle(c):
     GAME["message"] = " ".join(msgs)
     for seat in GAME["seats"]:
         _record_seat(c, seat)
+    rail_msgs = _settle_rail_bets(c)
+    if rail_msgs:
+        GAME["message"] = (GAME["message"] + " " + " ".join(rail_msgs)).strip()
     save_game(c)
 
 
@@ -918,6 +1148,7 @@ def action(c, act, player=GUEST):
         refund = h["bet"] // 2
         adjust(c, currency, refund, "surrender refund (half bet)", player=player)
         seat["net"] += refund
+        seat["main_net"] = seat.get("main_net", 0) + refund
         h["result"] = "surrender"
         GAME["stats"]["losses"] += 1
         GAME["message"] = f"{player_label(player)[:12]} surrendered, {refund} sats back."
@@ -929,6 +1160,7 @@ def action(c, act, player=GUEST):
             raise ValueError("insufficient balance to double")
         adjust(c, currency, -h["bet"], "double escrow", player=player)
         seat["net"] -= h["bet"]
+        seat["main_net"] = seat.get("main_net", 0) - h["bet"]
         seat["total_bet"] += h["bet"]
         h["bet"] *= 2
         h["doubled"] = True
@@ -945,6 +1177,7 @@ def action(c, act, player=GUEST):
             raise ValueError("insufficient balance to split")
         adjust(c, currency, -h["bet"], "split escrow", player=player)
         seat["net"] -= h["bet"]
+        seat["main_net"] = seat.get("main_net", 0) - h["bet"]
         seat["total_bet"] += h["bet"]
         second = h["cards"].pop()
         nh = {"cards": [second], "bet": h["bet"], "done": False,
@@ -1254,6 +1487,17 @@ def standings(c, window="all", currency="play", player=GUEST):
                 1 for h in detail.get("hands", []) if h.get("result") == "BLACKJACK")
         except Exception:
             pass
+    rail_rows = c.execute(
+        "SELECT bettor, status, amount, payout FROM rail_bets "
+        "WHERE currency=? AND ts>=? AND status IN ('won','lost','refunded')",
+        (currency, since)).fetchall()
+    for r in rail_rows:
+        st = by_player.setdefault(r["bettor"], {
+            "player_key": r["bettor"], "hands": 0, "wins": 0, "net": 0,
+            "biggest_win": 0, "blackjacks": 0, "nets": []})
+        st["rail_net"] = st.get("rail_net", 0) + (r["payout"] - r["amount"])
+        st["rail_wins"] = st.get("rail_wins", 0) + (1 if r["status"] == "won" else 0)
+        st["rail_bets"] = st.get("rail_bets", 0) + 1
     ranked = []
     for st in by_player.values():
         streak = 0
@@ -1271,6 +1515,9 @@ def standings(c, window="all", currency="play", player=GUEST):
             "win_rate": round(st["wins"] / st["hands"], 4) if st["hands"] else 0,
             "net": st["net"], "biggest_win": st["biggest_win"],
             "current_streak": streak, "blackjacks": st["blackjacks"],
+            "rail_net": st.get("rail_net", 0),
+            "rail_wins": st.get("rail_wins", 0),
+            "rail_bets": st.get("rail_bets", 0),
             "points": st["net"] + st["wins"] * 21,
         })
     ranked.sort(key=lambda x: (-x["points"], -x["net"], -x["hands"]))
@@ -2401,7 +2648,7 @@ class Handler(BaseHTTPRequestHandler):
                     with db() as c:
                         state = public_state(c)
                     self.send_json({
-                        "ok": True, "service": "21-sats-blackjack", "version": 4,
+                        "ok": True, "service": "21-sats-blackjack", "version": 5,
                         "private_table": True, "access_code_required": bool(TABLE_ACCESS_CODE),
                         "mock_lnbits": MOCK_LNBITS,
                         "cashier_configured": state["cashier"]["configured"],
@@ -2414,6 +2661,9 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == "/api/chat":
                     with db() as c:
                         self.send_json({"chat": get_chat(c)})
+                elif path == "/api/rail/history":
+                    with db() as c:
+                        self.send_json(rail_history(c, current_player(self, c)))
                 elif path == "/api/leaderboard":
                     with db() as c:
                         self.send_json(leaderboard(c))
@@ -2502,6 +2752,13 @@ class Handler(BaseHTTPRequestHandler):
                               player, body.get("side_pairs", 0),
                               body.get("side_21_3", 0))
                     result = public_state(c, player)
+                elif path == "/api/rail":
+                    rail_bet = place_rail_bet(
+                        c, body.get("seat"), body.get("pick"),
+                        body.get("amount"), body.get("currency", "play"),
+                        player)
+                    result = public_state(c, player)
+                    result["rail_bet"] = rail_bet
                 elif path == "/api/deal":
                     deal(c, body.get("bet"), body.get("currency", "play"), player,
                          body.get("side_pairs", 0), body.get("side_21_3", 0))
@@ -2584,7 +2841,7 @@ def main():
     init_db()
     load_game()
     server = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
-    print(f"21 Sats Blackjack v4 listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
+    print(f"21 Sats Blackjack v5 listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
     server.serve_forever()
 
 

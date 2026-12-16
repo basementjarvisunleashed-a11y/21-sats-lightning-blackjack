@@ -139,15 +139,15 @@ class V3Scenarios(unittest.TestCase):
 
     def test_side_bet_evaluators(self):
         pp = server.perfect_pairs
-        self.assertEqual(pp([card("8"), card("8", "\u2665", True)]), ("mixed pair", 6))
+        self.assertEqual(pp([card("8"), card("8", "\u2665", True)]), ("mixed pair", (6, 1)))
         self.assertEqual(pp([card("8", "\u2665", True), card("8", "\u2666", True)]),
-                         ("coloured pair", 12))
+                         ("coloured pair", (12, 1)))
         self.assertEqual(pp([card("8"), card("9")]), (None, 0))
         t = server.twentyone_plus_three
-        self.assertEqual(t([card("5"), card("6"), card("7")]), ("straight flush", 40))
-        self.assertEqual(t([card("Q"), card("K", "\u2665", True), card("A")]), ("straight", 10))
-        self.assertEqual(t([card("2"), card("5"), card("9")]), ("flush", 5))
-        self.assertEqual(t([card("8"), card("8"), card("8")]), ("suited trips", 100))
+        self.assertEqual(t([card("5"), card("6"), card("7")]), ("straight flush", (40, 1)))
+        self.assertEqual(t([card("Q"), card("K", "\u2665", True), card("A")]), ("straight", (10, 1)))
+        self.assertEqual(t([card("2"), card("5"), card("9")]), ("flush", (5, 1)))
+        self.assertEqual(t([card("8"), card("8"), card("8")]), ("suited trips", (100, 1)))
         self.assertEqual(t([card("2"), card("5", "\u2665", True), card("9")]), (None, 0))
 
     def test_surrender_refunds_half(self):

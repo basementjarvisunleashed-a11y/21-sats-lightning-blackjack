@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """
-21 Sats - Lightning Blackjack v10 server (lobby-first games home).
+21 Sats - Lightning Blackjack v11 server (HGX Arcade Tier-1:
+multi-hand solo, speed/pre-decisions/autopilot, infinite shared
+hand, limit tiers/variants, extra side bets with published RTP,
+live stats + 200-round history, provably-fair drawer + client
+seed, solo autoplay, responsible-play suite, VIP/XP + rakeback).
 
 Open-source, self-hosted private table. Run it on your own machine or
 server, invite who you like, keep it private with TABLE_ACCESS_CODE.
@@ -151,14 +155,18 @@ SOURCE_URL = os.environ.get(
 # BLOCK_TIP_HEIGHT / BLOCK_TIP_HASH env override = test hook / offline pin.
 BLOCK_TIP_URL = os.environ.get("BLOCK_TIP_URL", "https://mempool.space/api").rstrip("/")
 BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
-VERSION = 10
-API_VERSION = 10  # stable API contract version (docs/PLATFORM.md)
+VERSION = 11
+API_VERSION = 11  # stable API contract version (docs/PLATFORM.md)
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
     X_HANDLE = "@" + X_HANDLE
 
 MIN_BET = 21
 MAX_BET = 21000
+# v11 limit tiers (min preset -> max 1000x) + table variants.
+TABLE_TIERS = {21: (21, 21000), 210: (210, 210000),
+               2100: (2100, 2100000), 21000: (21000, 21000000)}
+TABLE_VARIANTS = ("classic", "speed", "infinite", "salon")
 # Rail betting (v5): guests/spectators bet on seated players before the deal.
 # Payouts are total return including stake, floored to whole sats.
 MIN_RAIL_BET = 21
@@ -728,7 +736,11 @@ def init_db():
         _add_columns(c, "posts", {"pinned": "INTEGER NOT NULL DEFAULT 0"})
         _add_columns(c, "registry_games",
                      {"genesis": "INTEGER NOT NULL DEFAULT 0",
-                      "game_id": "TEXT NOT NULL DEFAULT 'blackjack'"})
+                      "game_id": "TEXT NOT NULL DEFAULT 'blackjack'",
+                      "variant": "TEXT NOT NULL DEFAULT 'classic'",
+                      "tier": "INTEGER NOT NULL DEFAULT 21",
+                      "min_bet": "INTEGER NOT NULL DEFAULT 21",
+                      "max_bet": "INTEGER NOT NULL DEFAULT 21000"})
         _backfill_chains(c)
         row = c.execute("SELECT play_balance, real_balance FROM account WHERE id=1").fetchone()
         c.execute(
@@ -1175,6 +1187,8 @@ def _public_seat(s, player, c=None):
         "insurance_decided": bool(s.get("insurance_decided")),
         "side_pairs": s.get("side_pairs", 0),
         "side_21_3": s.get("side_21_3", 0),
+        "side_bets": s.get("side_bets") or {},
+        "initial_bets": s.get("initial_bets") or [s["bet"]],
         "side_results": s.get("side_results", {}),
         "net": s.get("net"),
         "main_net": s.get("main_net"),
@@ -1253,7 +1267,11 @@ def public_state(c, player=GUEST):
             "publish_results": NOSTR_PUBLISH,
             "table_npub": table_npub(),
         },
-        "limits": {"min_bet": MIN_BET, "max_bet": MAX_BET, "faucet": FAUCET,
+        "limits": {"min_bet": table_config(c)["min_bet"],
+                   "max_bet": table_config(c)["max_bet"],
+                   "tier": table_config(c)["tier"],
+                   "variant": table_config(c)["variant"],
+                   "faucet": FAUCET,
                    "min_side_bet": MIN_SIDE_BET, "max_side_bet": MAX_SIDE_BET,
                    "max_seats": MAX_SEATS,
                    "min_rail_bet": MIN_RAIL_BET, "max_rail_bet": MAX_RAIL_BET,
@@ -1298,6 +1316,10 @@ def public_state(c, player=GUEST):
         "announcement": {"motd": kv_get(c, "motd", ""),
                          "maintenance": kv_get(c, "maintenance", "0") == "1"},
         "solo": _solo_public(c, player),
+        "table_config": table_config(c),
+        "infinite": infinite_public(c, player),
+        "v11": v11_player_view(c, player),
+        "turn_deadline_ts": GAME.get("turn_deadline_ts"),
         "spectators": spectator_count(),
         "tournament": tournament_view(c),
         "waitlist": waitlist_view(c, player),
@@ -1476,11 +1498,16 @@ def contribute_entropy(c, seed, player=GUEST):
                     "the shuffle at the deal."}
 
 
-def _validate_bet(bet, currency):
+def _validate_bet(bet, currency, c=None, apply_tier=True):
     if currency not in ("play", "real"):
         raise ValueError("currency must be play or real")
-    if not isinstance(bet, int) or isinstance(bet, bool) or bet < MIN_BET or bet > MAX_BET:
-        raise ValueError(f"bet must be {MIN_BET} to {MAX_BET} sats")
+    lo, hi = MIN_BET, MAX_BET
+    if apply_tier and c is not None:
+        cfg = table_config(c)
+        lo, hi = cfg["min_bet"], cfg["max_bet"]
+    if not isinstance(bet, int) or isinstance(bet, bool) or bet < lo or bet > hi:
+        raise ValueError(f"bet must be {lo} to {hi} sats "
+                         f"(table tier {lo})")
     if currency == "real":
         require_real_sats()
 
@@ -1494,7 +1521,8 @@ def _validate_side(amount, name):
     return amount
 
 
-def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
+def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0,
+              side_bets=None, hand_bets=None):
     if kv_get(c, "maintenance", "0") == "1":
         raise ValueError("table is in maintenance mode - viewing, proof "
                          "and withdrawals stay open")
@@ -1502,7 +1530,12 @@ def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
         raise ValueError("a round is already in play - join the waitlist")
     apply_pending_access(c)
     require_table_access(c, player, "take a seat")
-    _validate_bet(bet, currency)
+    if hand_bets:
+        for hb in hand_bets:
+            _validate_bet(hb, currency, c)
+        bet = hand_bets[0]
+    else:
+        _validate_bet(bet, currency, c)
     side_pairs = _validate_side(side_pairs, "perfect pairs")
     side_21_3 = _validate_side(side_21_3, "21+3")
     if GAME["phase"] == "done":
@@ -1518,30 +1551,48 @@ def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
         raise ValueError(f"table is full ({MAX_SEATS} seats) - join the waitlist")
     if _seat_of(player)[1] is not None:
         raise ValueError("you already have a seat this round")
-    _seat_player(c, bet, currency, player, side_pairs, side_21_3)
+    _seat_player(c, bet, currency, player, side_pairs, side_21_3,
+                 side_bets=side_bets, hand_bets=hand_bets)
 
 
-def _seat_player(c, bet, currency, player, side_pairs=0, side_21_3=0):
-    """Escrow + seat without phase/full checks (callers enforce those)."""
+def _seat_player(c, bet, currency, player, side_pairs=0, side_21_3=0,
+                 side_bets=None, hand_bets=None):
+    """Escrow + seat without phase/full checks (callers enforce those).
+    v11: hand_bets = 1-5 initial hands (multi-hand solo); side_bets =
+    dict of extra side stakes (any_pair/hot_3/bust_it/dealer_pair)
+    alongside the legacy perfect-pairs / 21+3 stakes."""
     side_pairs = _validate_side(side_pairs, "perfect pairs")
     side_21_3 = _validate_side(side_21_3, "21+3")
-    total = bet + side_pairs + side_21_3
+    stakes = normalize_side_bets(side_bets, side_pairs, side_21_3)
+    bets = list(hand_bets) if hand_bets else [bet]
+    if not (1 <= len(bets) <= 5):
+        raise ValueError("multi-hand solo plays 1 to 5 hands")
+    for hb in bets:
+        _validate_bet(hb, currency, c)
+    total = sum(bets) + sum(stakes.values())
+    check_bet_allowed(c, player, currency, total)
     if balances(c, player)[currency] < total:
         raise ValueError("insufficient balance for bet plus side bets")
-    adjust(c, currency, -bet, "bet escrow", player=player)
-    if side_pairs:
-        adjust(c, currency, -side_pairs, "side bet escrow (perfect pairs)", player=player)
-    if side_21_3:
-        adjust(c, currency, -side_21_3, "side bet escrow (21+3)", player=player)
+    for hb in bets:
+        adjust(c, currency, -hb, "bet escrow", player=player)
+    for key, stake in stakes.items():
+        if stake:
+            adjust(c, currency, -stake,
+                   f"side bet escrow ({SIDE_BET_LABELS[key]})",
+                   player=player)
     GAME["seats"].append({
-        "player": player, "bet": bet, "currency": currency,
-        "hands": [{"cards": [], "bet": bet, "done": False, "doubled": False,
-                   "split_aces": False, "from_split": False, "result": ""}],
+        "player": player, "bet": bets[0], "currency": currency,
+        "initial_bets": list(bets),
+        "hands": [{"cards": [], "bet": hb, "done": False,
+                   "doubled": False, "split_aces": False,
+                   "from_split": False, "result": ""} for hb in bets],
         "active_hand": 0,
-        "insurance_bet": bet // 2, "insurance_taken": False,
+        "insurance_bet": sum(bets) // 2, "insurance_taken": False,
         "insurance_decided": False,
-        "side_pairs": side_pairs, "side_21_3": side_21_3, "side_results": {},
-        "net": -total, "main_net": -bet, "total_bet": total,
+        "side_pairs": stakes["pairs"], "side_21_3": stakes["twentyone3"],
+        "side_bets": stakes, "side_results": {},
+        "deferred_side_settled": False,
+        "net": -total, "main_net": -sum(bets), "total_bet": total,
         "done": False, "settled": False,
     })
     GAME["message"] = (f"{len(GAME['seats'])} of {MAX_SEATS} seats taken. "
@@ -1597,8 +1648,9 @@ def place_rail_bet(c, seat_index, pick, amount, currency, player=GUEST):
     if not isinstance(seat_index, int) or isinstance(seat_index, bool) or \
             not (0 <= seat_index < len(GAME["seats"])):
         raise ValueError("seat must be the index of a reserved seat")
-    _validate_bet(amount, currency)  # currency + real-sats gates
-    if amount > MAX_RAIL_BET:
+    _validate_bet(amount, currency, c, apply_tier=False)
+    check_bet_allowed(c, player, currency, amount)
+    if amount < MIN_RAIL_BET or amount > MAX_RAIL_BET:
         raise ValueError(f"rail bet must be {MIN_RAIL_BET} to {MAX_RAIL_BET} sats")
     seat = GAME["seats"][seat_index]
     if seat["player"] == player:
@@ -1739,15 +1791,15 @@ def _reconcile_rail_on_load(c):
 
 # ---- side bets -----------------------------------------------------------
 def perfect_pairs(cards):
-    """Return (name, odds) or (None, 0) for a player's first two cards."""
+    """Return (name, (num, den) profit odds) or (None, 0)."""
     a, b = cards[0], cards[1]
     if a["rank"] != b["rank"]:
         return None, 0
     if a["suit"] == b["suit"]:
-        return "perfect pair", 25
+        return "perfect pair", (25, 1)
     if a["red"] == b["red"]:
-        return "coloured pair", 12
-    return "mixed pair", 6
+        return "coloured pair", (12, 1)
+    return "mixed pair", (6, 1)
 
 
 def _rank_num(rank):
@@ -1755,47 +1807,111 @@ def _rank_num(rank):
 
 
 def twentyone_plus_three(cards):
-    """Player two cards + dealer upcard. Return (name, odds) or (None, 0)."""
+    """Player two cards + dealer upcard. Return (name, odds) or (None, 0).
+    Odds are (num, den) profit odds throughout the side-bet pack."""
     ranks = sorted(_rank_num(c["rank"]) for c in cards)
     suits = [c["suit"] for c in cards]
     flush = len(set(suits)) == 1
     trips = len(set(ranks)) == 1
     straight = (ranks[2] - ranks[0] == 2 and len(set(ranks)) == 3) or ranks == [1, 12, 13]
     if trips and flush:
-        return "suited trips", 100
+        return "suited trips", (100, 1)
     if straight and flush:
-        return "straight flush", 40
+        return "straight flush", (40, 1)
     if trips:
-        return "three of a kind", 30
+        return "three of a kind", (30, 1)
     if straight:
-        return "straight", 10
+        return "straight", (10, 1)
     if flush:
-        return "flush", 5
+        return "flush", (5, 1)
     return None, 0
 
 
+def _side_payout(stake, odds):
+    """odds = (num, den) profit odds; payout = stake + floored profit."""
+    if not odds:
+        return 0
+    num, den = odds
+    return stake + stake * num // den
+
+
 def _settle_side_bets(c, seat):
-    results = {}
-    for key, stake, fn, cards, label in (
-        ("pairs", seat["side_pairs"], perfect_pairs,
-         seat["hands"][0]["cards"], "perfect pairs"),
-        ("twentyone3", seat["side_21_3"], twentyone_plus_three,
-         seat["hands"][0]["cards"] + [GAME["dealer"][0]], "21+3"),
+    """Deal-time side bets: decided by cards already public (player's
+    first two + dealer upcard) - perfect pairs, 21+3, hot 3. Side bets
+    ride on the first hand in multi-hand solo (documented)."""
+    stakes = seat.get("side_bets") or {}
+    results = dict(seat.get("side_results") or {})
+    first = seat["hands"][0]["cards"]
+    for key, fn, cards in (
+        ("pairs", perfect_pairs, first),
+        ("twentyone3", twentyone_plus_three, first + [GAME["dealer"][0]]),
+        ("hot_3", hot_three, first + [GAME["dealer"][0]]),
     ):
-        if not stake:
+        stake = stakes.get(key, 0)
+        if not stake or key in results:
             continue
         name, odds = fn(cards)
-        payout = stake + stake * odds if name else 0
+        payout = _side_payout(stake, odds) if name else 0
         if payout:
             adjust(c, seat["currency"], payout,
-                   f"{label} payout {odds}:1 ({name})", player=seat["player"])
+                   f"{SIDE_BET_LABELS[key]} payout ({name})",
+                   player=seat["player"])
             seat["net"] += payout
         results[key] = {"stake": stake, "result": name or "no win",
-                        "odds": odds, "payout": payout}
+                        "odds": (odds[0] / odds[1]) if odds else 0,
+                        "payout": payout}
     seat["side_results"] = results
 
 
-def deal(c, bet=None, currency="play", player=GUEST, side_pairs=0, side_21_3=0):
+def _settle_deferred_side_bets(c, seat):
+    """Round-end side bets: any pair + dealer pair (need the hole card,
+    so they settle only once it is public - no information leak) and
+    bust it (dealer's final hand; refunded void if the dealer never
+    plays out a hand, e.g. every player hand ended early)."""
+    if seat.get("deferred_side_settled"):
+        return
+    seat["deferred_side_settled"] = True
+    stakes = seat.get("side_bets") or {}
+    results = dict(seat.get("side_results") or {})
+    first = seat["hands"][0]["cards"]
+    dealer = GAME["dealer"]
+    for key in ("any_pair", "dealer_pair", "bust_it"):
+        stake = stakes.get(key, 0)
+        if not stake or key in results:
+            continue
+        if key == "any_pair":
+            name, odds = any_pair(first, dealer[:2])
+        elif key == "dealer_pair":
+            name, odds = dealer_pair(dealer[:2])
+        else:
+            name, odds = bust_it(dealer)
+            if name == "void":
+                adjust(c, seat["currency"], stake,
+                       "bust it refund (dealer did not play out)",
+                       player=seat["player"])
+                seat["net"] += stake
+                results[key] = {"stake": stake, "result": "void - refunded",
+                                "odds": 0, "payout": stake}
+                continue
+        payout = _side_payout(stake, odds) if name else 0
+        if payout:
+            adjust(c, seat["currency"], payout,
+                   f"{SIDE_BET_LABELS[key]} payout ({name})",
+                   player=seat["player"])
+            seat["net"] += payout
+        results[key] = {"stake": stake, "result": name or "no win",
+                        "odds": (odds[0] / odds[1]) if odds else 0,
+                        "payout": payout}
+    seat["side_results"] = results
+
+
+def _has_deferred_side(seat):
+    stakes = seat.get("side_bets") or {}
+    return any(stakes.get(k) for k in ("any_pair", "dealer_pair", "bust_it"))
+
+
+def deal(c, bet=None, currency="play", player=GUEST, side_pairs=0,
+         side_21_3=0, side_bets=None, hand_bets=None):
     if GAME["phase"] in ("player", "insurance"):
         raise ValueError("a hand is already in play")
     if GAME["phase"] == "betting" and GAME["seats"]:
@@ -1804,7 +1920,8 @@ def deal(c, bet=None, currency="play", player=GUEST, side_pairs=0, side_21_3=0):
         _start_round(c)
         return
     # Legacy solo flow: auto-seat the caller and deal immediately.
-    take_seat(c, bet, currency, player, side_pairs, side_21_3)
+    take_seat(c, bet, currency, player, side_pairs, side_21_3,
+              side_bets=side_bets, hand_bets=hand_bets)
     _start_round(c)
 
 
@@ -1864,25 +1981,51 @@ def _solo_context(c, player):
 
 
 def solo_deal(c, bet=None, currency="play", player=GUEST,
-              side_pairs=0, side_21_3=0):
-    """Deal a solo hand immediately - no waiting for other seats.
-    With bet=None this is an instant rebet of the last solo bet."""
+              side_pairs=0, side_21_3=0, side_bets=None, hands=None,
+              rebet_multiplier=1):
+    """Deal solo immediately - no waiting for other seats. v11:
+    hands=[bets] plays 1-5 hands vs the dealer, each with its own bet.
+    bet=None (and no hands) is an instant REBET of the last solo bets;
+    rebet_multiplier=2 is 2x REBET (every hand doubled, tier-checked)."""
     with _solo_context(c, player):
         if GAME["phase"] in ("player", "insurance"):
             raise ValueError("your solo hand is already in play - "
                              "finish it first")
-        if bet is None:
+        if rebet_multiplier not in (1, 2):
+            raise ValueError("rebet_multiplier must be 1 or 2")
+        if hands is not None:
+            if not isinstance(hands, list) or not (1 <= len(hands) <= 5):
+                raise ValueError("hands must be a list of 1 to 5 bets")
+            hand_bets = [h * rebet_multiplier if isinstance(h, int)
+                         and not isinstance(h, bool) else h
+                         for h in hands]
+            bet = hand_bets[0]
+        elif bet is None:
             last = GAME["seats"][0] if GAME["seats"] else None
             if not last:
                 raise ValueError("no previous solo bet to rebet - "
                                  "place a bet first")
-            bet, currency = last["bet"], last["currency"]
+            currency = last["currency"]
             side_pairs = last.get("side_pairs", 0)
             side_21_3 = last.get("side_21_3", 0)
+            if side_bets is None:
+                side_bets = {k: v for k, v in
+                             (last.get("side_bets") or {}).items()
+                             if k not in ("pairs", "twentyone3") and v}
+            hand_bets = [b * rebet_multiplier
+                         for b in (last.get("initial_bets")
+                                   or [last["bet"]])]
+            bet = hand_bets[0]
             # Clear the finished hand so take_seat re-seats cleanly.
             GAME.update(phase="done", dealer=[], seats=[],
                         active_seat=0)
-        deal(c, bet, currency, player, side_pairs, side_21_3)
+        else:
+            hand_bets = [bet * rebet_multiplier] \
+                if rebet_multiplier == 2 else None
+            if hand_bets:
+                bet = hand_bets[0]
+        deal(c, bet, currency, player, side_pairs, side_21_3,
+             side_bets=side_bets, hand_bets=hand_bets)
         save_game(c)
 
 
@@ -1920,8 +2063,10 @@ def _solo_public(c, player):
         "block_height": game.get("block_height"),
         "stats": game.get("stats"),
         "last_bet": ({"bet": last["bet"], "currency": last["currency"],
+                      "hands": last.get("initial_bets") or [last["bet"]],
                       "side_pairs": last.get("side_pairs", 0),
-                      "side_21_3": last.get("side_21_3", 0)}
+                      "side_21_3": last.get("side_21_3", 0),
+                      "side_bets": last.get("side_bets") or {}}
                      if last else None),
         "note": "One player vs the dealer. Deals instantly, never "
                 "waits for other seats, never disturbs the "
@@ -1964,6 +2109,13 @@ def _start_round(c):
         # finalize the new shoe with block entropy only.
         SHOE.reshuffle()
     if not SHOE.finalized:
+        # v11: every seated player's saved client seed feeds the entropy
+        # automatically (editable per player, shown in the proof drawer).
+        for seat in GAME["seats"]:
+            seed = v11_player(c, seat["player"]).get("client_seed")
+            if seed:
+                SHOE.add_client_seed(seat["player"],
+                                     _short_label(seat["player"], c), seed)
         # Fix entropy + deck commitment BEFORE any card is drawn, and
         # persist it - this record is the pre-deal publication.
         SHOE.finalize(stamp["block_height"], stamp["block_hash"])
@@ -1972,12 +2124,14 @@ def _start_round(c):
     GAME["dealer"] = []
     GAME["active_seat"] = 0
     for seat in GAME["seats"]:
-        seat["hands"][0]["cards"].append(SHOE.draw())
+        for hand in seat["hands"]:
+            hand["cards"].append(SHOE.draw())
     GAME["dealer"].append(SHOE.draw())
     for seat in GAME["seats"]:
-        seat["hands"][0]["cards"].append(SHOE.draw())
+        for hand in seat["hands"]:
+            hand["cards"].append(SHOE.draw())
     GAME["dealer"].append(SHOE.draw())
-    GAME["stats"]["hands"] += len(GAME["seats"])
+    GAME["stats"]["hands"] += sum(len(s["hands"]) for s in GAME["seats"])
     for seat in GAME["seats"]:
         _settle_side_bets(c, seat)
     side_msgs = []
@@ -1988,11 +2142,13 @@ def _start_round(c):
                                  f"{r['result']} pays {r['payout']}.")
     if GAME["dealer"][0]["rank"] == "A":
         GAME["phase"] = "insurance"
+        GAME["turn_deadline_ts"] = int(time.time()) + turn_seconds(c)
         GAME["message"] = ("Dealer shows an ace. Insurance pays 2:1 - "
                            "each seat decides. " + " ".join(side_msgs)).strip()
         save_game(c)
     else:
         _resolve_blackjacks(c, side_msgs)
+    apply_auto_decisions(c)
 
 
 def _record_seat(c, seat):
@@ -2006,6 +2162,9 @@ def _record_seat(c, seat):
         "round_name": GAME.get("round_name"),
         "block_height": GAME.get("block_height"),
         "shoe_id": SHOE.shoe_id, "deck_commitment": SHOE.deck_commitment,
+        "mode": GAME.get("mode", "multiplayer"),
+        "initial_bets": seat.get("initial_bets") or [seat["bet"]],
+        "side_bets": seat.get("side_bets") or {},
     }
     detail = json.dumps(detail_obj)
     prev_row = c.execute(
@@ -2039,20 +2198,23 @@ def _record_seat(c, seat):
     c.execute("UPDATE hands SET hand_hash=? WHERE id=?",
               (seat["hand_hash"], cur.lastrowid))
     seat["hand_id"] = cur.lastrowid
+    try:
+        v11_accrue(c, seat["player"], seat["currency"], seat["total_bet"])
+    except Exception:
+        pass  # XP/rakeback accrual never blocks settlement
     publish_result(seat["net"], seat["total_bet"], player=seat["player"],
                    currency=seat["currency"], message=GAME["message"])
 
 
 def _resolve_blackjacks(c, prefix_msgs=None):
     """After insurance decisions (or immediately vs a non-ace upcard):
-    settle seats where dealer or player has blackjack; others play."""
+    settle initial hands where dealer or player has blackjack (every
+    hand in multi-hand solo); other hands play on."""
     dealer_bj = is_blackjack(GAME["dealer"])
     msgs = list(prefix_msgs or [])
     for seat in GAME["seats"]:
         if seat.get("settled"):
             continue
-        hand = seat["hands"][0]
-        player_bj = is_blackjack(hand["cards"])
         if seat["insurance_taken"]:
             if dealer_bj:
                 payout = seat["insurance_bet"] * 3
@@ -2063,37 +2225,49 @@ def _resolve_blackjacks(c, prefix_msgs=None):
                             f"{seat['insurance_bet'] * 2}.")
             else:
                 msgs.append(f"{player_label(seat['player'])[:12]} insurance lost.")
-        if not (dealer_bj or player_bj):
-            continue
-        hand["done"] = True
-        if player_bj and dealer_bj:
-            adjust(c, seat["currency"], hand["bet"], "push refund", player=seat["player"])
-            seat["net"] += hand["bet"]
-            seat["main_net"] = seat.get("main_net", -hand["bet"]) + hand["bet"]
-            hand["result"] = "push"
-            GAME["stats"]["pushes"] += 1
-            msgs.append(f"{player_label(seat['player'])[:12]}: both blackjack, push.")
-        elif player_bj:
-            profit = hand["bet"] * 3 // 2
-            adjust(c, seat["currency"], hand["bet"] + profit,
-                   "blackjack payout 3:2", player=seat["player"])
-            seat["net"] += hand["bet"] + profit
-            seat["main_net"] = (seat.get("main_net", -hand["bet"])
-                                + hand["bet"] + profit)
-            hand["result"] = "BLACKJACK"
-            GAME["stats"]["wins"] += 1
-            GAME["stats"]["blackjacks"] += 1
-            msgs.append(f"{player_label(seat['player'])[:12]} blackjack! "
-                        f"Pays 3:2 - {profit} sats profit.")
-        else:
-            hand["result"] = "dealer blackjack"
-            GAME["stats"]["losses"] += 1
-            msgs.append(f"{player_label(seat['player'])[:12]}: dealer blackjack.")
-    # Record settled seats now that the message includes their outcome.
+        for hi, hand in enumerate(seat["hands"]):
+            if hand.get("done") or hand.get("from_split"):
+                continue
+            player_bj = is_blackjack(hand["cards"])
+            if not (dealer_bj or player_bj):
+                continue
+            hand["done"] = True
+            tag = (f"{player_label(seat['player'])[:12]} hand {hi + 1}"
+                   if len(seat["hands"]) > 1
+                   else player_label(seat["player"])[:12])
+            if player_bj and dealer_bj:
+                adjust(c, seat["currency"], hand["bet"], "push refund",
+                       player=seat["player"])
+                seat["net"] += hand["bet"]
+                seat["main_net"] = seat.get("main_net", -hand["bet"]) + hand["bet"]
+                hand["result"] = "push"
+                GAME["stats"]["pushes"] += 1
+                msgs.append(f"{tag}: both blackjack, push.")
+            elif player_bj:
+                profit = hand["bet"] * 3 // 2
+                adjust(c, seat["currency"], hand["bet"] + profit,
+                       "blackjack payout 3:2", player=seat["player"])
+                seat["net"] += hand["bet"] + profit
+                seat["main_net"] = (seat.get("main_net", -hand["bet"])
+                                    + hand["bet"] + profit)
+                hand["result"] = "BLACKJACK"
+                GAME["stats"]["wins"] += 1
+                GAME["stats"]["blackjacks"] += 1
+                msgs.append(f"{tag} blackjack! "
+                            f"Pays 3:2 - {profit} sats profit.")
+            else:
+                hand["result"] = "dealer blackjack"
+                GAME["stats"]["losses"] += 1
+                msgs.append(f"{tag}: dealer blackjack.")
+        if seat["hands"] and all(h.get("done") for h in seat["hands"]):
+            seat["done"] = True
+    # Record fully-settled seats now - unless deferred side bets still
+    # need the hole card public (they settle at round end, then record).
     GAME["message"] = " ".join(msgs)
     for seat in GAME["seats"]:
-        if not seat.get("settled") and seat["hands"][0].get("done") and \
-                seat["hands"][0].get("result"):
+        if not seat.get("settled") and seat.get("done") and \
+                not _has_deferred_side(seat):
+            _settle_deferred_side_bets(c, seat)
             _record_seat(c, seat)
     _advance_to_next_seat(c, msgs)
 
@@ -2103,13 +2277,29 @@ def _advance_to_next_seat(c, msgs=None):
         if not seat.get("done"):
             GAME["active_seat"] = i
             GAME["phase"] = "player"
+            for hi, h in enumerate(seat["hands"]):
+                if not h.get("done"):
+                    seat["active_hand"] = hi
+                    break
+            GAME["turn_deadline_ts"] = int(time.time()) + turn_seconds(c)
             turn = (f"{player_label(seat['player'])[:12]} to act: "
                     f"{hand_value(seat['hands'][seat['active_hand']]['cards'])['total']}.")
             GAME["message"] = (" ".join(msgs or []) + " " + turn).strip() \
                 if msgs else turn
             save_game(c)
             return
+    _finalize_round(c, msgs)
+
+
+def _finalize_round(c, msgs=None):
+    """Round fully decided: deferred side bets (hole card now public),
+    record any seat not yet recorded, settle rail, after-settle hooks."""
     GAME["phase"] = "done"
+    GAME["turn_deadline_ts"] = None
+    for seat in GAME["seats"]:
+        _settle_deferred_side_bets(c, seat)
+    for seat in GAME["seats"]:
+        _record_seat(c, seat)
     rail_msgs = _settle_rail_bets(c)
     all_msgs = list(msgs or []) + rail_msgs
     if all_msgs:
@@ -2143,6 +2333,7 @@ def _advance_or_dealer(c):
         if not seat.get("done"):
             GAME["active_seat"] = i
             GAME["phase"] = "player"
+            GAME["turn_deadline_ts"] = int(time.time()) + turn_seconds(c)
             GAME["message"] = (
                 f"{player_label(seat['player'])[:12]} to act: "
                 f"{hand_value(seat['hands'][seat['active_hand']]['cards'])['total']}.")
@@ -2172,6 +2363,9 @@ def _settle(c):
             if h.get("result") == "surrender":
                 msgs.append(f"{label} surrendered, half bet back.")
                 continue
+            if h.get("result") in ("BLACKJACK", "push",
+                                   "dealer blackjack"):
+                continue  # settled at the deal (multi-hand safe)
             pv = hand_value(h["cards"])["total"]
             tag = f"{label} hand {i + 1}: " if len(seat["hands"]) > 1 else f"{label}: "
             if pv > 21:
@@ -2201,13 +2395,7 @@ def _settle(c):
                 msgs.append(f"{tag}push at {pv}, bet returned.")
         msgs.append(f"{label} net {seat['net']:+d}.")
     GAME["message"] = " ".join(msgs)
-    for seat in GAME["seats"]:
-        _record_seat(c, seat)
-    rail_msgs = _settle_rail_bets(c)
-    if rail_msgs:
-        GAME["message"] = (GAME["message"] + " " + " ".join(rail_msgs)).strip()
-    save_game(c)
-    _after_settle(c)
+    _finalize_round(c)
 
 
 def action(c, act, player=GUEST):
@@ -2220,6 +2408,8 @@ def action(c, act, player=GUEST):
         if seat["insurance_decided"]:
             raise ValueError("insurance already decided for your seat")
         if act == "insurance":
+            check_wager_limit(c, player, seat["currency"],
+                              seat["insurance_bet"])
             if balances(c, player)[seat["currency"]] < seat["insurance_bet"]:
                 raise ValueError("insufficient balance for insurance")
             adjust(c, seat["currency"], -seat["insurance_bet"],
@@ -2230,6 +2420,7 @@ def action(c, act, player=GUEST):
         seat["insurance_decided"] = True
         if all(s["insurance_decided"] for s in GAME["seats"]):
             _resolve_blackjacks(c)
+            apply_auto_decisions(c)
         else:
             waiting = [player_label(s["player"])[:12] for s in GAME["seats"]
                        if not s["insurance_decided"]]
@@ -2269,6 +2460,7 @@ def action(c, act, player=GUEST):
     elif act == "double":
         if len(h["cards"]) != 2 or h["split_aces"]:
             raise ValueError("double is only on the first two cards")
+        check_wager_limit(c, player, currency, h["bet"])
         if balances(c, player)[currency] < h["bet"]:
             raise ValueError("insufficient balance to double")
         adjust(c, currency, -h["bet"], "double escrow", player=player)
@@ -2284,8 +2476,10 @@ def action(c, act, player=GUEST):
     elif act == "split":
         if len(h["cards"]) != 2 or h["cards"][0]["rank"] != h["cards"][1]["rank"]:
             raise ValueError("split requires a pair")
-        if len(seat["hands"]) >= 4:
-            raise ValueError("maximum 4 hands")
+        _cap = 8 if len(seat.get("initial_bets") or [1]) > 1 else 4
+        if len(seat["hands"]) >= _cap:
+            raise ValueError(f"maximum {_cap} hands")
+        check_wager_limit(c, player, currency, h["bet"])
         if balances(c, player)[currency] < h["bet"]:
             raise ValueError("insufficient balance to split")
         adjust(c, currency, -h["bet"], "split escrow", player=player)
@@ -2309,6 +2503,7 @@ def action(c, act, player=GUEST):
     else:
         raise ValueError(f"unknown action {act}")
     save_game(c)
+    apply_auto_decisions(c)
 
 
 # ---- table chat + leaderboard --------------------------------------------
@@ -2959,7 +3154,7 @@ def waitlist_view(c, player=GUEST):
 
 def join_waitlist(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
     require_table_access(c, player, "join the waitlist")
-    _validate_bet(bet, currency)
+    _validate_bet(bet, currency, c)
     side_pairs = _validate_side(side_pairs, "perfect pairs")
     side_21_3 = _validate_side(side_21_3, "21+3")
     if _seat_of(player)[1] is not None and GAME["phase"] in ("betting",):
@@ -3801,7 +3996,12 @@ GAME_CATALOG = (
      "status": "live", "path": "/blackjack",
      "tagline": "Play Solo vs Dealer instantly, or five seats "
                 "multiplayer. Every game named after its block height.",
-     "modes": ["solo", "multiplayer"],
+     "modes": ["solo", "multiplayer", "multi-hand solo", "speed",
+               "infinite shared hand", "salon"],
+     "variants": list(TABLE_VARIANTS),
+     "tiers": [{"tier": t, "min_bet": TABLE_TIERS[t][0],
+                "max_bet": TABLE_TIERS[t][1]}
+               for t in sorted(TABLE_TIERS)],
      "solo_path": "/blackjack?solo=1",
      "rails": ["Lightning", "Cashu", "Fedimint"],
      "identity": "NIP-07", "proof": "SHA-256",
@@ -3835,6 +4035,9 @@ def games_catalog(c):
                   if g.get("game_id", "blackjack") == entry["id"]]
         games.append(dict(
             entry,
+            variants_hosted=sorted({g.get("variant") or "classic"
+                                    for g in tables}),
+            tiers_hosted=sorted({g.get("tier") or 21 for g in tables}),
             playable=entry["status"] == "live",
             hosted_tables=len(tables),
             players_seated=sum(g["seats_taken"] for g in tables),
@@ -3910,6 +4113,33 @@ _FEATURE_ROWS = (
      "lobby+table", "seeded in every lobby; join lands /blackjack"),
     ("identity", "Identity: guest + NIP-07 login", 1, 1, 1, 1, 1, 1,
      "lobby+table", "one session shared lobby<->table; guest migrates"),
+    ("multi_hand_solo", "Multi-hand solo 1-5 hands + REBET/2xREBET",
+     1, 1, 1, 1, 1, 1, "table",
+     "invite mode: redeemed invite; real: dealer node gate"),
+    ("speed_auto", "Speed: pre-decisions, auto-decisions, autopilot, "
+     "honest timeout, DEAL NOW", 1, 1, 1, 1, 1, 1, "table",
+     "with seat / solo session"),
+    ("infinite", "Infinite shared hand (unlimited players)",
+     1, 1, 1, 1, 1, 1, "table",
+     "invite mode: redeemed invite; real: dealer node gate"),
+    ("tiers_variants", "Limit tiers 21/210/2100/21000 + variants "
+     "classic/speed/infinite/salon", 1, 1, 1, 1, 1, 1, "lobby+table",
+     "dealer sets tier/variant; lobby cards show both"),
+    ("side_bets_v11", "Side bets: any pair, hot 3, bust it, dealer "
+     "pair + published RTP", 1, 1, 1, 1, 1, 1, "table", "with seat"),
+    ("stats_history", "Live stats HUD + 200-round history + replay",
+     1, 1, 1, 1, 1, 1, "table", "open to viewers"),
+    ("pf_drawer", "Provably-fair drawer + editable client seed",
+     1, 1, 1, 1, 1, 1, "table", "seed is public in transcript"),
+    ("autoplay", "Solo autoplay with mandatory caps",
+     1, 1, 1, 1, 1, 1, "table",
+     "caps mandatory; responsible limits still apply"),
+    ("responsible", "Responsible play: limits, reality check, "
+     "time-out/self-exclusion", 1, 1, 1, 1, 1, 1, "table",
+     "increase delayed 24h; exits never gated"),
+    ("vip_rakeback", "VIP/XP levels + rakeback + promo pool ledger",
+     1, 1, 1, 1, 1, 1, "table",
+     "dealer-funded pool; claims pay only while pool covers"),
 )
 
 
@@ -3977,7 +4207,8 @@ _REGISTRY_ANNOUNCE_FIELDS = (
     "table_id", "game_id", "name", "url", "access", "game_name",
     "block_height",
     "seats_taken", "seats_total", "phase", "version",
-    "dealer_node_pass", "real_sats", "table_npub", "genesis", "ts")
+    "dealer_node_pass", "real_sats", "table_npub", "genesis", "ts",
+    "variant", "tier", "min_bet", "max_bet")
 
 
 def is_genesis_self():
@@ -4112,6 +4343,18 @@ def normalize_announce(body):
         if not isinstance(npub, str) or npub_decode(npub.strip()) is None:
             raise ValueError("table_npub is not a valid npub")
         npub = npub.strip().lower()
+    variant = str(body.get("variant") or "classic").strip().lower()
+    if variant not in TABLE_VARIANTS:
+        raise ValueError(f"variant must be one of {list(TABLE_VARIANTS)}")
+    tier = _registry_int(body, "tier", 1, 1000000, 21)
+    if tier not in TABLE_TIERS:
+        raise ValueError(f"tier must be one of {sorted(TABLE_TIERS)}")
+    min_bet = _registry_int(body, "min_bet", 1, 100000000,
+                            TABLE_TIERS[tier][0])
+    max_bet = _registry_int(body, "max_bet", 1, 1000000000,
+                            TABLE_TIERS[tier][1])
+    if max_bet < min_bet:
+        raise ValueError("max_bet cannot be below min_bet")
     now = int(time.time())
     ts = _registry_int(body, "ts", 0, 4102444800, now)
     if abs(now - ts) > 900:
@@ -4135,6 +4378,8 @@ def normalize_announce(body):
         "table_npub": npub,
         "genesis": _registry_bool(body, "genesis"),
         "ts": ts,
+        "variant": variant, "tier": tier,
+        "min_bet": min_bet, "max_bet": max_bet,
     }
 
 
@@ -4151,9 +4396,13 @@ def _verify_announce_signature(payload, signature):
         signed = json.loads(signature.get("content") or "")
     except Exception:
         raise ValueError("announce signature content is not the payload")
-    unsigned = {k: v for k, v in payload.items() if k != "game_id"}
-    if canonical_json(signed) not in (canonical_json(payload),
-                                      canonical_json(unsigned)):
+    candidates = [payload]
+    for drop in (("game_id",), ("variant", "tier", "min_bet", "max_bet"),
+                 ("game_id", "variant", "tier", "min_bet", "max_bet")):
+        candidates.append({k: v for k, v in payload.items()
+                           if k not in drop})
+    if canonical_json(signed) not in [canonical_json(cand)
+                                      for cand in candidates]:
         raise ValueError("announce signature does not match payload")
     signer_npub = nostr_lib.npub_encode(signature["pubkey"])
     if payload["table_npub"] and payload["table_npub"] != signer_npub:
@@ -4192,7 +4441,8 @@ def registry_announce(c, body, ip="unknown", _self=False):
         "game_name, block_height, seats_taken, seats_total, phase, "
         "version, dealer_node_pass, real_sats, table_npub, "
         "announced_ts, last_seen, expires_ts, signature_verified, "
-        "genesis, game_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        "genesis, game_id, variant, tier, min_bet, max_bet) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT(table_id) DO UPDATE SET name=excluded.name, "
         "url=excluded.url, access=excluded.access, "
         "game_name=excluded.game_name, "
@@ -4206,14 +4456,18 @@ def registry_announce(c, body, ip="unknown", _self=False):
         "announced_ts=excluded.announced_ts, "
         "last_seen=excluded.last_seen, expires_ts=excluded.expires_ts, "
         "signature_verified=excluded.signature_verified, "
-        "genesis=excluded.genesis, game_id=excluded.game_id",
+        "genesis=excluded.genesis, game_id=excluded.game_id, "
+        "variant=excluded.variant, tier=excluded.tier, "
+        "min_bet=excluded.min_bet, max_bet=excluded.max_bet",
         (payload["table_id"], payload["name"], payload["url"],
          payload["access"], payload["game_name"], payload["block_height"],
          payload["seats_taken"], payload["seats_total"], payload["phase"],
          payload["version"], int(payload["dealer_node_pass"]),
          int(payload["real_sats"]), payload["table_npub"], payload["ts"],
          now, now + REGISTRY_TTL_SECONDS, int(verified),
-         int(payload["genesis"]), payload["game_id"]))
+         int(payload["genesis"]), payload["game_id"],
+         payload["variant"], payload["tier"], payload["min_bet"],
+         payload["max_bet"]))
     c.execute("DELETE FROM registry_games WHERE expires_ts < ?", (now,))
     return {"ok": True, "table_id": payload["table_id"],
             "game_id": payload["game_id"],
@@ -4250,6 +4504,10 @@ def self_announce_payload(c, for_external=False):
         "table_npub": table_npub(),
         "genesis": genesis,
         "ts": int(time.time()),
+        "variant": table_config(c)["variant"],
+        "tier": table_config(c)["tier"],
+        "min_bet": table_config(c)["min_bet"],
+        "max_bet": table_config(c)["max_bet"],
     }) | ({"url": "/"} if url == "/" else {})
 
 
@@ -4303,6 +4561,10 @@ def _registry_card(row, now, is_self=False, seeded=False):
             "game_name": row["game_name"],
             "phase": row["phase"],
             "version": row["version"],
+            "variant": row.get("variant") or "classic",
+            "tier": row.get("tier") or 21,
+            "min_bet": row.get("min_bet") or 21,
+            "max_bet": row.get("max_bet") or 21000,
             "dealer_node_pass": bool(row["dealer_node_pass"]),
             "real_sats": bool(row["real_sats"]),
             "table_npub": row["table_npub"],
@@ -4322,6 +4584,8 @@ def _genesis_seed_card():
         "seats_total": MAX_SEATS, "phase": "betting",
         "version": VERSION, "dealer_node_pass": True,
         "real_sats": True, "table_npub": None,
+        "variant": "classic", "tier": 21, "min_bet": 21,
+        "max_bet": 21000,
         "signature_verified": False, "genesis": True,
         "last_seen": None, "expires_ts": None}, int(time.time()),
         seeded=True)
@@ -4523,6 +4787,8 @@ def cashier_status():
 
 def create_deposit(c, amount, player=GUEST):
     require_real_sats()
+    if isinstance(amount, int) and not isinstance(amount, bool):
+        check_deposit_allowed(c, player, amount)
     if not isinstance(amount, int) or amount < MIN_BET or amount > MAX_DEPOSIT:
         raise ValueError(f"deposit must be {MIN_BET} to {MAX_DEPOSIT} sats")
     if MOCK_LNBITS:
@@ -5104,6 +5370,7 @@ def cashu_deposit(c, token, player=GUEST):
         raise ValueError(f"mint not accepted at this table: {parsed['mint']}")
     proofs = parsed["proofs"]
     total = sum(p["amount"] for p in proofs)
+    check_deposit_allowed(c, player, total)
     if total < MIN_BET or total > MAX_DEPOSIT:
         raise ValueError(f"Cashu deposit must be {MIN_BET} to {MAX_DEPOSIT} sats")
     token_hash = hashlib.sha256(
@@ -5315,6 +5582,8 @@ def fedimint_deposit_create(c, amount, player=GUEST):
     if not (FEDIMINT_GATEWAY_URL or FEDIMINT_MOCK):
         raise ValueError("Fedimint rail is disabled (set FEDIMINT_GATEWAY_URL)")
     require_real_sats()
+    if isinstance(amount, int) and not isinstance(amount, bool):
+        check_deposit_allowed(c, player, amount)
     if not isinstance(amount, int) or isinstance(amount, bool) \
             or amount < MIN_BET or amount > MAX_DEPOSIT:
         raise ValueError(f"Fedimint deposit must be {MIN_BET} to {MAX_DEPOSIT} sats")
@@ -5927,6 +6196,14 @@ def metrics(c):
 
 
 CHANGELOG = [
+    {"version": 11, "name": "Tier-1 table pack",
+     "notes": "multi-hand solo 1-5 + REBET/2xREBET, speed "
+              "pre-decisions/autopilot/honest timeout/DEAL NOW, "
+              "infinite shared hand, limit tiers + variants, any "
+              "pair/hot 3/bust it/dealer pair with published RTP, "
+              "live stats + 200-round history/replay, provably-fair "
+              "drawer + client seed, solo autoplay with caps, "
+              "responsible-play suite, VIP/XP + rakeback + promo pool"},
     {"version": 10, "name": "HGX Arcade platform",
      "notes": "lobby-first games home, catalog, feature parity, "
               "100-feature registry"},
@@ -5980,6 +6257,1759 @@ PLUGIN_MANIFEST_SCHEMA = {
         "host": {"const": "dealer laptop / local setup"},
     },
 }
+
+# --------------------------------------------------------------------------
+# v11 Tier-1 (HGX Arcade): patterns from the best blackjack platforms,
+# Bitcoin-mapped. No copied assets/text/branding - mechanics only.
+# Everything below works in ALL settings: anyone/invite (invited),
+# guest/NIP-07, play/real (honest gates), local/world. Sats only.
+# --------------------------------------------------------------------------
+
+_TURN_SECONDS = {"classic": 60, "speed": 15, "infinite": 60, "salon": 120}
+
+
+def table_config(c):
+    """Dealer-set limit tier + variant (kv). Tier = minimum bet preset;
+    maximum is 1000x the tier, so the default tier 21 keeps the classic
+    21-21,000 sats limits exactly."""
+    try:
+        cfg = json.loads(kv_get(c, "v11:table_config", "") or "{}")
+    except Exception:
+        cfg = {}
+    tier = cfg.get("tier") if cfg.get("tier") in TABLE_TIERS else 21
+    variant = cfg.get("variant") if cfg.get("variant") in TABLE_VARIANTS \
+        else "classic"
+    lo, hi = TABLE_TIERS[tier]
+    return {"tier": tier, "variant": variant, "min_bet": lo,
+            "max_bet": hi, "tiers": sorted(TABLE_TIERS),
+            "variants": list(TABLE_VARIANTS),
+            "turn_seconds": _TURN_SECONDS[variant],
+            "updated_ts": cfg.get("updated_ts")}
+
+
+def set_table_config(c, tier=None, variant=None):
+    cfg = table_config(c)
+    if tier is not None:
+        if tier not in TABLE_TIERS:
+            raise ValueError(f"tier must be one of {sorted(TABLE_TIERS)}")
+        cfg["tier"] = tier
+    if variant is not None:
+        if variant not in TABLE_VARIANTS:
+            raise ValueError(f"variant must be one of {list(TABLE_VARIANTS)}")
+        cfg["variant"] = variant
+    kv_set(c, "v11:table_config", json.dumps(
+        {"tier": cfg["tier"], "variant": cfg["variant"],
+         "updated_ts": int(time.time())}))
+    audit(c, "table_config", f"tier={cfg['tier']} variant={cfg['variant']}")
+    return {"ok": True, "table_config": table_config(c),
+            "note": "Applies to new bets immediately; a round in play "
+                    "finishes under the bets already escrowed."}
+
+
+def turn_seconds(c):
+    try:
+        return table_config(c)["turn_seconds"]
+    except Exception:
+        return 60
+
+
+# ---- v11 side-bet pack -----------------------------------------------------
+SIDE_BET_LABELS = {"pairs": "perfect pairs", "twentyone3": "21+3",
+                   "any_pair": "any pair", "hot_3": "hot 3",
+                   "bust_it": "bust it", "dealer_pair": "dealer pair"}
+SIDE_BET_KEYS = tuple(SIDE_BET_LABELS)
+
+
+def normalize_side_bets(side_bets, side_pairs=0, side_21_3=0):
+    """Merge legacy stakes + v11 dict into one validated stakes dict."""
+    stakes = {k: 0 for k in SIDE_BET_KEYS}
+    stakes["pairs"] = _validate_side(side_pairs, "perfect pairs")
+    stakes["twentyone3"] = _validate_side(side_21_3, "21+3")
+    if side_bets:
+        if not isinstance(side_bets, dict):
+            raise ValueError("side_bets must be an object")
+        for key, amount in side_bets.items():
+            if key not in SIDE_BET_KEYS:
+                raise ValueError(f"unknown side bet {key!r} - one of "
+                                 f"{list(SIDE_BET_KEYS)}")
+            stakes[key] = _validate_side(amount, SIDE_BET_LABELS[key])
+    return stakes
+
+
+def any_pair(player_cards, dealer_cards):
+    """Your first two OR the dealer's first two form a rank pair."""
+    if player_cards[0]["rank"] == player_cards[1]["rank"] or \
+            dealer_cards[0]["rank"] == dealer_cards[1]["rank"]:
+        return "any pair", (11, 2)
+    return None, 0
+
+
+def dealer_pair(dealer_cards):
+    if dealer_cards[0]["rank"] == dealer_cards[1]["rank"]:
+        return "dealer pair", (23, 2)
+    return None, 0
+
+
+def hot_three(cards):
+    """Player two + dealer upcard, ace counts 1, faces 10. Pays on a
+    total of 19/20/21 (suited 21 and three 7s pay more)."""
+    def val(card):
+        return 1 if card["rank"] == "A" else min(10, _rank_num(card["rank"]))
+    if all(c["rank"] == "7" for c in cards):
+        return "three 7s", (100, 1)
+    total = sum(val(c) for c in cards)
+    if total == 21 and len({c["suit"] for c in cards}) == 1:
+        return "suited 21", (25, 1)
+    if total == 21:
+        return "21", (5, 1)
+    if total == 20:
+        return "20", (2, 1)
+    if total == 19:
+        return "19", (1, 1)
+    return None, 0
+
+
+_BUST_IT_ODDS = {3: (3, 2), 4: (3, 1), 5: (6, 1), 6: (12, 1),
+                 7: (20, 1), 8: (40, 1)}
+
+
+def bust_it(dealer_cards):
+    """Dealer busts; pays more the more cards the bust takes. Void
+    (refunded) when the dealer never plays out a hand."""
+    if len(dealer_cards) < 3:
+        return "void", 0
+    if hand_value(dealer_cards)["total"] <= 21:
+        return None, 0
+    n = min(len(dealer_cards), 8)
+    return f"dealer busts with {len(dealer_cards)} cards", _BUST_IT_ODDS[n]
+
+
+_ODDS_CACHE = {}
+
+
+def _exact_rtp(n_cards, evaluate):
+    """Exact RTP over a fresh 6-deck shoe: enumerate ordered card types
+    (rank+suit) weighted by remaining copies. evaluate(cards)->odds."""
+    from itertools import product as _product
+    suits = [s for s, _ in SUITS]
+    red = {s: r for s, r in SUITS}
+    types = [(rank, suit) for suit in suits for rank in RANKS]
+    total_w = 0.0
+    rtp_w = 0.0
+    for combo in _product(range(52), repeat=n_cards):
+        w = 1.0
+        seen = {}
+        for idx in combo:
+            k = seen.get(idx, 0)
+            w *= (6 - k)
+            seen[idx] = k + 1
+        cards = [{"rank": types[i][0], "suit": types[i][1],
+                  "red": red[types[i][1]]} for i in combo]
+        odds = evaluate(cards)
+        total_w += w
+        if odds:
+            rtp_w += w * (1 + odds[0] / odds[1])
+    return rtp_w / total_w
+
+
+def _bust_it_rtp():
+    """Infinite-deck dealer recursion (S17), unconditional two-card
+    start, conditional on the dealer playing out (voids refunded)."""
+    from functools import lru_cache
+
+    @lru_cache(maxsize=None)
+    def dist(total, soft, n):
+        if total > 21:
+            return ((("bust", n), 1.0),)
+        if total >= 17:
+            return (((total, n), 1.0),)
+        out = {}
+        for v, p in [(11, 1/13), (2, 1/13), (3, 1/13), (4, 1/13),
+                     (5, 1/13), (6, 1/13), (7, 1/13), (8, 1/13),
+                     (9, 1/13), (10, 4/13)]:
+            nt, ns = total + v, soft or v == 11
+            if nt > 21 and ns:
+                nt, ns = nt - 10, False
+            for k, pr in dist(nt, ns, n + 1):
+                out[k] = out.get(k, 0) + p * pr
+        return tuple(out.items())
+
+    values = [(11, 1/13)] + [(v, 1/13) for v in range(2, 10)] + [(10, 4/13)]
+    rtp = 0.0
+    bust_p = 0.0
+    for v1, p1 in values:
+        for v2, p2 in values:
+            t, soft = v1 + v2, (v1 == 11 or v2 == 11)
+            if t > 21:
+                t, soft = t - 10, True
+            for (outcome, n), pr in dist(t, soft, 2):
+                if outcome == "bust":
+                    bust_p += p1 * p2 * pr
+                    num, den = _BUST_IT_ODDS[min(n, 8)]
+                    rtp += p1 * p2 * pr * (1 + num / den)
+    return rtp, bust_p
+
+
+def side_bet_odds():
+    """Published paytables + RTP/edge for every side bet. Math is
+    computed, not asserted: exact fresh-6-deck enumeration where the
+    bet is decided by dealt cards; infinite-deck recursion for bust it
+    (void refunds excluded, stated). Payouts floor to whole sats, which
+    shaves a fraction of a sat of RTP at small stakes - stated too."""
+    if _ODDS_CACHE:
+        return _ODDS_CACHE["odds"]
+    # Pair bets: exact counts in a fresh 6-deck shoe. Given the first
+    # card, 23 of the remaining 311 match its rank (5 same suit,
+    # 6 same colour, 12 mixed).
+    pp = (5 * 26 + 6 * 13 + 12 * 7) / 311
+    dp = (23 / 311) * (1 + 23 / 2)
+    # Any pair: exact rank enumeration (13^4 ordered, weighted by the
+    # 24 copies of each rank in 6 decks).
+    from itertools import product as _product
+    _tot = _win = 0.0
+    for _ranks in _product(range(13), repeat=4):
+        _w = 1.0
+        _seen = {}
+        for _r in _ranks:
+            _k = _seen.get(_r, 0)
+            _w *= (24 - _k)
+            _seen[_r] = _k + 1
+        _tot += _w
+        if _ranks[0] == _ranks[1] or _ranks[2] == _ranks[3]:
+            _win += _w
+    anyp = (_win / _tot) * (1 + 11 / 2)
+    t3 = _exact_rtp(3, lambda cs: twentyone_plus_three(cs)[1])
+    hot = _exact_rtp(3, lambda cs: hot_three(cs)[1])
+    bust_rtp, bust_p = _bust_it_rtp()
+
+    def entry(key, pays, rtp, method, when):
+        return {"id": key, "name": SIDE_BET_LABELS[key], "pays": pays,
+                "rtp": round(rtp, 4), "house_edge": round(1 - rtp, 4),
+                "method": method, "settles": when,
+                "min_bet": MIN_SIDE_BET, "max_bet": MAX_SIDE_BET}
+
+    exact = "exact enumeration, fresh 6-deck shoe"
+    odds = {
+        "version": VERSION,
+        "side_bets": [
+            entry("pairs", "mixed 6:1, coloured 12:1, perfect 25:1",
+                  pp, exact, "at the deal"),
+            entry("twentyone3",
+                  "flush 5:1, straight 10:1, trips 30:1, "
+                  "straight flush 40:1, suited trips 100:1",
+                  t3, exact, "at the deal"),
+            entry("any_pair", "your pair or dealer's pair 11:2",
+                  anyp, exact, "round end (hole card public)"),
+            entry("hot_3",
+                  "19 pays 1:1, 20 pays 2:1, 21 pays 5:1, "
+                  "suited 21 pays 25:1, three 7s pay 100:1 (ace=1)",
+                  hot, exact, "at the deal"),
+            entry("bust_it",
+                  "dealer busts: 3 cards 3:2, 4 cards 3:1, 5 cards 6:1, "
+                  "6 cards 12:1, 7 cards 20:1, 8+ cards 40:1; "
+                  "void/refunded if dealer does not play out",
+                  bust_rtp,
+                  "infinite-deck dealer recursion (S17), conditional "
+                  f"on dealer playing out; P(dealer bust)={bust_p:.4f}",
+                  "round end"),
+            entry("dealer_pair", "dealer's first two pair 23:2",
+                  dp, exact, "round end (hole card public)"),
+        ],
+        "main_game": {
+            "blackjack_pays": "3:2 (never 6:5)",
+            "dealer": "stands on all 17s",
+            "note": "Basic-strategy house edge is roughly 0.5%; your "
+                    "decisions move it. Side bets are entertainment "
+                    "with the edges published above - no bet here is "
+                    "presented as +EV.",
+        },
+        "rounding": "Payouts floor to whole sats (stake + floored "
+                    "profit); at minimum stakes that costs a fraction "
+                    "of a sat versus the exact RTP.",
+    }
+    _ODDS_CACHE["odds"] = odds
+    return odds
+
+
+# ---- per-player v11 state (kv JSON) ----------------------------------------
+def _v11_key(player):
+    return "v11:player:" + str(player)
+
+
+def v11_player(c, player):
+    try:
+        state = json.loads(kv_get(c, _v11_key(player), "") or "{}")
+        if not isinstance(state, dict):
+            state = {}
+    except Exception:
+        state = {}
+    state.setdefault("client_seed", None)
+    state.setdefault("auto", {"autopilot": False, "auto_hit_below": None,
+                              "auto_stand_at": None,
+                              "auto_insurance": None})
+    state.setdefault("pre_decisions", [])
+    state.setdefault("limits", {})
+    state.setdefault("pending_limits", {})
+    state.setdefault("timeout_until", 0)
+    state.setdefault("self_excluded_until", 0)
+    state.setdefault("session_started_ts", int(time.time()))
+    state.setdefault("reality_interval_min", 60)
+    state.setdefault("reality_last_ack_ts", state["session_started_ts"])
+    state.setdefault("xp_milli", 0)
+    state.setdefault("wagered_total", 0)
+    state.setdefault("rakeback_milli", {"play": 0, "real": 0})
+    state.setdefault("rakeback_claimed", {"play": 0, "real": 0})
+    state.setdefault("pending_bonus", {"play": 0, "real": 0})
+    state.setdefault("last_rakeback_claim_ts", 0)
+    # Apply due limit increases (24h delay served).
+    now = int(time.time())
+    changed = False
+    for key, pend in list(state["pending_limits"].items()):
+        if pend.get("effective_ts", 0) <= now:
+            if pend.get("value") is None:
+                state["limits"].pop(key, None)
+            else:
+                state["limits"][key] = pend["value"]
+            del state["pending_limits"][key]
+            changed = True
+    if changed:
+        v11_save(c, player, state)
+    return state
+
+
+def v11_save(c, player, state):
+    kv_set(c, _v11_key(player), json.dumps(state))
+
+
+def set_client_seed(c, seed, player=GUEST):
+    if not isinstance(seed, str) or not (1 <= len(seed.strip()) <= 128) \
+            or not all(ch.isprintable() for ch in seed):
+        raise ValueError("client seed must be 1 to 128 printable "
+                         "characters (it becomes public in the entropy "
+                         "transcript)")
+    seed = seed.strip()
+    state = v11_player(c, player)
+    state["client_seed"] = seed
+    v11_save(c, player, state)
+    contributed = False
+    if not SHOE.finalized and GAME["phase"] in ("betting", "done"):
+        SHOE.add_client_seed(player, _short_label(player, c), seed)
+        save_game(c)
+        contributed = True
+    return {"ok": True, "client_seed": seed,
+            "client_seed_hash": sha256_hex(seed),
+            "contributed_to_current_shoe": contributed,
+            "note": "Your seed feeds the shuffle entropy automatically "
+                    "every shoe you sit in (mixed with the committed "
+                    "server seed + Bitcoin block hash). It is public "
+                    "in the entropy transcript - never put a secret "
+                    "in it."}
+
+
+def proof_drawer(c, player=GUEST):
+    state = v11_player(c, player)
+    row = c.execute(
+        "SELECT * FROM hands WHERE player=? ORDER BY id DESC LIMIT 1",
+        (player,)).fetchone()
+    last = _hand_view(row) if row else None
+    return {
+        "version": VERSION,
+        "shoe": SHOE.public(),
+        "your_client_seed": state.get("client_seed"),
+        "your_client_seed_hash": sha256_hex(state["client_seed"])
+        if state.get("client_seed") else None,
+        "round": game_view(),
+        "nonce": GAME.get("round_slug"),
+        "last_hand": last,
+        "verify": {
+            "chains": "/api/proof/verify-chain",
+            "deck": "POST /api/proof/verify with the revealed "
+                    "server_seed + shoe_id at reshuffle",
+            "algorithm": proof_summary(c, recent=0)["algorithm"],
+        },
+        "note": "Commitment is published before entropy exists; your "
+                "client seed + the block hash are mixed in at the "
+                "deal; seed and full deck reveal at reshuffle.",
+    }
+
+
+# ---- responsible play -------------------------------------------------------
+_LIMIT_KEYS = tuple(f"{kind}_{window}" for kind in
+                    ("deposit", "loss", "wager")
+                    for window in ("day", "week", "month"))
+_WINDOW_SECONDS = {"day": 86400, "week": 7 * 86400, "month": 30 * 86400}
+_DEPOSIT_REASONS = ("Lightning deposit", "Cashu deposit (melted)",
+                    "Fedimint deposit (gateway)")
+
+
+def _usage(c, player, currency, kind, window):
+    since = int(time.time()) - _WINDOW_SECONDS[window]
+    if kind == "deposit":
+        marks = ",".join("?" * len(_DEPOSIT_REASONS))
+        row = c.execute(
+            f"SELECT COALESCE(SUM(delta),0) FROM ledger WHERE player=? "
+            f"AND currency=? AND ts>=? AND reason IN ({marks})",
+            (player, currency, since, *_DEPOSIT_REASONS)).fetchone()
+        return int(row[0])
+    if kind == "wager":
+        row = c.execute(
+            "SELECT COALESCE(SUM(bet),0) FROM hands WHERE player=? "
+            "AND currency=? AND ts>=?", (player, currency, since)).fetchone()
+        return int(row[0])
+    row = c.execute(
+        "SELECT COALESCE(SUM(net),0) FROM hands WHERE player=? "
+        "AND currency=? AND ts>=?", (player, currency, since)).fetchone()
+    return max(0, -int(row[0]))  # net loss in window
+
+
+def _blocked_until(state):
+    return max(state.get("timeout_until", 0),
+               state.get("self_excluded_until", 0))
+
+
+def check_bet_allowed(c, player, currency, amount):
+    """Timeout/self-exclusion + wager/loss limits. Called on every new
+    escrow path (seat, solo, multi-hand, rail, infinite, autoplay)."""
+    state = v11_player(c, player)
+    until = _blocked_until(state)
+    if until > int(time.time()):
+        kind = "self-exclusion" if state.get("self_excluded_until", 0) \
+            >= state.get("timeout_until", 0) else "time-out"
+        raise ValueError(
+            f"responsible play: your {kind} runs until "
+            f"{iso_ts(until)} - betting and deposits are paused; "
+            "viewing, proof and withdrawals stay open")
+    check_wager_limit(c, player, currency, amount, state=state)
+
+
+def check_wager_limit(c, player, currency, amount, state=None):
+    state = state or v11_player(c, player)
+    for window in ("day", "week", "month"):
+        limit = state["limits"].get(f"wager_{window}")
+        if limit is not None and \
+                _usage(c, player, currency, "wager", window) + amount > limit:
+            raise ValueError(
+                f"responsible play: {window} wager limit {limit} sats "
+                f"reached for {currency} sats")
+        limit = state["limits"].get(f"loss_{window}")
+        if limit is not None and \
+                _usage(c, player, currency, "loss", window) >= limit:
+            raise ValueError(
+                f"responsible play: {window} loss limit {limit} sats "
+                f"reached for {currency} sats")
+
+
+def check_deposit_allowed(c, player, amount):
+    state = v11_player(c, player)
+    until = _blocked_until(state)
+    if until > int(time.time()):
+        raise ValueError(
+            f"responsible play: deposits are paused until "
+            f"{iso_ts(until)} (time-out/self-exclusion); withdrawals "
+            "stay open")
+    for window in ("day", "week", "month"):
+        limit = state["limits"].get(f"deposit_{window}")
+        if limit is not None and \
+                _usage(c, player, "real", "deposit", window) + amount > limit:
+            raise ValueError(
+                f"responsible play: {window} deposit limit {limit} "
+                "sats would be exceeded")
+
+
+def set_responsible_limits(c, limits, player=GUEST):
+    """Decrease (or first set) applies instantly; increase or removal
+    waits 24h. limits: {deposit_day: sats|null, ...} partial update."""
+    if not isinstance(limits, dict) or not limits:
+        raise ValueError("limits object required, e.g. "
+                         "{\"loss_day\": 21000}")
+    state = v11_player(c, player)
+    now = int(time.time())
+    applied, pending = {}, {}
+    for key, value in limits.items():
+        if key not in _LIMIT_KEYS:
+            raise ValueError(f"unknown limit {key!r} - one of "
+                             f"{list(_LIMIT_KEYS)}")
+        if value is not None and (not isinstance(value, int)
+                                  or isinstance(value, bool)
+                                  or value < 0):
+            raise ValueError(f"{key} must be null or a non-negative "
+                             "integer (sats)")
+        current = state["limits"].get(key)
+        is_increase = current is not None and \
+            (value is None or value > current)
+        if is_increase:
+            state["pending_limits"][key] = {
+                "value": value, "effective_ts": now + 86400}
+            pending[key] = state["pending_limits"][key]
+        else:
+            state["pending_limits"].pop(key, None)
+            if value is None:
+                state["limits"].pop(key, None)
+            else:
+                state["limits"][key] = value
+            applied[key] = value
+    v11_save(c, player, state)
+    return {"ok": True, "applied_now": applied,
+            "pending_24h": pending,
+            "dashboard": responsible_dashboard(c, player)}
+
+
+def set_timeout(c, hours=None, days=None, player=GUEST):
+    state = v11_player(c, player)
+    now = int(time.time())
+    if days is not None:
+        if not isinstance(days, (int, float)) or isinstance(days, bool) \
+                or not (1 <= days <= 3650):
+            raise ValueError("self-exclusion days must be 1 to 3650")
+        until = now + int(days * 86400)
+        if until <= state.get("self_excluded_until", 0):
+            raise ValueError("self-exclusion can only be extended, "
+                             "never shortened")
+        state["self_excluded_until"] = until
+        kind = "self-exclusion"
+    elif hours is not None:
+        if not isinstance(hours, (int, float)) or isinstance(hours, bool) \
+                or not (0 < hours <= 24 * 30):
+            raise ValueError("time-out hours must be up to 720")
+        until = now + int(hours * 3600)
+        if until <= state.get("timeout_until", 0):
+            raise ValueError("time-out can only be extended, "
+                             "never shortened")
+        state["timeout_until"] = until
+        kind = "time-out"
+    else:
+        raise ValueError("give hours (time-out) or days (self-exclusion)")
+    v11_save(c, player, state)
+    return {"ok": True, "kind": kind, "until_ts": until,
+            "until": iso_ts(until),
+            "note": "Betting and deposits pause; viewing, proof and "
+                    "withdrawals stay open. It cannot be shortened."}
+
+
+def responsible_dashboard(c, player=GUEST):
+    state = v11_player(c, player)
+    now = int(time.time())
+    usage = {kind: {window: {cur: _usage(c, player, cur, kind, window)
+                             for cur in ("play", "real")}
+                    for window in ("day", "week", "month")}
+             for kind in ("deposit", "loss", "wager")}
+    session_net = {}
+    for cur in ("play", "real"):
+        row = c.execute(
+            "SELECT COALESCE(SUM(net),0), COUNT(*) FROM hands "
+            "WHERE player=? AND currency=? AND ts>=?",
+            (player, cur, state["session_started_ts"])).fetchone()
+        session_net[cur] = {"net": int(row[0]), "hands": int(row[1])}
+    interval = max(1, int(state.get("reality_interval_min") or 60)) * 60
+    reality_due = now - state.get("reality_last_ack_ts", now) >= interval
+    return {
+        "limits": state["limits"],
+        "pending_limits": state["pending_limits"],
+        "limit_keys": list(_LIMIT_KEYS),
+        "usage": usage,
+        "windows": "rolling 24h / 7d / 30d, per currency, sats",
+        "session": {"started_ts": state["session_started_ts"],
+                    "elapsed_s": now - state["session_started_ts"],
+                    "net": session_net},
+        "reality_check": {
+            "interval_min": state.get("reality_interval_min", 60),
+            "due": reality_due,
+            "elapsed_s": now - state["session_started_ts"],
+            "net": session_net,
+            "message": "Reality check: you have been playing "
+                       f"{(now - state['session_started_ts']) // 60} "
+                       "minutes this session. Net: "
+                       f"{session_net['play']['net']:+d} play sats, "
+                       f"{session_net['real']['net']:+d} real sats."},
+        "timeout_until": state.get("timeout_until", 0) or None,
+        "self_excluded_until": state.get("self_excluded_until", 0) or None,
+        "blocked": _blocked_until(state) > now,
+    }
+
+
+def reality_ack(c, player=GUEST, interval_min=None):
+    state = v11_player(c, player)
+    if interval_min is not None:
+        if not isinstance(interval_min, int) or \
+                isinstance(interval_min, bool) or \
+                not (1 <= interval_min <= 24 * 60):
+            raise ValueError("reality interval must be 1 to 1440 minutes")
+        state["reality_interval_min"] = interval_min
+    state["reality_last_ack_ts"] = int(time.time())
+    v11_save(c, player, state)
+    return {"ok": True, "dashboard": responsible_dashboard(c, player)}
+
+
+def session_reset(c, player=GUEST):
+    state = v11_player(c, player)
+    now = int(time.time())
+    state["session_started_ts"] = now
+    state["reality_last_ack_ts"] = now
+    v11_save(c, player, state)
+    return {"ok": True, "dashboard": responsible_dashboard(c, player)}
+
+
+# ---- VIP / XP / rakeback / promo pool ---------------------------------------
+_VIP_LEVELS = [(0, "Railbird"), (10, "Regular"), (50, "Sharp"),
+               (150, "High Roller"), (400, "Whale Watcher"),
+               (1000, "Salon Guest"), (2500, "Salon Regular"),
+               (6000, "Private Table"), (15000, "Genesis Circle"),
+               (40000, "House Legend")]
+_THEORETICAL_EDGE = 0.005  # basic-strategy main-game edge, stated
+
+
+def vip_level(xp):
+    level = 0
+    for i, (threshold, _title) in enumerate(_VIP_LEVELS):
+        if xp >= threshold:
+            level = i
+    return level
+
+
+def rakeback_rate(level):
+    """Share of theoretical edge returned: 5% at level 0, +2% per
+    level, capped at 25%."""
+    return min(0.25, 0.05 + 0.02 * level)
+
+
+def _promo_pool(c):
+    try:
+        pool = json.loads(kv_get(c, "v11:promo_pool", "") or "{}")
+    except Exception:
+        pool = {}
+    pool.setdefault("play", 0)
+    pool.setdefault("real", 0)
+    pool.setdefault("ledger", [])
+    return pool
+
+
+def _promo_entry(c, pool, kind, currency, amount, player_label_text):
+    prev = pool["ledger"][-1]["entry_hash"] if pool["ledger"] \
+        else GENESIS_HASH
+    entry = {"id": len(pool["ledger"]) + 1, "ts": int(time.time()),
+             "kind": kind, "currency": currency, "amount": amount,
+             "player": player_label_text,
+             "pool_after": pool[currency], "prev_hash": prev}
+    entry["entry_hash"] = canonical_hash(entry)
+    pool["ledger"].append(entry)
+    kv_set(c, "v11:promo_pool", json.dumps(pool))
+    return entry
+
+
+def promo_fund(c, amount, currency="play"):
+    """Dealer funds the transparent promo pool. Play sats are created
+    as play (labelled); real sats are an earmark of the dealer's own
+    cashier wallet - the node gate must pass, and claims only pay
+    while the pool covers them. No fake money either way."""
+    if currency not in ("play", "real"):
+        raise ValueError("currency must be play or real")
+    if not isinstance(amount, int) or isinstance(amount, bool) \
+            or not (1 <= amount <= 21000000):
+        raise ValueError("promo fund amount must be 1 to 21,000,000 sats")
+    if currency == "real":
+        require_real_sats()
+    pool = _promo_pool(c)
+    pool[currency] += amount
+    entry = _promo_entry(c, pool, "fund", currency, amount, "dealer")
+    audit(c, "promo_fund", f"{amount} {currency}")
+    return {"ok": True, "pool": {"play": pool["play"],
+                                 "real": pool["real"]},
+            "entry": entry}
+
+
+def v11_accrue(c, player, currency, wagered):
+    """XP is edge-weighted: XP = wagered x theoretical edge (0.5%),
+    tracked in milli-XP. Rakeback accrues in milli-sats at the
+    player's level rate on the same theoretical edge."""
+    if wagered <= 0:
+        return
+    state = v11_player(c, player)
+    old_level = vip_level(state["xp_milli"] / 1000)
+    state["xp_milli"] += int(wagered * _THEORETICAL_EDGE * 1000)
+    state["wagered_total"] += wagered
+    new_level = vip_level(state["xp_milli"] / 1000)
+    rate = rakeback_rate(new_level)
+    state["rakeback_milli"][currency] = \
+        state["rakeback_milli"].get(currency, 0) + \
+        int(wagered * _THEORETICAL_EDGE * rate * 1000)
+    if new_level > old_level:
+        bonus = 21 * new_level
+        state["pending_bonus"][currency] = \
+            state["pending_bonus"].get(currency, 0) + bonus
+    v11_save(c, player, state)
+
+
+def vip_view(c, player=GUEST):
+    state = v11_player(c, player)
+    xp = state["xp_milli"] / 1000
+    level = vip_level(xp)
+    nxt = _VIP_LEVELS[level + 1] if level + 1 < len(_VIP_LEVELS) else None
+    pool = _promo_pool(c)
+    now = int(time.time())
+    next_claim = state.get("last_rakeback_claim_ts", 0) + 1800 \
+        if state.get("last_rakeback_claim_ts") else 0
+    return {
+        "xp": xp, "level": level, "title": _VIP_LEVELS[level][1],
+        "next_level": ({"level": level + 1, "title": nxt[1],
+                        "xp_needed": nxt[0]} if nxt else None),
+        "levels": [{"level": i, "title": t, "xp": x,
+                    "rakeback_rate": rakeback_rate(i)}
+                   for i, (x, t) in enumerate(_VIP_LEVELS)],
+        "wagered_total": state["wagered_total"],
+        "theoretical_edge": _THEORETICAL_EDGE,
+        "rakeback_rate": rakeback_rate(level),
+        "rakeback_accrued_sats": {cur: state["rakeback_milli"].get(cur, 0) / 1000
+                                  for cur in ("play", "real")},
+        "rakeback_claimable_sats": {cur: state["rakeback_milli"].get(cur, 0) // 1000
+                                    for cur in ("play", "real")},
+        "rakeback_claimed_total": state["rakeback_claimed"],
+        "pending_level_bonus": state["pending_bonus"],
+        "next_claim_ts": next_claim if next_claim > now else None,
+        "claim_cooldown_s": 1800,
+        "promo_pool": {"play": pool["play"], "real": pool["real"],
+                       "ledger": pool["ledger"][-20:],
+                       "note": "Dealer-funded, hash-chained. Claims pay "
+                               "only while the pool covers them."},
+    }
+
+
+def vip_claim(c, currency="play", player=GUEST):
+    if currency not in ("play", "real"):
+        raise ValueError("currency must be play or real")
+    if currency == "real":
+        require_real_sats()
+    state = v11_player(c, player)
+    now = int(time.time())
+    last = state.get("last_rakeback_claim_ts", 0)
+    if last and now - last < 1800:
+        raise ValueError(f"rakeback claim cooldown: next claim at "
+                         f"{iso_ts(last + 1800)}")
+    rakeback = state["rakeback_milli"].get(currency, 0) // 1000
+    bonus = state["pending_bonus"].get(currency, 0)
+    total = rakeback + bonus
+    if total < 1:
+        raise ValueError("nothing claimable yet - rakeback accrues "
+                         "as you wager")
+    pool = _promo_pool(c)
+    if pool[currency] < total:
+        raise ValueError(
+            f"promo pool holds {pool[currency]} {currency} sats, "
+            f"claim needs {total} - the dealer must fund the pool; "
+            "your accrual is kept, not lost")
+    pool[currency] -= total
+    _promo_entry(c, pool, "rakeback_claim", currency, total,
+                 _short_label(player, c))
+    adjust(c, currency, total,
+           f"VIP rakeback + level bonus claim ({rakeback} + {bonus})",
+           player=player)
+    state["rakeback_milli"][currency] -= rakeback * 1000
+    state["rakeback_claimed"][currency] = \
+        state["rakeback_claimed"].get(currency, 0) + rakeback
+    state["pending_bonus"][currency] = 0
+    state["last_rakeback_claim_ts"] = now
+    v11_save(c, player, state)
+    return {"ok": True, "claimed": total, "rakeback": rakeback,
+            "level_bonus": bonus, "currency": currency,
+            "balances": balances(c, player), "vip": vip_view(c, player)}
+
+
+# ---- speed: pre-decisions, auto-decisions, autopilot, honest timeout -------
+_AUTO_RUNNING = [False]
+_PRE_ACTIONS = ("hit", "stand", "double", "split", "surrender",
+                "insurance", "no_insurance")
+
+
+def set_auto_settings(c, settings, player=GUEST):
+    if not isinstance(settings, dict):
+        raise ValueError("auto settings object required")
+    state = v11_player(c, player)
+    auto = dict(state["auto"])
+    if "autopilot" in settings:
+        if not isinstance(settings["autopilot"], bool):
+            raise ValueError("autopilot must be true or false")
+        auto["autopilot"] = settings["autopilot"]
+    for key in ("auto_hit_below", "auto_stand_at"):
+        if key in settings:
+            value = settings[key]
+            if value is not None and (not isinstance(value, int)
+                                      or isinstance(value, bool)
+                                      or not (4 <= value <= 21)):
+                raise ValueError(f"{key} must be null or 4 to 21")
+            auto[key] = value
+    if "auto_insurance" in settings:
+        if settings["auto_insurance"] not in (None, "take", "decline"):
+            raise ValueError("auto_insurance must be take, decline or null")
+        auto["auto_insurance"] = settings["auto_insurance"]
+    state["auto"] = auto
+    v11_save(c, player, state)
+    return {"ok": True, "auto": auto,
+            "note": "Autopilot plays the basic-strategy chart (same "
+                    "engine as the hint). Auto-decisions and queued "
+                    "pre-decisions fire the moment your turn arrives."}
+
+
+def queue_pre_decision(c, act, player=GUEST, clear=False):
+    state = v11_player(c, player)
+    if clear:
+        state["pre_decisions"] = []
+    else:
+        if act not in _PRE_ACTIONS:
+            raise ValueError(f"pre-decision must be one of "
+                             f"{list(_PRE_ACTIONS)}")
+        if len(state["pre_decisions"]) >= 10:
+            raise ValueError("pre-decision queue is full (10)")
+        state["pre_decisions"].append(
+            {"action": act, "round_slug": GAME.get("round_slug"),
+             "ts": int(time.time())})
+    v11_save(c, player, state)
+    return {"ok": True,
+            "pre_decisions": [d["action"] for d in state["pre_decisions"]]}
+
+
+def _autopilot_action(c, seat):
+    hand = seat["hands"][seat["active_hand"]]
+    hint = strategy_hint([cd["rank"] for cd in hand["cards"]],
+                         GAME["dealer"][0]["rank"])
+    act = hint["action"]
+    total = hand_value(hand["cards"])["total"]
+    if act == "double" and (len(hand["cards"]) != 2 or hand["split_aces"]
+                            or balances(c, seat["player"])[seat["currency"]]
+                            < hand["bet"]):
+        act = "stand" if total >= 17 else "hit"
+    if act == "split" and (len(hand["cards"]) != 2
+                           or hand["cards"][0]["rank"]
+                           != hand["cards"][1]["rank"]
+                           or balances(c, seat["player"])[seat["currency"]]
+                           < hand["bet"]):
+        act = "stand" if total >= 17 else "hit"
+    if act == "surrender" and (len(hand["cards"]) != 2
+                               or hand.get("from_split")
+                               or len(seat["hands"]) != 1):
+        act = "hit"
+    return act
+
+
+def apply_auto_decisions(c):
+    """Fire queued pre-decisions / auto-decisions / autopilot for
+    whoever's turn it is, until a human decision is needed. Guarded
+    against re-entry (action() calls back here)."""
+    if _AUTO_RUNNING[0]:
+        return
+    _AUTO_RUNNING[0] = True
+    try:
+        for _ in range(200):
+            if GAME["phase"] == "insurance":
+                progressed = False
+                for seat in list(GAME["seats"]):
+                    if seat.get("insurance_decided"):
+                        continue
+                    state = v11_player(c, seat["player"])
+                    act = None
+                    queue = state["pre_decisions"]
+                    if queue and queue[0]["action"] in ("insurance",
+                                                        "no_insurance"):
+                        act = queue.pop(0)["action"]
+                        state["pre_decisions"] = queue
+                        v11_save(c, seat["player"], state)
+                    elif state["auto"].get("auto_insurance"):
+                        act = "insurance" if \
+                            state["auto"]["auto_insurance"] == "take" \
+                            else "no_insurance"
+                    elif state["auto"].get("autopilot"):
+                        act = "no_insurance"  # chart: insurance is -EV
+                    if act:
+                        try:
+                            action(c, act, seat["player"])
+                        except ValueError:
+                            action(c, "no_insurance", seat["player"])
+                        progressed = True
+                        break
+                if not progressed:
+                    return
+                continue
+            if GAME["phase"] != "player" or not GAME["seats"]:
+                return
+            seat = GAME["seats"][GAME["active_seat"]]
+            if seat.get("done"):
+                return
+            state = v11_player(c, seat["player"])
+            hand = seat["hands"][seat["active_hand"]]
+            total = hand_value(hand["cards"])["total"]
+            act = None
+            queue = state["pre_decisions"]
+            # Drop stale insurance entries; consume one queued action.
+            while queue and queue[0]["action"] in ("insurance",
+                                                   "no_insurance"):
+                queue.pop(0)
+            if queue:
+                act = queue.pop(0)["action"]
+                state["pre_decisions"] = queue
+                v11_save(c, seat["player"], state)
+            elif state["auto"].get("autopilot"):
+                act = _autopilot_action(c, seat)
+            elif state["auto"].get("auto_stand_at") is not None and \
+                    total >= state["auto"]["auto_stand_at"]:
+                act = "stand"
+            elif state["auto"].get("auto_hit_below") is not None and \
+                    total < state["auto"]["auto_hit_below"]:
+                act = "hit"
+            if not act:
+                return
+            try:
+                action(c, act, seat["player"])
+            except ValueError:
+                # Illegal queued/auto action: fall back honestly.
+                action(c, "stand" if total >= 12 else "hit",
+                       seat["player"])
+    finally:
+        _AUTO_RUNNING[0] = False
+
+
+def honest_decision(c, force=False):
+    """Timeout/disconnect rule, published: stand on 12+, hit on 11 or
+    less, decline insurance. Anyone may trigger it once the turn
+    deadline passes; the dealer may force it."""
+    now = int(time.time())
+    deadline = GAME.get("turn_deadline_ts")
+    if not force and deadline and now < deadline:
+        raise ValueError(f"turn deadline not reached "
+                         f"({deadline - now}s left)")
+    if GAME["phase"] == "insurance":
+        acted = []
+        for seat in list(GAME["seats"]):
+            if not seat.get("insurance_decided"):
+                action(c, "no_insurance", seat["player"])
+                acted.append(_short_label(seat["player"], c))
+        return {"ok": True, "honest_decision": "decline insurance",
+                "players": acted, "phase": GAME["phase"]}
+    if GAME["phase"] == "player" and GAME["seats"]:
+        seat = GAME["seats"][GAME["active_seat"]]
+        hand = seat["hands"][seat["active_hand"]]
+        total = hand_value(hand["cards"])["total"]
+        act = "stand" if total >= 12 else "hit"
+        action(c, act, seat["player"])
+        return {"ok": True, "honest_decision": act, "total": total,
+                "player": _short_label(seat["player"], c),
+                "phase": GAME["phase"]}
+    raise ValueError("no decision is pending")
+
+
+def deal_now(c, player=GUEST, dealer=False):
+    """DEAL NOW: skip the betting wait - any seated player (or the
+    dealer) starts the round immediately with the seats reserved."""
+    if GAME["phase"] in ("player", "insurance"):
+        raise ValueError("a round is already in play")
+    if GAME["phase"] == "done":
+        raise ValueError("round finished - take seats for the next "
+                         "round first")
+    if not GAME["seats"]:
+        raise ValueError("no seats reserved yet")
+    if not dealer and _seat_of(player)[1] is None:
+        raise ValueError("only a seated player can DEAL NOW")
+    _start_round(c)
+    return {"ok": True, "phase": GAME["phase"],
+            "note": "DEAL NOW - betting wait skipped."}
+
+
+# ---- infinite shared-hand mode ----------------------------------------------
+def _infinite_state(c):
+    try:
+        state = json.loads(kv_get(c, "v11:infinite", "") or "{}")
+        if not isinstance(state, dict):
+            state = {}
+    except Exception:
+        state = {}
+    state.setdefault("phase", "betting")
+    state.setdefault("dealer", [])
+    state.setdefault("shared", [])
+    state.setdefault("entries", {})
+    state.setdefault("round_slug", None)
+    state.setdefault("round_name", None)
+    state.setdefault("block_height", None)
+    state.setdefault("message", "Infinite: unlimited players, one "
+                                 "shared hand, your own decisions.")
+    state.setdefault("deadline_ts", None)
+    return state
+
+
+def _infinite_save(c, state):
+    kv_set(c, "v11:infinite", json.dumps(state))
+
+
+def infinite_public(c, player=GUEST):
+    state = _infinite_state(c)
+    hide = state["phase"] in ("player", "insurance")
+    dealer = [{"face_down": True} if hide and i == 1 else card
+              for i, card in enumerate(state["dealer"])]
+    entries = []
+    for who, entry in state["entries"].items():
+        hands = []
+        for h in entry["hands"]:
+            v = hand_value(h["cards"]) if h["cards"] else \
+                {"total": 0, "soft": False}
+            hands.append({**h, "total": v["total"], "soft": v["soft"]})
+        entries.append({
+            "player": _short_label(who, c), "you": who == player,
+            "bet": entry["bet"], "currency": entry["currency"],
+            "hands": hands, "active_hand": entry.get("active_hand", 0),
+            "done": bool(entry.get("done")), "net": entry.get("net"),
+            "side_bets": entry.get("side_bets") or {},
+            "side_results": entry.get("side_results") or {},
+            "insurance_decided": bool(entry.get("insurance_decided")),
+            "insurance_taken": bool(entry.get("insurance_taken")),
+        })
+    return {"mode": "infinite", "phase": state["phase"],
+            "dealer": dealer,
+            "dealer_score": (hand_value([state["dealer"][0]])["total"]
+                             if hide and state["dealer"]
+                             else hand_value(state["dealer"])["total"]
+                             if state["dealer"] else None),
+            "shared_hand": state["shared"], "entries": entries,
+            "players": len(entries),
+            "round_slug": state.get("round_slug"),
+            "round_name": state.get("round_name"),
+            "block_height": state.get("block_height"),
+            "deadline_ts": state.get("deadline_ts"),
+            "message": state.get("message"),
+            "note": "Unlimited players share one starting hand; each "
+                    "bet and each decision is your own, settled "
+                    "against the dealer."}
+
+
+def infinite_bet(c, bet, currency="play", player=GUEST, side_pairs=0,
+                 side_21_3=0, side_bets=None):
+    require_table_access(c, player, "play infinite")
+    if kv_get(c, "maintenance", "0") == "1":
+        raise ValueError("table is in maintenance mode")
+    _validate_bet(bet, currency, c)
+    stakes = normalize_side_bets(side_bets, side_pairs, side_21_3)
+    state = _infinite_state(c)
+    if state["phase"] == "done":
+        state = {"phase": "betting", "dealer": [], "shared": [],
+                 "entries": {}, "round_slug": None, "round_name": None,
+                 "block_height": None, "deadline_ts": None,
+                 "message": "Infinite: betting open."}
+    if state["phase"] != "betting":
+        raise ValueError("infinite round already dealt - next round "
+                         "opens when it settles")
+    if player in state["entries"]:
+        raise ValueError("you already have an infinite bet this round")
+    total = bet + sum(stakes.values())
+    check_bet_allowed(c, player, currency, total)
+    if balances(c, player)[currency] < total:
+        raise ValueError("insufficient balance for bet plus side bets")
+    adjust(c, currency, -bet, "infinite bet escrow", player=player)
+    for key, stake in stakes.items():
+        if stake:
+            adjust(c, currency, -stake,
+                   f"infinite side bet escrow ({SIDE_BET_LABELS[key]})",
+                   player=player)
+    state["entries"][player] = {
+        "bet": bet, "currency": currency, "initial_bets": [bet],
+        "hands": [{"cards": [], "bet": bet, "done": False,
+                   "doubled": False, "split_aces": False,
+                   "from_split": False, "result": ""}],
+        "active_hand": 0, "insurance_bet": bet // 2,
+        "insurance_taken": False, "insurance_decided": False,
+        "side_bets": stakes, "side_results": {},
+        "deferred_side_settled": False,
+        "net": -total, "main_net": -bet, "total_bet": total,
+        "done": False, "settled": False}
+    state["message"] = (f"Infinite: {len(state['entries'])} player(s) "
+                        "in. Any entrant may deal.")
+    _infinite_save(c, state)
+    return infinite_public(c, player)
+
+
+def infinite_deal(c, player=GUEST, dealer=False):
+    state = _infinite_state(c)
+    if state["phase"] != "betting" or not state["entries"]:
+        raise ValueError("infinite needs bets before the deal")
+    if not dealer and player not in state["entries"]:
+        raise ValueError("only an entrant (or the dealer) can deal "
+                         "the infinite round")
+    stamp = current_stamp()
+    state["round_slug"] = (stamp["slug"] or "infinite") + "-infinite"
+    state["round_name"] = (stamp["name"] or "Infinite") + " · Infinite"
+    state["block_height"] = stamp["block_height"]
+    state["block_hash"] = stamp["block_hash"]
+    if SHOE.finalized and len(SHOE.cards) < CUT_CARD:
+        SHOE.reshuffle()
+    if not SHOE.finalized:
+        for who in state["entries"]:
+            seed = v11_player(c, who).get("client_seed")
+            if seed:
+                SHOE.add_client_seed(who, _short_label(who, c), seed)
+        SHOE.finalize(stamp["block_height"], stamp["block_hash"])
+        save_game(c)
+    SHOE.rounds_played += 1
+    shared = [SHOE.draw()]
+    dealer_cards = [SHOE.draw()]
+    shared.append(SHOE.draw())
+    dealer_cards.append(SHOE.draw())
+    state["shared"] = shared
+    state["dealer"] = dealer_cards
+    # Deal-time side bets per entrant, on the shared hand.
+    saved_dealer = GAME["dealer"]
+    GAME["dealer"] = dealer_cards
+    try:
+        for entry in state["entries"].values():
+            entry["hands"][0]["cards"] = [dict(cd) for cd in shared]
+            _settle_side_bets(c, entry)
+    finally:
+        GAME["dealer"] = saved_dealer
+    state["deadline_ts"] = int(time.time()) + turn_seconds(c)
+    if dealer_cards[0]["rank"] == "A":
+        state["phase"] = "insurance"
+        state["message"] = "Infinite: dealer shows an ace - insurance?"
+    else:
+        state["phase"] = "player"
+        state["message"] = "Infinite: shared hand dealt - your move."
+        _infinite_resolve_blackjacks(c, state)
+    _infinite_save(c, state)
+    _infinite_maybe_finish(c, state)
+    return infinite_public(c, player)
+
+
+def _infinite_resolve_blackjacks(c, state):
+    dealer_bj = is_blackjack(state["dealer"])
+    for who, entry in state["entries"].items():
+        if entry.get("settled"):
+            continue
+        if entry["insurance_taken"]:
+            if dealer_bj:
+                payout = entry["insurance_bet"] * 3
+                adjust(c, entry["currency"], payout,
+                       "infinite insurance payout 2:1", player=who)
+                entry["net"] += payout
+        for hand in entry["hands"]:
+            if hand.get("done") or hand.get("from_split"):
+                continue
+            player_bj = is_blackjack(hand["cards"])
+            if not (dealer_bj or player_bj):
+                continue
+            hand["done"] = True
+            if player_bj and dealer_bj:
+                adjust(c, entry["currency"], hand["bet"],
+                       "infinite push refund", player=who)
+                entry["net"] += hand["bet"]
+                entry["main_net"] += hand["bet"]
+                hand["result"] = "push"
+            elif player_bj:
+                profit = hand["bet"] * 3 // 2
+                adjust(c, entry["currency"], hand["bet"] + profit,
+                       "infinite blackjack payout 3:2", player=who)
+                entry["net"] += hand["bet"] + profit
+                entry["main_net"] += hand["bet"] + profit
+                hand["result"] = "BLACKJACK"
+            else:
+                hand["result"] = "dealer blackjack"
+        if all(h.get("done") for h in entry["hands"]):
+            entry["done"] = True
+
+
+def infinite_decide(c, act, player=GUEST):
+    state = _infinite_state(c)
+    entry = state["entries"].get(player)
+    if entry is None:
+        raise ValueError("no infinite bet - join the next round")
+    if state["phase"] == "insurance":
+        if act not in ("insurance", "no_insurance"):
+            raise ValueError("insurance decision required")
+        if entry["insurance_decided"]:
+            raise ValueError("insurance already decided")
+        if act == "insurance":
+            check_wager_limit(c, player, entry["currency"],
+                              entry["insurance_bet"])
+            if balances(c, player)[entry["currency"]] < \
+                    entry["insurance_bet"]:
+                raise ValueError("insufficient balance for insurance")
+            adjust(c, entry["currency"], -entry["insurance_bet"],
+                   "infinite insurance escrow", player=player)
+            entry["insurance_taken"] = True
+            entry["net"] -= entry["insurance_bet"]
+            entry["total_bet"] += entry["insurance_bet"]
+        entry["insurance_decided"] = True
+        if all(e["insurance_decided"]
+               for e in state["entries"].values()):
+            state["phase"] = "player"
+            state["deadline_ts"] = int(time.time()) + turn_seconds(c)
+            _infinite_resolve_blackjacks(c, state)
+        _infinite_save(c, state)
+        _infinite_maybe_finish(c, state)
+        return infinite_public(c, player)
+    if state["phase"] != "player":
+        raise ValueError("no infinite hand in play")
+    if entry.get("done"):
+        raise ValueError("your infinite hand is finished")
+    hand = entry["hands"][entry["active_hand"]]
+    currency = entry["currency"]
+
+    def next_hand():
+        hand["done"] = True
+        entry["active_hand"] += 1
+        while entry["active_hand"] < len(entry["hands"]):
+            h = entry["hands"][entry["active_hand"]]
+            if h["split_aces"] or hand_value(h["cards"])["total"] >= 21:
+                h["done"] = True
+                entry["active_hand"] += 1
+            else:
+                break
+        if entry["active_hand"] >= len(entry["hands"]):
+            entry["done"] = True
+
+    if act == "hit":
+        if hand["split_aces"]:
+            raise ValueError("split aces take one card only")
+        hand["cards"].append(SHOE.draw())
+        if hand_value(hand["cards"])["total"] >= 21:
+            next_hand()
+    elif act == "stand":
+        next_hand()
+    elif act == "surrender":
+        if len(hand["cards"]) != 2 or hand.get("from_split") \
+                or len(entry["hands"]) != 1:
+            raise ValueError("surrender is only as your first action")
+        refund = hand["bet"] // 2
+        adjust(c, currency, refund, "infinite surrender refund",
+               player=player)
+        entry["net"] += refund
+        entry["main_net"] += refund
+        hand["result"] = "surrender"
+        next_hand()
+    elif act == "double":
+        if len(hand["cards"]) != 2 or hand["split_aces"]:
+            raise ValueError("double is only on the first two cards")
+        check_wager_limit(c, player, currency, hand["bet"])
+        if balances(c, player)[currency] < hand["bet"]:
+            raise ValueError("insufficient balance to double")
+        adjust(c, currency, -hand["bet"], "infinite double escrow",
+               player=player)
+        entry["net"] -= hand["bet"]
+        entry["main_net"] -= hand["bet"]
+        entry["total_bet"] += hand["bet"]
+        hand["bet"] *= 2
+        hand["doubled"] = True
+        hand["cards"].append(SHOE.draw())
+        next_hand()
+    elif act == "split":
+        if len(hand["cards"]) != 2 or \
+                hand["cards"][0]["rank"] != hand["cards"][1]["rank"]:
+            raise ValueError("split requires a pair")
+        if len(entry["hands"]) >= 4:
+            raise ValueError("maximum 4 hands")
+        check_wager_limit(c, player, currency, hand["bet"])
+        if balances(c, player)[currency] < hand["bet"]:
+            raise ValueError("insufficient balance to split")
+        adjust(c, currency, -hand["bet"], "infinite split escrow",
+               player=player)
+        entry["net"] -= hand["bet"]
+        entry["main_net"] -= hand["bet"]
+        entry["total_bet"] += hand["bet"]
+        second = hand["cards"].pop()
+        new_hand = {"cards": [second], "bet": hand["bet"], "done": False,
+                    "doubled": False, "split_aces": False,
+                    "from_split": True, "result": ""}
+        hand["from_split"] = True
+        if second["rank"] == "A":
+            hand["split_aces"] = True
+            new_hand["split_aces"] = True
+        entry["hands"].insert(entry["active_hand"] + 1, new_hand)
+        hand["cards"].append(SHOE.draw())
+        new_hand["cards"].append(SHOE.draw())
+        if hand["split_aces"]:
+            next_hand()
+    else:
+        raise ValueError(f"unknown action {act}")
+    _infinite_save(c, state)
+    save_game(c)  # shoe state
+    _infinite_maybe_finish(c, state)
+    return infinite_public(c, player)
+
+
+def _infinite_maybe_finish(c, state):
+    if state["phase"] != "player":
+        return
+    if not all(e.get("done") for e in state["entries"].values()):
+        return
+    live = [h for e in state["entries"].values() for h in e["hands"]
+            if h.get("result") not in ("surrender", "BLACKJACK",
+                                       "push", "dealer blackjack")]
+    if any(hand_value(h["cards"])["total"] <= 21 for h in live):
+        while hand_value(state["dealer"])["total"] < 17:
+            state["dealer"].append(SHOE.draw())
+    dv = hand_value(state["dealer"])["total"]
+    saved_dealer = GAME["dealer"]
+    GAME["dealer"] = state["dealer"]
+    try:
+        for who, entry in state["entries"].items():
+            for hand in entry["hands"]:
+                if hand.get("result"):
+                    continue
+                pv = hand_value(hand["cards"])["total"]
+                if pv > 21:
+                    hand["result"] = "bust"
+                elif dv > 21 or pv > dv:
+                    adjust(c, entry["currency"], hand["bet"] * 2,
+                           "infinite win payout", player=who)
+                    entry["net"] += hand["bet"] * 2
+                    entry["main_net"] += hand["bet"] * 2
+                    hand["result"] = "win"
+                elif pv < dv:
+                    hand["result"] = "lose"
+                else:
+                    adjust(c, entry["currency"], hand["bet"],
+                           "infinite push refund", player=who)
+                    entry["net"] += hand["bet"]
+                    entry["main_net"] += hand["bet"]
+                    hand["result"] = "push"
+            _settle_deferred_side_bets(c, entry)
+            _infinite_record(c, state, who, entry)
+    finally:
+        GAME["dealer"] = saved_dealer
+    state["phase"] = "done"
+    state["deadline_ts"] = None
+    state["message"] = (f"Infinite settled: dealer {dv}. "
+                        "Bet again for the next shared hand.")
+    _infinite_save(c, state)
+    save_game(c)
+    publish_round_proof(c)
+
+
+def _infinite_record(c, state, player, entry):
+    if entry.get("settled"):
+        return
+    entry["settled"] = True
+    entry["done"] = True
+    detail_obj = {"dealer": state["dealer"], "hands": entry["hands"],
+                  "shared_hand": state["shared"],
+                  "side_results": entry["side_results"],
+                  "message": state.get("message"),
+                  "round_name": state.get("round_name"),
+                  "block_height": state.get("block_height"),
+                  "shoe_id": SHOE.shoe_id,
+                  "deck_commitment": SHOE.deck_commitment,
+                  "mode": "infinite",
+                  "initial_bets": entry.get("initial_bets"),
+                  "side_bets": entry.get("side_bets") or {}}
+    detail = json.dumps(detail_obj)
+    prev_row = c.execute(
+        "SELECT hand_hash FROM hands ORDER BY id DESC LIMIT 1").fetchone()
+    prev = prev_row["hand_hash"] if prev_row and prev_row["hand_hash"] \
+        else GENESIS_HASH
+    ts = int(time.time())
+    label = player_label(player, c)
+    cur = c.execute(
+        "INSERT INTO hands (ts, currency, bet, net, detail, player, "
+        "player_label, prev_hash, block_height, block_hash, round_name, "
+        "round_slug, shoe_id, shoe_commitment, deck_commitment, "
+        "backfilled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
+        (ts, entry["currency"], entry["total_bet"], entry["net"], detail,
+         player, label, prev, state.get("block_height"),
+         state.get("block_hash"), state.get("round_name"),
+         state.get("round_slug"), SHOE.shoe_id, SHOE.commit,
+         SHOE.deck_commitment))
+    row = {"id": cur.lastrowid, "ts": ts, "player_label": label,
+           "currency": entry["currency"], "bet": entry["total_bet"],
+           "net": entry["net"], "detail": detail,
+           "block_height": state.get("block_height"),
+           "block_hash": state.get("block_hash"),
+           "round_name": state.get("round_name"),
+           "round_slug": state.get("round_slug"),
+           "shoe_id": SHOE.shoe_id, "shoe_commitment": SHOE.commit,
+           "deck_commitment": SHOE.deck_commitment, "backfilled": 0,
+           "prev_hash": prev}
+    entry["hand_hash"] = canonical_hash(_hand_canonical(row))
+    c.execute("UPDATE hands SET hand_hash=? WHERE id=?",
+              (entry["hand_hash"], cur.lastrowid))
+    entry["hand_id"] = cur.lastrowid
+    try:
+        v11_accrue(c, player, entry["currency"], entry["total_bet"])
+    except Exception:
+        pass
+
+
+def infinite_timeout(c, force=False):
+    """Honest decision for every pending infinite entrant."""
+    state = _infinite_state(c)
+    now = int(time.time())
+    if not force and state.get("deadline_ts") and \
+            now < state["deadline_ts"]:
+        raise ValueError("infinite deadline not reached")
+    acted = []
+    if state["phase"] == "insurance":
+        for who, entry in list(state["entries"].items()):
+            if not entry["insurance_decided"]:
+                infinite_decide(c, "no_insurance", who)
+                acted.append(_short_label(who, c))
+    elif state["phase"] == "player":
+        for who, entry in list(state["entries"].items()):
+            guard = 0
+            while not entry.get("done") and guard < 30:
+                guard += 1
+                hand = entry["hands"][entry["active_hand"]]
+                total = hand_value(hand["cards"])["total"]
+                infinite_decide(c, "stand" if total >= 12 else "hit", who)
+                entry = _infinite_state(c)["entries"][who]
+            acted.append(_short_label(who, c))
+    else:
+        raise ValueError("no infinite decision is pending")
+    return {"ok": True, "honest_decision_players": acted,
+            "infinite": infinite_public(c)}
+
+
+# ---- live stats HUD + 200-round history + replay ----------------------------
+def stats_history(c, player=GUEST, limit=200):
+    limit = max(1, min(200, int(limit)))
+    rows = c.execute("SELECT * FROM hands ORDER BY id DESC LIMIT ?",
+                     (limit * 8,)).fetchall()
+    rounds = {}
+    order = []
+    dealer_totals = []
+    rank_counts = {}
+    for row in rows:
+        slug = row["round_slug"] or f"hand-{row['id']}"
+        try:
+            detail = json.loads(row["detail"] or "{}")
+        except Exception:
+            detail = {}
+        if slug not in rounds:
+            if len(order) >= limit:
+                continue
+            dealer = detail.get("dealer") or []
+            dtotal = hand_value(dealer)["total"] if dealer else None
+            rounds[slug] = {
+                "round_slug": slug, "round_name": row["round_name"],
+                "ts": row["ts"], "at": iso_ts(row["ts"]),
+                "block_height": row["block_height"],
+                "dealer_cards": dealer, "dealer_total": dtotal,
+                "dealer_bust": bool(dtotal and dtotal > 21),
+                "mode": detail.get("mode", "multiplayer"),
+                "seats": 0, "total_bet": 0, "total_net": 0,
+                "hands": []}
+            order.append(slug)
+            if dtotal is not None:
+                dealer_totals.append(dtotal)
+            for card in dealer:
+                rank_counts[card["rank"]] = \
+                    rank_counts.get(card["rank"], 0) + 1
+        rnd = rounds[slug]
+        rnd["seats"] += 1
+        rnd["total_bet"] += row["bet"]
+        rnd["total_net"] += row["net"]
+        rnd["hands"].append({
+            "hand_id": row["id"], "player": row["player_label"],
+            "you": row["player"] == player, "currency": row["currency"],
+            "bet": row["bet"], "net": row["net"],
+            "hand_hash": row["hand_hash"],
+            "results": [h.get("result") for h in detail.get("hands", [])],
+            "side_results": detail.get("side_results") or {}})
+    mine = c.execute(
+        "SELECT currency, bet, net, detail FROM hands WHERE player=? "
+        "ORDER BY id DESC LIMIT 200", (player,)).fetchall()
+    wins = sum(1 for r in mine if r["net"] > 0)
+    losses = sum(1 for r in mine if r["net"] < 0)
+    pushes = sum(1 for r in mine if r["net"] == 0)
+    streak = 0
+    for r in mine:
+        if r["net"] > 0:
+            streak += 1
+        elif r["net"] < 0:
+            break
+    cold_streak = 0
+    for r in mine:
+        if r["net"] < 0:
+            cold_streak += 1
+        elif r["net"] > 0:
+            break
+    side_stats = {}
+    for r in mine:
+        try:
+            detail = json.loads(r["detail"] or "{}")
+        except Exception:
+            continue
+        for key, res in (detail.get("side_results") or {}).items():
+            agg = side_stats.setdefault(
+                key, {"bets": 0, "wins": 0, "staked": 0, "returned": 0})
+            agg["bets"] += 1
+            agg["staked"] += res.get("stake", 0)
+            agg["returned"] += res.get("payout", 0)
+            if res.get("payout", 0) > res.get("stake", 0):
+                agg["wins"] += 1
+    hot = sorted(rank_counts.items(), key=lambda kv: -kv[1])[:3]
+    cold = sorted(rank_counts.items(), key=lambda kv: kv[1])[:3]
+    return {
+        "rounds": [rounds[slug] for slug in order],
+        "round_count": len(order),
+        "hud": {
+            "your_last_200": {
+                "hands": len(mine), "wins": wins, "losses": losses,
+                "pushes": pushes,
+                "win_rate": round(wins / len(mine), 4) if mine else None,
+                "net_play": sum(r["net"] for r in mine
+                                if r["currency"] == "play"),
+                "net_real": sum(r["net"] for r in mine
+                                if r["currency"] == "real"),
+                "wagered": sum(r["bet"] for r in mine),
+                "win_streak": streak, "loss_streak": cold_streak,
+                "side_bets": side_stats},
+            "dealer_last_rounds": {
+                "totals": dealer_totals[:20],
+                "bust_rate": round(
+                    sum(1 for t in dealer_totals if t > 21)
+                    / len(dealer_totals), 4) if dealer_totals else None,
+                "hot_ranks": [{"rank": r, "count": n} for r, n in hot],
+                "cold_ranks": [{"rank": r, "count": n} for r, n in cold]},
+        },
+        "note": "Click a round/hand to replay it and verify its "
+                "hash-chain proof (GET /api/stats/replay?hand_id=).",
+    }
+
+
+def stats_replay(c, hand_id):
+    try:
+        hand_id = int(hand_id)
+    except (TypeError, ValueError):
+        raise ValueError("hand_id required")
+    row = c.execute("SELECT * FROM hands WHERE id=?",
+                    (hand_id,)).fetchone()
+    if not row:
+        raise ValueError("unknown hand")
+    view = _hand_view(row)
+    recomputed = canonical_hash(_hand_canonical(dict(row)))
+    return {"hand": view,
+            "replay": view["detail"],
+            "proof": {"hand_hash": row["hand_hash"],
+                      "recomputed_hash": recomputed,
+                      "hash_matches": recomputed == row["hand_hash"],
+                      "prev_hash": row["prev_hash"],
+                      "shoe_id": row["shoe_id"],
+                      "shoe_commitment": row["shoe_commitment"],
+                      "deck_commitment": row["deck_commitment"],
+                      "round_slug": row["round_slug"],
+                      "verify_chain": "/api/proof/verify-chain"}}
+
+
+# ---- solo autoplay ------------------------------------------------------------
+_AUTOPLAY = {}  # player -> status dict (also mirrored to kv)
+
+
+def _autoplay_status(c, player):
+    status = _AUTOPLAY.get(player)
+    if status:
+        return dict(status)
+    try:
+        saved = json.loads(kv_get(c, "v11:autoplay:" + str(player), "")
+                           or "null")
+    except Exception:
+        saved = None
+    return saved or {"running": False, "hands_played": 0,
+                     "stop_reason": None}
+
+
+def autoplay_start(c, spec, player=GUEST):
+    """Bounded server-side autoplay. Caps are mandatory: hand count,
+    stop-loss and max bet must all be set - no unbounded runs."""
+    if not isinstance(spec, dict):
+        raise ValueError("autoplay spec object required")
+    if _AUTOPLAY.get(player, {}).get("running"):
+        raise ValueError("autoplay already running - stop it first")
+    hands = spec.get("hands")
+    base = spec.get("base_bet")
+    currency = spec.get("currency", "play")
+    stop_loss = spec.get("stop_loss")
+    max_bet = spec.get("max_bet")
+    stop_profit = spec.get("stop_profit")
+    stop_balance = spec.get("stop_balance")
+    if not isinstance(hands, int) or isinstance(hands, bool) \
+            or not (1 <= hands <= 1000):
+        raise ValueError("autoplay hands must be 1 to 1000 (cap)")
+    _validate_bet(base, currency, c)
+    cfg = table_config(c)
+    if not isinstance(max_bet, int) or isinstance(max_bet, bool) \
+            or not (base <= max_bet <= cfg["max_bet"]):
+        raise ValueError("autoplay max_bet cap is mandatory and must "
+                         "be >= base_bet within table limits")
+    if not isinstance(stop_loss, int) or isinstance(stop_loss, bool) \
+            or stop_loss <= 0:
+        raise ValueError("autoplay stop_loss cap is mandatory (> 0 sats)")
+    for name, value in (("stop_profit", stop_profit),
+                        ("stop_balance", stop_balance)):
+        if value is not None and (not isinstance(value, int)
+                                  or isinstance(value, bool)
+                                  or value <= 0):
+            raise ValueError(f"{name} must be a positive integer or null")
+
+    def progression(name):
+        rule = spec.get(name) or {"action": "reset", "pct": 0}
+        if not isinstance(rule, dict) or \
+                rule.get("action") not in ("reset", "increase", "same"):
+            raise ValueError(f"{name}.action must be reset, increase "
+                             "or same")
+        pct = rule.get("pct", 0)
+        if not isinstance(pct, (int, float)) or isinstance(pct, bool) \
+                or not (0 <= pct <= 1000):
+            raise ValueError(f"{name}.pct must be 0 to 1000")
+        return {"action": rule["action"], "pct": pct}
+
+    on_win = progression("on_win")
+    on_loss = progression("on_loss")
+    speed_ms = spec.get("speed_ms", 250)
+    if not isinstance(speed_ms, int) or isinstance(speed_ms, bool) \
+            or not (0 <= speed_ms <= 5000):
+        raise ValueError("speed_ms must be 0 to 5000")
+    check_bet_allowed(c, player, currency, base)
+    status = {"running": True, "hands_requested": hands,
+              "hands_played": 0, "base_bet": base,
+              "current_bet": base, "currency": currency,
+              "net": 0, "wins": 0, "losses": 0, "pushes": 0,
+              "stop_loss": stop_loss, "stop_profit": stop_profit,
+              "stop_balance": stop_balance, "max_bet": max_bet,
+              "on_win": on_win, "on_loss": on_loss,
+              "started_ts": int(time.time()), "stop_reason": None,
+              "stop_requested": False}
+    _AUTOPLAY[player] = status
+    kv_set(c, "v11:autoplay:" + str(player), json.dumps(status))
+
+    def run():
+        bet = base
+        try:
+            while status["hands_played"] < hands:
+                if status["stop_requested"]:
+                    status["stop_reason"] = "stopped by player"
+                    break
+                with LOCK, db() as conn:
+                    if balances(conn, player)[currency] < bet:
+                        status["stop_reason"] = "insufficient balance"
+                        break
+                    try:
+                        solo_deal(conn, bet, currency, player)
+                    except ValueError as exc:
+                        status["stop_reason"] = str(exc)
+                        break
+                    # Strategy autopilot until the hand settles.
+                    for _ in range(60):
+                        game = _load_solo_game(conn, player)
+                        if not game or game["phase"] == "done":
+                            break
+                        if game["phase"] == "insurance":
+                            solo_action(conn, "no_insurance", player)
+                            continue
+                        seat = game["seats"][0]
+                        hand = seat["hands"][seat["active_hand"]]
+                        hint = strategy_hint(
+                            [cd["rank"] for cd in hand["cards"]],
+                            game["dealer"][0]["rank"])
+                        act = hint["action"]
+                        total = hand_value(hand["cards"])["total"]
+                        if act in ("double", "split") and (
+                                len(hand["cards"]) != 2
+                                or balances(conn, player)[currency]
+                                < hand["bet"]):
+                            act = "stand" if total >= 17 else "hit"
+                        if act == "split" and (
+                                hand["cards"][0]["rank"]
+                                != hand["cards"][1]["rank"]):
+                            act = "stand" if total >= 17 else "hit"
+                        if act == "surrender" and len(seat["hands"]) != 1:
+                            act = "hit"
+                        try:
+                            solo_action(conn, act, player)
+                        except ValueError:
+                            solo_action(conn,
+                                        "stand" if total >= 12 else "hit",
+                                        player)
+                    game = _load_solo_game(conn, player)
+                    seat = game["seats"][0] if game and game["seats"] \
+                        else {"net": 0}
+                    net = seat.get("net") or 0
+                    balance = balances(conn, player)[currency]
+                    conn.commit()
+                status["hands_played"] += 1
+                status["net"] += net
+                if net > 0:
+                    status["wins"] += 1
+                    rule = on_win
+                elif net < 0:
+                    status["losses"] += 1
+                    rule = on_loss
+                else:
+                    status["pushes"] += 1
+                    rule = {"action": "same", "pct": 0}
+                if status["net"] <= -stop_loss:
+                    status["stop_reason"] = "stop-loss reached"
+                    break
+                if stop_profit and status["net"] >= stop_profit:
+                    status["stop_reason"] = "stop-profit reached"
+                    break
+                if stop_balance and balance <= stop_balance:
+                    status["stop_reason"] = "stop-balance reached"
+                    break
+                if rule["action"] == "reset":
+                    bet = base
+                elif rule["action"] == "increase":
+                    bet = int(bet * (1 + rule["pct"] / 100))
+                    bet = max(base, min(bet, max_bet))
+                status["current_bet"] = bet
+                if speed_ms:
+                    time.sleep(speed_ms / 1000)
+            else:
+                status["stop_reason"] = "hand count reached"
+        except Exception as exc:  # never die silently in a thread
+            status["stop_reason"] = f"error: {exc}"
+        finally:
+            status["running"] = False
+            status["finished_ts"] = int(time.time())
+            try:
+                with LOCK, db() as conn:
+                    kv_set(conn, "v11:autoplay:" + str(player),
+                           json.dumps(status))
+                    conn.commit()
+            except Exception:
+                pass
+
+    thread = threading.Thread(target=run, daemon=True,
+                              name=f"autoplay-{str(player)[:12]}")
+    thread.start()
+    return {"ok": True, "autoplay": dict(status),
+            "note": "Runs server-side with mandatory caps; strategy "
+                    "autopilot plays every decision; responsible-play "
+                    "limits still apply to every hand."}
+
+
+def autoplay_stop(c, player=GUEST):
+    status = _AUTOPLAY.get(player)
+    if status and status.get("running"):
+        status["stop_requested"] = True
+        return {"ok": True, "autoplay": dict(status),
+                "note": "Stops after the current hand settles."}
+    return {"ok": True, "autoplay": _autoplay_status(c, player),
+            "note": "Autoplay is not running."}
+
+
+def v11_player_view(c, player):
+    """Light per-player v11 summary embedded in /api/state."""
+    state = v11_player(c, player)
+    dash = responsible_dashboard(c, player)
+    vip = vip_view(c, player)
+    return {
+        "client_seed": state.get("client_seed"),
+        "auto": state["auto"],
+        "pre_decisions": [d["action"] for d in state["pre_decisions"]],
+        "responsible": {"blocked": dash["blocked"],
+                        "session_elapsed_s":
+                            dash["session"]["elapsed_s"],
+                        "reality_check_due":
+                            dash["reality_check"]["due"],
+                        "limits": dash["limits"]},
+        "vip": {"xp": vip["xp"], "level": vip["level"],
+                "title": vip["title"],
+                "rakeback_rate": vip["rakeback_rate"],
+                "rakeback_claimable_sats":
+                    vip["rakeback_claimable_sats"]},
+        "autoplay": _autoplay_status(c, player),
+    }
+
 
 # (id, category, name, where) - all live.
 FEATURE_REGISTRY = [
@@ -6059,7 +8089,7 @@ FEATURE_REGISTRY = [
     ("season_standings", "table", "Season standings (90 days)", "/api/standings?window=season"),
     ("elo_rating", "table", "ELO rating", "/api/elo + table"),
     ("win_rate_badges", "table", "Win-rate badges", "standings"),
-    ("feature_registry", "platform", "Feature registry (100 live entries)", "/api/features"),
+    ("feature_registry", "platform", "Feature registry (v11, 100+ live entries)", "/api/features"),
     ("plugin_manifest", "platform", "Game plugin manifest schema", "/api/plugins/schema"),
     ("game_sdk_doc", "platform", "Game SDK documentation", "docs/SDK.md"),
     ("health_dashboard", "platform", "Health dashboard page", "/status"),
@@ -6083,9 +8113,37 @@ FEATURE_REGISTRY = [
     ("qr_encoder", "platform", "Stdlib QR encoder (byte mode, ECC M)", "server/qr.py"),
     ("platform_doc", "platform", "Platform spec: add a future game", "docs/PLATFORM.md"),
     ("health_badge", "platform", "Embeddable health badge (block height SVG)", "/badge.svg"),
+    ("multi_hand_solo", "table", "Multi-hand solo 1-5 hands, per-hand bets", "/api/solo/deal {hands:[bets]} + table"),
+    ("bet_controls", "table", "CLEAR / UNDO / DOUBLE-all bet controls", "table solo panel"),
+    ("rebet_2x", "table", "REBET and 2x REBET", "/api/solo/deal rebet_multiplier + table"),
+    ("speed_pre_decisions", "table", "Pre-decision queue (early decisions)", "/api/pre-decision + table"),
+    ("auto_decisions", "table", "Auto-decisions (auto hit/stand/insurance)", "/api/auto-settings + table"),
+    ("strategy_autopilot", "table", "Strategy-chart autopilot (hint engine)", "/api/auto-settings + table"),
+    ("honest_timeout", "table", "Honest decision on timeout (stand 12+, hit <=11)", "/api/timeout-decision + table"),
+    ("deal_now", "table", "DEAL NOW (skip betting wait)", "/api/deal-now + table"),
+    ("infinite_shared_hand", "table", "Infinite shared hand, unlimited players", "/api/infinite/* + table"),
+    ("table_tiers", "lobby", "Limit tiers 21/210/2100/21000 sats", "lobby cards + /api/dealer/table-config"),
+    ("table_variants", "lobby", "Variants classic/speed/infinite/salon", "lobby cards + /api/games"),
+    ("side_any_pair", "table", "Side bet: any pair", "table side bets"),
+    ("side_hot_3", "table", "Side bet: hot 3", "table side bets"),
+    ("side_bust_it", "table", "Side bet: bust it", "table side bets"),
+    ("side_dealer_pair", "table", "Side bet: dealer pair", "table side bets"),
+    ("side_bet_rtp", "table", "Published side-bet RTP/edge (computed)", "/api/odds + table odds panel"),
+    ("live_stats_hud", "table", "Live stats HUD (streaks, hot/cold, win rate)", "/api/stats/history + table"),
+    ("round_history_200", "table", "200-round history with round slugs", "/api/stats/history + table"),
+    ("history_replay_verify", "table", "Click history row: replay + proof verify", "/api/stats/replay + table"),
+    ("pf_drawer", "table", "Provably-fair drawer (commitment, entropy, nonce)", "/api/proof/drawer + proof tab"),
+    ("client_seed_editable", "table", "Editable client seed feeding entropy", "/api/client-seed + proof tab"),
+    ("solo_autoplay", "table", "Solo autoplay with mandatory caps", "/api/solo/autoplay/* + table"),
+    ("responsible_limits", "platform", "Deposit/loss/wager limits day/week/month", "/api/responsible/* + table"),
+    ("reality_check", "platform", "Reality check + session timer", "/api/responsible + table"),
+    ("timeout_self_exclusion", "platform", "Time-out / self-exclusion per player", "/api/responsible/timeout + table"),
+    ("vip_xp_levels", "platform", "VIP/XP levels and titles (edge-weighted)", "/api/vip + table"),
+    ("rakeback_claim", "platform", "Rakeback (% of theoretical edge) + claim timer", "/api/vip/claim + table"),
+    ("promo_pool_ledger", "platform", "Dealer promo pool, hash-chained ledger", "/api/vip + /api/dealer/promo/fund"),
 ]
-assert len(FEATURE_REGISTRY) == 100, len(FEATURE_REGISTRY)
-assert len({f[0] for f in FEATURE_REGISTRY}) == 100
+assert len(FEATURE_REGISTRY) >= 100, len(FEATURE_REGISTRY)
+assert len({f[0] for f in FEATURE_REGISTRY}) == len(FEATURE_REGISTRY)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -6158,7 +8216,9 @@ class Handler(BaseHTTPRequestHandler):
                              "/api/changelog", "/api/metrics",
                              "/api/fees", "/api/elo", "/api/qr.svg",
                              "/api/i18n/en", "/api/plugins/schema",
-                             "/api/tournament") and \
+                             "/api/tournament", "/api/odds",
+                             "/api/stats/history",
+                             "/api/stats/replay") and \
                 not access_ok(self):
             return self.send_json({"error": "table access code required", "code_required": True}, 401)
         try:
@@ -6249,23 +8309,45 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == "/favicon.svg":
                     self.send_bytes(
                         b'<svg xmlns="http://www.w3.org/2000/svg" '
-                        b'viewBox="0 0 64 64"><rect width="64" height="64" '
-                        b'rx="12" fill="#0a0a0c"/><text x="32" y="46" '
-                        b'font-size="40" text-anchor="middle" '
-                        b'fill="#f7931a" font-family="Arial">&#8383;'
-                        b'</text></svg>', "image/svg+xml")
+                        b'viewBox="0 0 512 512"><defs><radialGradient id="g" '
+                        b'cx="35%" cy="28%" r="85%"><stop offset="0%" '
+                        b'stop-color="#ffd9a0"/><stop offset="52%" '
+                        b'stop-color="#f7931a"/><stop offset="100%" '
+                        b'stop-color="#b96a08"/></radialGradient></defs>'
+                        b'<rect width="512" height="512" rx="112" '
+                        b'fill="#0b0b0e"/><circle cx="256" cy="256" r="176" '
+                        b'fill="url(#g)"/><circle cx="256" cy="256" r="176" '
+                        b'fill="none" stroke="#ffd9a0" stroke-width="10" '
+                        b'opacity=".65"/><text x="256" y="348" font-size="252" '
+                        b'font-weight="900" text-anchor="middle" fill="#ffffff" '
+                        b'font-family="Arial" transform="rotate(-8 256 256)">'
+                        b'&#8383;</text></svg>', "image/svg+xml")
                 elif path == "/manifest.webmanifest":
                     self.send_json({
-                        "name": "HGX Arcade", "short_name": "HGX Arcade",
-                        "start_url": "/", "display": "standalone",
-                        "background_color": "#070708",
-                        "theme_color": "#f7931a",
+                        "name": "HGX Arcade - 21 Sats Bitcoin Games",
+                        "short_name": "HGX Arcade",
+                        "description": "NIP + Bitcoin games on the dealer "
+                        "laptop: Lightning, Cashu, Fedimint, Nostr, "
+                        "SHA-256 proof.",
+                        "id": "/", "start_url": "/", "scope": "/",
+                        "display": "standalone", "orientation": "any",
+                        "lang": "en", "dir": "ltr",
+                        "categories": ["games", "entertainment", "finance"],
+                        "background_color": "#060607",
+                        "theme_color": "#0b0b0e",
                         "icons": [{"src": "/favicon.svg",
                                    "sizes": "any",
-                                   "type": "image/svg+xml"}]})
+                                   "type": "image/svg+xml",
+                                   "purpose": "any maskable"}],
+                        "shortcuts": [
+                            {"name": "Play solo vs dealer",
+                             "url": "/blackjack?solo=1"},
+                            {"name": "Games lobby", "url": "/"},
+                            {"name": "Wallet / cashier",
+                             "url": "/blackjack#cashier"}]})
                 elif path == "/sw.js":
                     self.send_bytes(
-                        b"const C='hgx-arcade-v10';"
+                        b"const C='hgx-arcade-v11';"
                         b"self.addEventListener('install',e=>{"
                         b"e.waitUntil(caches.open(C).then(c=>c.addAll("
                         b"['/','/blackjack','/offline','/favicon.svg'])))});"
@@ -6416,6 +8498,8 @@ class Handler(BaseHTTPRequestHandler):
                                  "guardians_ready": state["fedi"][
                                      "guardians_ready"]},
                         "registry": state["registry"],
+                        "table_config": state["table_config"],
+                        "feature_registry_count": len(FEATURE_REGISTRY),
                         "api_version": VERSION,
                         "brand": "HGX Arcade",
                         "publisher": "HGX Engineering",
@@ -6512,6 +8596,42 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(check_deposit(c, path.rsplit("/", 1)[1],
                                                      current_player(self, c)))
                         c.commit()
+                elif path == "/api/odds":
+                    self.send_json(side_bet_odds())
+                elif path == "/api/stats/history":
+                    q = parse_qs(urlparse(self.path).query)
+                    with db() as c:
+                        self.send_json(stats_history(
+                            c, current_player(self, c),
+                            q.get("limit", ["200"])[0]))
+                elif path == "/api/stats/replay":
+                    q = parse_qs(urlparse(self.path).query)
+                    with db() as c:
+                        self.send_json(stats_replay(
+                            c, q.get("hand_id", [None])[0]))
+                elif path == "/api/proof/drawer":
+                    with db() as c:
+                        self.send_json(proof_drawer(
+                            c, current_player(self, c)))
+                elif path == "/api/responsible":
+                    with db() as c:
+                        self.send_json(responsible_dashboard(
+                            c, current_player(self, c)))
+                elif path == "/api/vip":
+                    with db() as c:
+                        self.send_json(vip_view(
+                            c, current_player(self, c)))
+                elif path == "/api/solo/autoplay/status":
+                    with db() as c:
+                        self.send_json({"autoplay": _autoplay_status(
+                            c, current_player(self, c))})
+                elif path == "/api/infinite":
+                    with db() as c:
+                        self.send_json({"infinite": infinite_public(
+                            c, current_player(self, c))})
+                elif path == "/api/table-config":
+                    with db() as c:
+                        self.send_json({"table_config": table_config(c)})
                 elif path == "/api/history":
                     with db() as c:
                         player = current_player(self, c)
@@ -6706,7 +8826,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == "/api/seat":
                     take_seat(c, body.get("bet"), body.get("currency", "play"),
                               player, body.get("side_pairs", 0),
-                              body.get("side_21_3", 0))
+                              body.get("side_21_3", 0),
+                              side_bets=body.get("side_bets"))
                     result = public_state(c, player)
                 elif path == "/api/rail":
                     rail_bet = place_rail_bet(
@@ -6717,7 +8838,8 @@ class Handler(BaseHTTPRequestHandler):
                     result["rail_bet"] = rail_bet
                 elif path == "/api/deal":
                     deal(c, body.get("bet"), body.get("currency", "play"), player,
-                         body.get("side_pairs", 0), body.get("side_21_3", 0))
+                         body.get("side_pairs", 0), body.get("side_21_3", 0),
+                         side_bets=body.get("side_bets"))
                     result = public_state(c, player)
                 elif path == "/api/chat":
                     result = post_chat(c, body.get("text"), player)
@@ -6737,15 +8859,83 @@ class Handler(BaseHTTPRequestHandler):
                     action(c, body.get("action", ""), player)
                     result = public_state(c, player)
                 elif path == "/api/solo/deal":
-                    # bet omitted/null = instant rebet of last solo bet
+                    # bet omitted/null = REBET; hands=[bets] = 1-5
+                    # hands; rebet_multiplier=2 = 2x REBET
                     solo_deal(c, body.get("bet"),
                               body.get("currency", "play"), player,
                               body.get("side_pairs", 0),
-                              body.get("side_21_3", 0))
+                              body.get("side_21_3", 0),
+                              side_bets=body.get("side_bets"),
+                              hands=body.get("hands"),
+                              rebet_multiplier=body.get(
+                                  "rebet_multiplier", 1))
                     result = public_state(c, player)
                 elif path == "/api/solo/action":
                     solo_action(c, body.get("action", ""), player)
                     result = public_state(c, player)
+                elif path == "/api/deal-now":
+                    result = deal_now(c, player,
+                                      dealer=dealer_ok(self))
+                    result["state"] = public_state(c, player)
+                elif path == "/api/timeout-decision":
+                    result = honest_decision(
+                        c, force=bool(body.get("force"))
+                        and dealer_ok(self))
+                    result["state"] = public_state(c, player)
+                elif path == "/api/pre-decision":
+                    result = queue_pre_decision(
+                        c, body.get("action"), player,
+                        clear=bool(body.get("clear")))
+                elif path == "/api/auto-settings":
+                    result = set_auto_settings(c, body, player)
+                    apply_auto_decisions(c)
+                    result["state"] = public_state(c, player)
+                elif path == "/api/client-seed":
+                    result = set_client_seed(c, body.get("seed"), player)
+                elif path == "/api/infinite/bet":
+                    result = {"infinite": infinite_bet(
+                        c, body.get("bet"), body.get("currency", "play"),
+                        player, body.get("side_pairs", 0),
+                        body.get("side_21_3", 0),
+                        side_bets=body.get("side_bets"))}
+                elif path == "/api/infinite/deal":
+                    result = {"infinite": infinite_deal(
+                        c, player, dealer=dealer_ok(self))}
+                elif path == "/api/infinite/decide":
+                    result = {"infinite": infinite_decide(
+                        c, body.get("action", ""), player)}
+                elif path == "/api/infinite/timeout":
+                    result = infinite_timeout(
+                        c, force=bool(body.get("force"))
+                        and dealer_ok(self))
+                elif path == "/api/dealer/table-config":
+                    require_dealer(self)
+                    result = set_table_config(
+                        c, tier=body.get("tier"),
+                        variant=body.get("variant"))
+                elif path == "/api/dealer/promo/fund":
+                    require_dealer(self)
+                    result = promo_fund(c, body.get("amount"),
+                                        body.get("currency", "play"))
+                elif path == "/api/responsible/limits":
+                    result = set_responsible_limits(
+                        c, body.get("limits") or body, player)
+                elif path == "/api/responsible/timeout":
+                    result = set_timeout(c, hours=body.get("hours"),
+                                         days=body.get("days"),
+                                         player=player)
+                elif path == "/api/responsible/reality-ack":
+                    result = reality_ack(
+                        c, player, interval_min=body.get("interval_min"))
+                elif path == "/api/responsible/session-reset":
+                    result = session_reset(c, player)
+                elif path == "/api/vip/claim":
+                    result = vip_claim(c, body.get("currency", "play"),
+                                       player)
+                elif path == "/api/solo/autoplay/start":
+                    result = autoplay_start(c, body, player)
+                elif path == "/api/solo/autoplay/stop":
+                    result = autoplay_stop(c, player)
                 elif path == "/api/faucet":
                     bal = balances(c, player)["play"]
                     if GAME["phase"] in ("player", "insurance"):
@@ -6820,7 +9010,7 @@ def main():
     load_game()
     server = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
     start_registry_heartbeat()
-    print(f"21 Sats v10 listening on {PORT} (mock_lnbits={MOCK_LNBITS}, lobby=/ table=/blackjack)", flush=True)
+    print(f"21 Sats v11 listening on {PORT} (mock_lnbits={MOCK_LNBITS}, lobby=/ table=/blackjack)", flush=True)
     server.serve_forever()
 
 

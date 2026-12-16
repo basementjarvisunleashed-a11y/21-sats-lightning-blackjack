@@ -1,4 +1,4 @@
-# Testing report — HGX Arcade v10
+# Testing report — HGX Arcade v11
 
 Generated from actual runs on 2026-12-16. Everything tested, logged,
 and commented; CI (`.github/workflows/ci.yml`) reruns all of this on
@@ -8,9 +8,9 @@ every push and pull request.
 
 | Suite | Command | Result |
 |---|---|---|
-| Integration + unit | `python3 tests/test_server.py` | **71 tests, OK** |
+| Integration + unit | `python3 tests/test_server.py` | **103 tests, OK** |
 | Scenarios | `python3 tests/test_scenarios.py` | **19 tests, OK** |
-| **Total** | | **90 tests green** |
+| **Total** | | **122 tests green** |
 
 Coverage areas: server-authoritative dealing/escrow/accounting over
 300 hands, deposits/withdrawals (mock LNbits), NIP-07 login and
@@ -19,16 +19,22 @@ guest-token migration, multiplayer/side bets/surrender, Cashu BDHKE
 tips/Wall of Fame/history waitlist, SHA-256 proof chains + entropy
 verify, anyone/invite + dealer node gate + fedi founding, registry
 announce (signed, private redaction, Genesis seed), lobby-first
-catalog, feature parity, the 100-feature registry, and Solo vs
-Dealer (guest hand + instant rebet, solo during a multiplayer
+catalog, feature parity, the 128-feature registry, Solo vs Dealer, and the v11
+Tier-1 pack (multi-hand solo + rebet, pre-decisions/autopilot/
+honest timeout/DEAL NOW, infinite shared hand, tiers/variants +
+registry announce, new side bets + published RTP, stats history +
+replay verify, client-seed entropy + proof drawer, autoplay caps +
+run, responsible limits/time-out/dashboard, VIP XP/rakeback claim +
+promo pool ledger) with deterministic rigged-shoe scenarios and
+HTTP endpoint tests (guest hand + instant rebet, solo during a multiplayer
 round with pending rail bet untouched, invite gate + NIP solo).
 
 ## Feature registry verification
 
-- `GET /api/features` returns `registry_count: 100`, every entry
+- `GET /api/features` returns `registry_count: 128`, every entry
   `status: live`, plus the 18-row parity matrix (anyone/invite,
   guest/NIP-07, play/real, local/world, lobby/table).
-- A unit test asserts exactly 100 unique live entries; CI repeats
+- A unit test asserts at least 100 unique live entries (128 in v11); CI repeats
   the count check and a fresh-boot smoke test.
 - New-API tests: strategy hint (hit/split/surrender/double, dealer
   bust %, insurance EV), achievements, ELO, block-seeded challenge,

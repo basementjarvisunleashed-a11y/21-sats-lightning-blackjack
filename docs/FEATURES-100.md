@@ -1,13 +1,13 @@
-# HGX Arcade - 100 features (v10)
+# HGX Arcade - v11 features (128 live)
 
 Every entry below is **live** and implemented - server API and/or
 client UI, stdlib only, Bitcoin/sats only. The same registry is
 served at `GET /api/features` (`registry`, `registry_count`); a test
-asserts the count is exactly 100 and every entry is marked live.
+asserts the count is at least 100 (128 in v11) and every entry is marked live.
 Feature parity (anyone/invite, guest/NIP-07, play/real, local/world,
 lobby/table) is in the same response as the parity matrix.
 
-**Solo vs Dealer (v10.1 patch, registry still exactly 100):** the
+**Solo vs Dealer (v10.1 patch, registry was exactly 100 in v10.1):** the
 multiplayer feature now reads "Multiplayer 5 seats + Solo vs Dealer"
 in the parity matrix. Solo is a separate per-player session
 (`POST /api/solo/deal`, `POST /api/solo/action`; empty-body deal =
@@ -134,7 +134,7 @@ card and table both carry a prominent **Play Solo vs Dealer** button
 
 | # | Feature | Where |
 |---|---|---|
-| 77 | Feature registry (100 live entries) | /api/features |
+| 77 | Feature registry (v11, 100+ live entries) | /api/features |
 | 78 | Game plugin manifest schema | /api/plugins/schema |
 | 79 | Game SDK documentation | docs/SDK.md |
 | 80 | Health dashboard page | /status |
@@ -158,6 +158,41 @@ card and table both carry a prominent **Play Solo vs Dealer** button
 | 98 | Stdlib QR encoder (byte mode, ECC M) | server/qr.py |
 | 99 | Platform spec: add a future game | docs/PLATFORM.md |
 | 100 | Embeddable health badge (block height SVG) | /badge.svg |
+
+## v11 Tier-1 (101-128)
+
+Patterns from the best blackjack platforms, Bitcoin-mapped. No copied assets, text or branding - mechanics only, all sats, NIP-07 + guest, dealer laptop/Core/LND, SHA-256 proof, all-settings parity.
+
+| # | Feature | Where |
+|---|---|---|
+| 101 | Multi-hand solo 1-5 hands, per-hand bets | /api/solo/deal {hands:[bets]} + table |
+| 102 | CLEAR / UNDO / DOUBLE-all bet controls | table solo panel |
+| 103 | REBET and 2x REBET | /api/solo/deal rebet_multiplier + table |
+| 104 | Pre-decision queue (early decisions) | /api/pre-decision + table |
+| 105 | Auto-decisions (auto hit/stand/insurance) | /api/auto-settings + table |
+| 106 | Strategy-chart autopilot (hint engine) | /api/auto-settings + table |
+| 107 | Honest decision on timeout (stand 12+, hit <=11) | /api/timeout-decision + table |
+| 108 | DEAL NOW (skip betting wait) | /api/deal-now + table |
+| 109 | Infinite shared hand, unlimited players | /api/infinite/* + table |
+| 110 | Limit tiers 21/210/2100/21000 sats | lobby cards + /api/dealer/table-config |
+| 111 | Variants classic/speed/infinite/salon | lobby cards + /api/games |
+| 112 | Side bet: any pair | table side bets |
+| 113 | Side bet: hot 3 | table side bets |
+| 114 | Side bet: bust it | table side bets |
+| 115 | Side bet: dealer pair | table side bets |
+| 116 | Published side-bet RTP/edge (computed) | /api/odds + table odds panel |
+| 117 | Live stats HUD (streaks, hot/cold, win rate) | /api/stats/history + table |
+| 118 | 200-round history with round slugs | /api/stats/history + table |
+| 119 | Click history row: replay + proof verify | /api/stats/replay + table |
+| 120 | Provably-fair drawer (commitment, entropy, nonce) | /api/proof/drawer + proof tab |
+| 121 | Editable client seed feeding entropy | /api/client-seed + proof tab |
+| 122 | Solo autoplay with mandatory caps | /api/solo/autoplay/* + table |
+| 123 | Deposit/loss/wager limits day/week/month | /api/responsible/* + table |
+| 124 | Reality check + session timer | /api/responsible + table |
+| 125 | Time-out / self-exclusion per player | /api/responsible/timeout + table |
+| 126 | VIP/XP levels and titles (edge-weighted) | /api/vip + table |
+| 127 | Rakeback (% of theoretical edge) + claim timer | /api/vip/claim + table |
+| 128 | Dealer promo pool, hash-chained ledger | /api/vip + /api/dealer/promo/fund |
 
 Honest gates: real sats need dealer Core+LND PASS +
 liquidity; fee estimate is n/a when the dealer mempool does not

@@ -1,5 +1,49 @@
 # Changelog
 
+## v11.0.0 — 2026-12-16 (Tier-1 table pack, health version 11)
+
+Patterns from the best blackjack platforms, Bitcoin-mapped. No copied
+assets, text or branding — mechanics only. All sats, NIP-07 + guest,
+dealer laptop/Core/LND, SHA-256 proof, open source, GitHub-first,
+all-settings parity.
+
+- **Multi-hand solo 1–5 hands** vs dealer, per-hand bets,
+  CLEAR/UNDO/DOUBLE-all, REBET/2xREBET (`/api/solo/deal {hands:[bets]}`,
+  back-compat single bet).
+- **Speed:** pre-decision queue (`/api/pre-decision`), auto-decisions
+  + strategy autopilot (`/api/auto-settings`), honest timeout decision
+  (stand 12+, hit ≤11, decline insurance; `/api/timeout-decision`),
+  DEAL NOW (`/api/deal-now`).
+- **Infinite shared hand:** unlimited players, one shared hand, own
+  decisions/bets (`/api/infinite/bet|deal|decide|timeout`, state in
+  `/api/state`).
+- **Limit tiers 21/210/2100/21000 + variants classic/speed/infinite/
+  salon:** dealer config (`/api/dealer/table-config`), registry
+  announce + lobby cards + `/api/games` carry tier/variant.
+- **Side bets:** Any Pair, Hot 3, Bust It, Dealer Pair added;
+  computed RTP/edge published at `GET /api/odds` + odds panel.
+  Deferred settlement for hole-card bets (no information leak);
+  Bust It voids/refunds if the dealer never plays out.
+- **Live stats HUD + 200-round history** (`/api/stats/history`),
+  click-to-replay + proof verify (`/api/stats/replay`).
+- **Provably-fair drawer** (`/api/proof/drawer`) + editable client
+  seed (`/api/client-seed`) feeding entropy automatically.
+- **Solo autoplay** with mandatory caps (`/api/solo/autoplay/*`),
+  server-side bounded, strategy autopilot.
+- **Responsible play:** deposit/loss/wager limits day/week/month
+  (decrease instant, increase +24h), reality check, session timer,
+  time-out/self-exclusion, dashboard (`/api/responsible/*`), enforced
+  in bet/deposit paths.
+- **VIP/XP + rakeback:** edge-weighted XP, levels/titles, rakeback %
+  of theoretical edge, claim timer, dealer promo pool with
+  hash-chained ledger (`/api/vip`, `/api/vip/claim`,
+  `/api/dealer/promo/fund`).
+- Registry **128 live features** (was exactly 100); CI assertion is
+  now `registry >= 100`. **122 tests** (103 + 19).
+- Note: `.github/workflows/ci.yml` cannot be pushed by the GitHub
+  integration (workflow scope) — the staging copy is updated to the
+  generic `>= 100` assertion and needs a web-UI update on GitHub.
+
 ## v10.1 patch — 2026-12-16 (still v10, health version 10)
 
 - **Play Solo vs Dealer:** one player against the dealer, deals

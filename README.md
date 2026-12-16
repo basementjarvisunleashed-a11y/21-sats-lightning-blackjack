@@ -7,18 +7,18 @@ the dealer's own laptop / local setup, next to their own Bitcoin Core
 + LND. Bitcoin only, sats only, MIT, transparent website + git, every
 version accessible.
 
-![status](https://img.shields.io/badge/status-v10%20platform-brightgreen)
+![status](https://img.shields.io/badge/status-v11%20tier-1-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07-purple)
-![features](https://img.shields.io/badge/features-100%20live-f7931a)
+![features](https://img.shields.io/badge/features-128%20live-f7931a)
 
 ## Contents
 
 - [Play now](#play-now)
 - [Run it yourself (60 seconds)](#run-it-yourself-60-seconds)
-- [The platform (v10)](#the-platform-v10)
+- [The platform (v11)](#the-platform-v11)
 - [Money rails](#money-rails)
 - [Identity](#identity)
 - [Proof](#proof)
@@ -63,13 +63,13 @@ You get the full platform immediately: lobby-first games catalog,
 NIP-07 login (guest fallback), dealer node status, hosted-tables
 registry, and 21 Sats Lightning Blackjack — **Play Solo vs Dealer**
 instantly (one player, no waiting for seats) or five-seat
-multiplayer, dealer stands on all 17s, blackjack 3:2, double, split to 4, surrender, insurance,
-Perfect Pairs + 21+3 side bets, rail betting, tips + Wall of Fame,
+multiplayer, dealer stands on all 17s, blackjack 3:2, double, split, surrender, insurance,
+six side bets with published RTP, rail betting, tips + Wall of Fame,
 history waitlist, flex posts to X/Nostr, comments, standings, and
 SHA-256 proof for decks, hands and payments, every round named after
 its block height.
 
-## The platform (v10)
+## The platform (v11)
 
 Stable URL scheme — adding a game is data, not redesign:
 
@@ -79,7 +79,7 @@ Stable URL scheme — adding a game is data, not redesign:
 | `/blackjack` (alias `/table`) | 21 Sats Lightning Blackjack |
 | `/<game>` | future games (Poker, Roulette, Dice are catalogued coming-soon) |
 | `/api/games` | games catalog (catalog-driven lobby) |
-| `/api/features` | feature-parity matrix + 100-feature registry |
+| `/api/features` | feature-parity matrix + 128-feature registry |
 | `/api/registry/games` | hosted tables, public + private |
 | `/api/health`, `/status`, `/api/metrics` | health + metrics |
 | `/offline`, `/manifest.webmanifest`, `/sw.js` | PWA + offline play |
@@ -90,10 +90,8 @@ Stable URL scheme — adding a game is data, not redesign:
   feature-parity requirement, run on your own laptop/node/LND).
 - **Game SDK:** [docs/SDK.md](docs/SDK.md) ·
   plugin manifest schema at `GET /api/plugins/schema`.
-- **100 features, all live:** [docs/FEATURES-100.md](docs/FEATURES-100.md)
-  — lobby search/sort/favorites/ping/QR/themes, strategy hint engine,
-  achievements, ELO, tournaments, exports, audit log, backups, PWA,
-  security headers, request IDs, structured logs, and 90 more.
+- **128 features, all live:** [docs/FEATURES-100.md](docs/FEATURES-100.md)
+  — the v10 hundred plus the v11 Tier-1 pack below.
 - **Feature parity:** every feature works in ALL settings —
   anyone + invite (invited), guest + NIP-07, play + real sats,
   local + world (funnel/onion), lobby + table. The matrix is live at
@@ -103,6 +101,52 @@ Stable URL scheme — adding a game is data, not redesign:
 - **Testing:** [docs/TESTING.md](docs/TESTING.md) — suite counts,
   coverage areas, fresh-clone boot verification. CI runs the suites
   on every push (`.github/workflows/ci.yml`).
+
+
+### v11 Tier-1 table pack
+
+Patterns from the best blackjack platforms, mapped to Bitcoin — no
+copied assets, text or branding; mechanics only. All sats, NIP-07 +
+guest, dealer laptop/Core/LND, SHA-256 proof, open source,
+all-settings parity (anyone/invite-invited, guest/NIP, play/real with
+honest gates, local/world).
+
+1. **Multi-hand solo (1–5 hands)** vs the dealer, per-hand bets,
+   CLEAR / UNDO / DOUBLE-all bet controls, REBET and 2x REBET
+   (`POST /api/solo/deal {hands:[bets]}`, single-bet back-compat).
+2. **Speed:** pre-decision queue, auto-decisions (auto hit/stand/
+   insurance), basic-strategy autopilot (same engine as the hint),
+   published honest decision on timeout (stand 12+, hit ≤11, decline
+   insurance), **DEAL NOW** to skip the betting wait.
+3. **Infinite shared hand:** unlimited players, one shared starting
+   hand, each player's own bet and decisions settled vs the dealer.
+4. **Limit tiers + variants:** tiers 21 / 210 / 2,100 / 21,000 sats
+   (max = 1000× tier), variants classic / speed / infinite / salon —
+   dealer-set, announced to the lobby, shown on lobby cards and in
+   `/api/games`.
+5. **Extra side bets:** Any Pair, Hot 3, Bust It, Dealer Pair beside
+   Perfect Pairs + 21+3, with **computed RTP/edge published** at
+   `GET /api/odds` and in the table odds panel (exact fresh-6-deck
+   enumeration; infinite-deck recursion for Bust It, stated).
+6. **Live stats HUD + 200-round history:** round slugs, dealer
+   totals, streaks, hot/cold ranks, win-rate; click a hand to replay
+   it and verify its hash-chain proof.
+7. **Provably-fair drawer + editable client seed** per player feeding
+   the shuffle entropy automatically every shoe.
+8. **Solo autoplay:** N hands, base bet, on win/loss reset or +x%,
+   stop on profit/loss/balance/count — caps mandatory, runs
+   server-side, responsible limits still apply.
+9. **Responsible play:** deposit/loss/wager limits (sats, rolling
+   day/week/month; decrease instant, increase delayed 24h), reality
+   check (time + net), session timer, time-out/self-exclusion,
+   dashboard — enforced in bet and deposit paths; exits never gated.
+10. **VIP/XP + rakeback:** edge-weighted XP, levels/titles, rakeback
+    as a % of theoretical edge back to balance, 30-minute claim
+    timer, dealer-funded promo pool with a hash-chained public ledger
+    (claims pay only while the pool covers them — no fake money).
+
+Registry: **128 live features** (`GET /api/features`). Tests: **122**
+(103 + 19). Health version **11**.
 
 ## Money rails
 
@@ -148,13 +192,13 @@ guardians, 3-of-4) are built in.
 
 [API](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Deploy](docs/DEPLOY.md) · [Platform](docs/PLATFORM.md) ·
-[SDK](docs/SDK.md) · [100 features](docs/FEATURES-100.md) ·
+[SDK](docs/SDK.md) · [v11 features](docs/FEATURES-100.md) ·
 [Testing](docs/TESTING.md) · [Transparency](docs/TRANSPARENCY.md) ·
 [Versions](docs/VERSIONS.md) · [Changelog](CHANGELOG.md) ·
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Support](SUPPORT.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
-Every version v1–v10 stays accessible by commit/zip — see
+Every version v1–v11 stays accessible by commit/zip — see
 [docs/VERSIONS.md](docs/VERSIONS.md). History is append-only.
 
 ## License

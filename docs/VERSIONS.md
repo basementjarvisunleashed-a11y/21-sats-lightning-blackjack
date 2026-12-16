@@ -6,6 +6,7 @@ rewritten. Download any version as a zip, or check it out by commit.
 
 | Version | What landed | Commit | Download |
 |---|---|---|---|
+| v11.0.0 | Tier-1 table pack: multi-hand solo, speed/autopilot, infinite shared hand, tiers/variants, side-bet pack + RTP, stats/history, PF drawer, autoplay, responsible play, VIP rakeback (128 features) | pending push | — |
 | v10.0.0 | HGX Arcade platform: lobby-first catalog, feature parity, 100 live features | [`0b17f31`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/0b17f311e4e661a91196c8900a8872c873cf0d3d) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/0b17f311e4e661a91196c8900a8872c873cf0d3d.zip) |
 | v9.0.0 | World lobby, hosted-games registry, Genesis Table worldwide | [`a2a18a0`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/a2a18a0c3c2f6baeccaba253c39e1ecf5f046717) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/a2a18a0c3c2f6baeccaba253c39e1ecf5f046717.zip) |
 | v8.0.0 | Anyone/invite per game, dealer Core+LND gate, in-game fedi founding | [`2c08511`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/2c08511625c9e5c70078fb8dfc5faf890253a564) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/2c08511625c9e5c70078fb8dfc5faf890253a564.zip) |

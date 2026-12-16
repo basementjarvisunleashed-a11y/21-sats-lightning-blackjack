@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration tests for 21 Sats Blackjack v10 (mock LNbits)."""
+"""Integration tests for 21 Sats Blackjack v11 (mock LNbits)."""
 import json
 import os
 import random
@@ -267,7 +267,7 @@ class BlackjackV2Test(unittest.TestCase):
         _, ph = api("/api/history", token=p2)
         self.assertEqual(gh["hands"][0]["net"], guest_seat["net"])
         self.assertEqual(ph["hands"][0]["net"], p2_seat["net"])
-        self.assertEqual(s["version"], 10)
+        self.assertEqual(s["version"], 11)
 
     def test_v3_seat_limit(self):
         api("/api/faucet", {})
@@ -326,9 +326,9 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v4_flex_comments_likes_standings(self):
         # health/state version + social config
         _, h = api("/api/health")
-        self.assertEqual(h["version"], 10)
+        self.assertEqual(h["version"], 11)
         _, st = api("/api/state")
-        self.assertEqual(st["version"], 10)
+        self.assertEqual(st["version"], 11)
         self.assertIn("table_name", st["social"])
         self.assertTrue(st["social"]["x_handle"].startswith("@"))
         # settle a hand, flex it
@@ -414,7 +414,7 @@ class BlackjackV2Test(unittest.TestCase):
             self.play_hand()
         status, s = api("/api/seat", {"bet": 100, "currency": "play"}, seated)
         self.assertEqual(status, 200, s)
-        self.assertEqual(s["version"], 10)
+        self.assertEqual(s["version"], 11)
         self.assertTrue(s["rail"]["open"])
         self.assertEqual(s["rail"]["odds"]["blackjack"], 9.0)
         _, guest_before = api("/api/state")
@@ -480,7 +480,7 @@ class BlackjackV2Test(unittest.TestCase):
         self.assertEqual(g["balances"]["play"], 21000)
         status, st = api("/api/state", guest_token=gt)
         self.assertTrue(st["player"]["guest_token_identity"])
-        self.assertEqual(st["version"], 10)
+        self.assertEqual(st["version"], 11)
         # seat the shared guest, tip them from the token guest
         status, s = api("/api/seat", {"bet": 100, "currency": "play"})
         if status != 200:  # table busy from earlier test: settle/clear first
@@ -558,7 +558,7 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v7_proof_public_endpoints(self):
         import hashlib as hl
         status, s = api("/api/state")
-        self.assertEqual(s["version"], 10)
+        self.assertEqual(s["version"], 11)
         self.assertTrue(s["game"]["name"].startswith("Block 980,429"), s["game"])
         self.assertEqual(len(s["shoe"]["commitment"]), 64)
         self.assertIn("entropy", s["shoe"])
@@ -568,7 +568,7 @@ class BlackjackV2Test(unittest.TestCase):
         # proof endpoints need no login/code
         status, proof = api("/api/proof")
         self.assertEqual(status, 200)
-        self.assertEqual(proof["version"], 10)
+        self.assertEqual(proof["version"], 11)
         self.assertIn("chains", proof)
         status, v = api("/api/proof/verify-chain")
         self.assertTrue(v["ok"], v)
@@ -656,6 +656,148 @@ class BlackjackV2Test(unittest.TestCase):
         self.assertEqual(s["balances"]["real"], bal + 600)
 
 
+    # ---- v11 Tier-1 HTTP surface ----
+    def _guest(self):
+        status, g = api("/api/guest", {})
+        self.assertEqual(status, 200, g)
+        return {"guest_token": g["guest_token"]}
+
+    def _finish_solo_http(self, auth):
+        for _ in range(60):
+            _, s = api("/api/state", **auth)
+            solo = s["solo"]
+            if solo["phase"] not in ("insurance", "player"):
+                return s
+            if solo["phase"] == "insurance":
+                api("/api/solo/action", {"action": "no_insurance"},
+                    **auth)
+            else:
+                seat = solo["seats"][0]
+                hand = seat["hands"][seat["active_hand"]]
+                api("/api/solo/action",
+                    {"action": "hit" if hand["total"] < 17 else "stand"},
+                    **auth)
+        self.fail("solo hand stuck")
+
+    def test_v11_health_odds_config(self):
+        status, h = api("/api/health")
+        self.assertEqual(h["version"], 11)
+        self.assertGreaterEqual(h["feature_registry_count"], 100)
+        self.assertIn(h["table_config"]["variant"],
+                      ("classic", "speed", "infinite", "salon"))
+        status, odds = api("/api/odds")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(odds["side_bets"]), 6)
+        for entry in odds["side_bets"]:
+            self.assertGreater(entry["rtp"], 0.8)
+            self.assertLess(entry["rtp"], 1.0)
+
+    def test_v11_multi_hand_solo_http(self):
+        auth = self._guest()
+        status, s = api("/api/solo/deal",
+                        {"hands": [21, 42], "currency": "play",
+                         "side_bets": {"hot_3": 21}}, **auth)
+        self.assertEqual(status, 200, s)
+        self.assertEqual(len(s["solo"]["seats"][0]["hands"]), 2)
+        s = self._finish_solo_http(auth)
+        self.assertEqual(s["solo"]["phase"], "done")
+        # 2x REBET
+        status, s = api("/api/solo/deal", {"rebet_multiplier": 2},
+                        **auth)
+        self.assertEqual(status, 200, s)
+        self.assertEqual(s["solo"]["seats"][0]["initial_bets"], [42, 84])
+        self._finish_solo_http(auth)
+
+    def test_v11_infinite_http(self):
+        auth = self._guest()
+        status, r = api("/api/infinite/bet",
+                        {"bet": 21, "currency": "play"}, **auth)
+        self.assertEqual(status, 200, r)
+        status, r = api("/api/infinite/deal", {}, **auth)
+        self.assertEqual(status, 200, r)
+        for _ in range(40):
+            _, r = api("/api/infinite", **auth)
+            inf = r["infinite"]
+            if inf["phase"] == "done":
+                break
+            if inf["phase"] == "insurance":
+                api("/api/infinite/decide",
+                    {"action": "no_insurance"}, **auth)
+            else:
+                api("/api/infinite/decide", {"action": "stand"}, **auth)
+        self.assertEqual(inf["phase"], "done")
+
+    def test_v11_responsible_vip_seed_stats_http(self):
+        auth = self._guest()
+        status, r = api("/api/client-seed", {"seed": "http seed"}, **auth)
+        self.assertEqual(status, 200, r)
+        status, drawer = api("/api/proof/drawer", **auth)
+        self.assertEqual(drawer["your_client_seed"], "http seed")
+        status, r = api("/api/responsible/limits",
+                        {"limits": {"loss_day": 1000}}, **auth)
+        self.assertEqual(r["applied_now"]["loss_day"], 1000)
+        status, r = api("/api/responsible/limits",
+                        {"limits": {"loss_day": 2000}}, **auth)
+        self.assertIn("loss_day", r["pending_24h"])
+        status, dash = api("/api/responsible", **auth)
+        self.assertIn("reality_check", dash)
+        status, vip = api("/api/vip", **auth)
+        self.assertIn("rakeback_rate", vip)
+        self.assertIn("promo_pool", vip)
+        status, hist = api("/api/stats/history?limit=200", **auth)
+        self.assertIn("hud", hist)
+        self.assertLessEqual(hist["round_count"], 200)
+        if hist["rounds"] and hist["rounds"][0]["hands"]:
+            hand_id = hist["rounds"][0]["hands"][0]["hand_id"]
+            status, replay = api(
+                f"/api/stats/replay?hand_id={hand_id}", **auth)
+            self.assertTrue(replay["proof"]["hash_matches"])
+
+    def test_v11_autoplay_http(self):
+        auth = self._guest()
+        status, r = api("/api/solo/autoplay/start",
+                        {"hands": 3, "base_bet": 21, "currency": "play",
+                         "stop_loss": 100000, "max_bet": 100,
+                         "speed_ms": 0}, **auth)
+        self.assertEqual(status, 200, r)
+        for _ in range(100):
+            _, r = api("/api/solo/autoplay/status", **auth)
+            if not r["autoplay"]["running"]:
+                break
+            time.sleep(0.05)
+        self.assertEqual(r["autoplay"]["hands_played"], 3)
+        # caps mandatory over HTTP too
+        status, r = api("/api/solo/autoplay/start",
+                        {"hands": 3, "base_bet": 21}, **auth)
+        self.assertEqual(status, 400)
+
+    def test_v11_dealer_table_config_http(self):
+        try:
+            status, r = api("/api/dealer/table-config",
+                            {"tier": 210, "variant": "salon"})
+            self.assertEqual(status, 200, r)
+            self.assertEqual(r["table_config"]["min_bet"], 210)
+            status, cat = api("/api/games")
+            bj = [g for g in cat["games"]
+                  if g["id"] == "blackjack"][0]
+            self.assertIn("salon", bj["variants"])
+        finally:
+            api("/api/dealer/table-config",
+                {"tier": 21, "variant": "classic"})
+
+    def test_v11_speed_endpoints_http(self):
+        auth = self._guest()
+        status, r = api("/api/pre-decision", {"action": "stand"}, **auth)
+        self.assertEqual(r["pre_decisions"], ["stand"])
+        status, r = api("/api/pre-decision", {"clear": True}, **auth)
+        self.assertEqual(r["pre_decisions"], [])
+        status, r = api("/api/auto-settings",
+                        {"autopilot": False, "auto_stand_at": 17},
+                        **auth)
+        self.assertEqual(status, 200, r)
+        self.assertEqual(r["auto"]["auto_stand_at"], 17)
+
+
 class AccessCodeTest(unittest.TestCase):
     def test_private_table_gate(self):
         import tempfile as tf
@@ -685,7 +827,7 @@ class AccessCodeTest(unittest.TestCase):
                 self.assertEqual(e.code, 401)
             # proof is public to viewers: no code needed
             with urllib.request.urlopen(base + "/api/proof", timeout=5) as r:
-                self.assertEqual(json.loads(r.read())["version"], 10)
+                self.assertEqual(json.loads(r.read())["version"], 11)
             with urllib.request.urlopen(base + "/api/proof/verify-chain", timeout=5) as r:
                 self.assertTrue(json.loads(r.read())["ok"])
             # wrong code -> 401, right code -> 200
@@ -1568,7 +1710,7 @@ class V8HttpTest(unittest.TestCase):
                 except Exception:
                     pass
                 time.sleep(0.2)
-            self.assertEqual(health["version"], 10)
+            self.assertEqual(health["version"], 11)
             self.assertEqual(health["access"]["mode"], "anyone")
             # node-check public summary: local tip + mock LND passes
             status, check = call("/api/dealer/node-check")
@@ -1914,7 +2056,7 @@ class V9HttpTest(unittest.TestCase):
                 except Exception:
                     pass
                 time.sleep(0.2)
-            self.assertEqual(health["version"], 10)
+            self.assertEqual(health["version"], 11)
             self.assertTrue(health["registry"]["genesis"])
             self.assertEqual(health["lobby_url"], "/")
             self.assertEqual(health["table_url"], "/blackjack")
@@ -2021,7 +2163,7 @@ class V10LobbyFirstParityTest(unittest.TestCase):
         sv = self.sv
         with sv.db() as c:
             cat = sv.games_catalog(c)
-            self.assertEqual(cat["version"], 10)
+            self.assertEqual(cat["version"], 11)
             ids = [g["id"] for g in cat["games"]]
             self.assertEqual(ids, ["blackjack", "poker", "roulette",
                                    "dice"])
@@ -2163,11 +2305,12 @@ class V10HundredFeaturesTest(unittest.TestCase):
 
     def test_registry_exactly_100_live(self):
         sv = self.sv
-        self.assertEqual(len(sv.FEATURE_REGISTRY), 100)
-        self.assertEqual(len({f[0] for f in sv.FEATURE_REGISTRY}), 100)
+        self.assertGreaterEqual(len(sv.FEATURE_REGISTRY), 100)
+        self.assertEqual(len({f[0] for f in sv.FEATURE_REGISTRY}),
+                         len(sv.FEATURE_REGISTRY))
         with sv.db() as c:
             matrix = sv.features_matrix(c)
-        self.assertEqual(matrix["registry_count"], 100)
+        self.assertGreaterEqual(matrix["registry_count"], 100)
         self.assertTrue(all(r["status"] == "live"
                             for r in matrix["registry"]))
 
@@ -2208,7 +2351,7 @@ class V10HundredFeaturesTest(unittest.TestCase):
             fees = sv.fee_estimate()
             self.assertIn("available", fees)
             m = sv.metrics(c)
-            self.assertEqual(m["version"], 10)
+            self.assertEqual(m["version"], 11)
             c.commit()
 
     def test_maintenance_and_announce(self):
@@ -2339,6 +2482,455 @@ class SoloVsDealerTest(unittest.TestCase):
                 self.assertEqual(solo["phase"], "done")
             sv.set_access_mode(c, "anyone")
             c.commit()
+
+
+class V11Tier1UnitTest(unittest.TestCase):
+    """v11 Tier-1: deterministic rigged-shoe tests for every item."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import server as sv
+        cls.sv = sv
+        cls.saved_dir, cls.saved_shoe = sv.DATA_DIR, sv.SHOE
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.sv.DATA_DIR, cls.sv.SHOE = cls.saved_dir, cls.saved_shoe
+        cls.sv._fresh_game()
+
+    def setUp(self):
+        sv = self.sv
+        self.tmp = tempfile.TemporaryDirectory()
+        sv.DATA_DIR = Path(self.tmp.name)
+        sv.SHOE = sv.Shoe(); sv._fresh_game(); sv.init_db()
+        sv._AUTOPLAY.clear()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def rig(self, draw_order):
+        sv = self.sv
+        def card(rank):
+            return {"rank": rank, "suit": "\u2660", "red": False}
+        sv.SHOE.cards = [card("2")] * 100 + [card(r) for r in
+                                            reversed(draw_order)]
+        sv.SHOE.finalized = True
+        sv.SHOE.full_deck = list(sv.SHOE.cards)
+        sv.SHOE.deck_commitment = sv.deck_commitment_for(
+            sv.SHOE.full_deck, sv.SHOE.server_seed)
+        sv.GAME.update(phase="betting", dealer=[], seats=[],
+                       active_seat=0, message="", pending_round=None)
+
+    def balance(self, c, player):
+        return self.sv.balances(c, player)["play"]
+
+    # 1. multi-hand solo + REBET / 2x REBET
+    def test_multi_hand_solo_and_rebet(self):
+        sv = self.sv
+        # hands 18 + 16 vs dealer 16 -> hits K bust; both win
+        self.rig(["10", "9", "6", "8", "7", "10", "K"])
+        with sv.db() as c:
+            before = self.balance(c, "mh1")
+            sv.solo_deal(c, currency="play", player="mh1",
+                         hands=[100, 200])
+            solo = sv._solo_public(c, "mh1")
+            self.assertEqual(len(solo["seats"][0]["hands"]), 2)
+            self.assertEqual(solo["seats"][0]["initial_bets"], [100, 200])
+            sv.solo_action(c, "stand", player="mh1")
+            sv.solo_action(c, "stand", player="mh1")
+            solo = sv._solo_public(c, "mh1")
+            self.assertEqual(solo["phase"], "done")
+            self.assertEqual(solo["seats"][0]["net"], 300)
+            self.assertEqual(self.balance(c, "mh1"), before + 300)
+            # 2x REBET doubles every hand
+            self.rig(["10", "9", "6", "8", "7", "10", "K"])
+            sv.solo_deal(c, None, player="mh1", rebet_multiplier=2)
+            solo = sv._solo_public(c, "mh1")
+            self.assertEqual(solo["seats"][0]["initial_bets"], [200, 400])
+            sv.solo_action(c, "stand", player="mh1")
+            sv.solo_action(c, "stand", player="mh1")
+            self.assertEqual(self.balance(c, "mh1"), before + 300 + 600)
+            with self.assertRaises(ValueError):
+                sv.solo_deal(c, currency="play", player="mh1",
+                             hands=[21] * 6)
+            c.commit()
+
+    def test_multi_hand_blackjack_mixed(self):
+        sv = self.sv
+        # hand1 A,K blackjack; hand2 9,7=16 vs dealer 6,10 -> K bust
+        self.rig(["A", "9", "6", "K", "7", "10", "K"])
+        with sv.db() as c:
+            before = self.balance(c, "mh2")
+            sv.solo_deal(c, currency="play", player="mh2",
+                         hands=[100, 100])
+            solo = sv._solo_public(c, "mh2")
+            self.assertEqual(solo["seats"][0]["hands"][0]["result"],
+                             "BLACKJACK")
+            sv.solo_action(c, "stand", player="mh2")
+            solo = sv._solo_public(c, "mh2")
+            self.assertEqual(solo["phase"], "done")
+            self.assertEqual(solo["seats"][0]["net"], 150 + 100)
+            self.assertEqual(self.balance(c, "mh2"), before + 250)
+            c.commit()
+
+    # 2. pre-decisions / autopilot / honest timeout / DEAL NOW
+    def test_pre_decision_and_deal_now(self):
+        sv = self.sv
+        self.rig(["10", "9", "8", "7", "K"])  # 18 vs 16, dealer busts
+        with sv.db() as c:
+            sv.queue_pre_decision(c, "stand", player="pre1")
+            sv.take_seat(c, 100, "play", player="pre1")
+            result = sv.deal_now(c, player="pre1")
+            self.assertTrue(result["ok"])
+            # queued stand fired automatically, round settled
+            self.assertEqual(sv.GAME["phase"], "done")
+            self.assertEqual(sv.GAME["seats"][0]["net"], 100)
+            c.commit()
+
+    def test_autopilot_double_and_insurance_decline(self):
+        sv = self.sv
+        with sv.db() as c:
+            sv.set_auto_settings(c, {"autopilot": True}, player="auto1")
+            # 5,6=11 vs 6: chart doubles, draws 10 -> 21; dealer busts
+            self.rig(["5", "6", "6", "10", "10", "K"])
+            sv.deal(c, 100, "play", player="auto1")
+            self.assertEqual(sv.GAME["phase"], "done")
+            self.assertTrue(sv.GAME["seats"][0]["hands"][0]["doubled"])
+            self.assertEqual(sv.GAME["seats"][0]["net"], 200)
+            # dealer ace: autopilot declines insurance, stands on 18
+            self.rig(["10", "A", "8", "6"])
+            sv.deal(c, 100, "play", player="auto1")
+            self.assertEqual(sv.GAME["phase"], "done")
+            self.assertFalse(sv.GAME["seats"][0]["insurance_taken"])
+            self.assertEqual(sv.GAME["seats"][0]["net"], 100)
+            c.commit()
+
+    def test_auto_hit_stand_settings(self):
+        sv = self.sv
+        with sv.db() as c:
+            sv.set_auto_settings(
+                c, {"auto_hit_below": 17, "auto_stand_at": 17,
+                    "auto_insurance": "decline"}, player="auto2")
+            self.rig(["10", "9", "6", "7", "5", "K"])
+            # 16 -> auto hit 5 = 21; dealer 16 -> K bust
+            sv.deal(c, 100, "play", player="auto2")
+            self.assertEqual(sv.GAME["phase"], "done")
+            self.assertEqual(sv.GAME["seats"][0]["net"], 100)
+            c.commit()
+
+    def test_honest_timeout_decision(self):
+        sv = self.sv
+        with sv.db() as c:
+            self.rig(["10", "9", "6", "7", "K"])  # 16: stand, dealer bust
+            sv.deal(c, 100, "play", player="hon1")
+            out = sv.honest_decision(c, force=True)
+            self.assertEqual(out["honest_decision"], "stand")
+            self.assertEqual(sv.GAME["phase"], "done")
+            self.rig(["5", "9", "6", "7", "10", "K"])  # 11: hit to 21
+            sv.deal(c, 100, "play", player="hon1")
+            out = sv.honest_decision(c, force=True)
+            self.assertEqual(out["honest_decision"], "hit")
+            self.assertEqual(sv.GAME["phase"], "done")
+            # insurance: decline
+            self.rig(["10", "A", "8", "6"])
+            sv.deal(c, 100, "play", player="hon1")
+            self.assertEqual(sv.GAME["phase"], "insurance")
+            out = sv.honest_decision(c, force=True)
+            self.assertEqual(out["honest_decision"], "decline insurance")
+            c.commit()
+
+    # 3. infinite shared hand
+    def test_infinite_shared_hand_own_decisions(self):
+        sv = self.sv
+        # shared 10,6 vs dealer 10,8=18; A hits 5 -> 21 wins, B stands
+        self.rig(["10", "10", "6", "8", "5"])
+        with sv.db() as c:
+            before_a = self.balance(c, "infA")
+            before_b = self.balance(c, "infB")
+            sv.infinite_bet(c, 100, "play", player="infA")
+            sv.infinite_bet(c, 200, "play", player="infB")
+            view = sv.infinite_deal(c, player="infA")
+            self.assertEqual(view["players"], 2)
+            self.assertEqual(len(view["shared_hand"]), 2)
+            self.assertTrue(view["dealer"][1].get("face_down"))
+            sv.infinite_decide(c, "hit", player="infA")
+            view = sv.infinite_decide(c, "stand", player="infB")
+            self.assertEqual(view["phase"], "done")
+            nets = {e["player"]: e["net"] for e in view["entries"]}
+            self.assertEqual(self.balance(c, "infA"), before_a + 100)
+            self.assertEqual(self.balance(c, "infB"), before_b - 200)
+            rows = c.execute(
+                "SELECT detail FROM hands ORDER BY id DESC LIMIT 2"
+            ).fetchall()
+            self.assertTrue(all(json.loads(r["detail"])["mode"]
+                                == "infinite" for r in rows))
+            c.commit()
+
+    def test_infinite_timeout_honest(self):
+        sv = self.sv
+        self.rig(["10", "9", "8", "7", "K"])  # shared 18, dealer busts
+        with sv.db() as c:
+            sv.infinite_bet(c, 100, "play", player="infT")
+            sv.infinite_deal(c, player="infT")
+            out = sv.infinite_timeout(c, force=True)
+            self.assertEqual(out["infinite"]["phase"], "done")
+            c.commit()
+
+    # 4. tiers / variants
+    def test_table_tiers_and_variants(self):
+        sv = self.sv
+        with sv.db() as c:
+            cfg = sv.set_table_config(c, tier=210,
+                                      variant="speed")["table_config"]
+            self.assertEqual((cfg["min_bet"], cfg["max_bet"]),
+                             (210, 210000))
+            self.assertEqual(cfg["turn_seconds"], 15)
+            with self.assertRaises(ValueError):
+                sv._validate_bet(100, "play", c)
+            sv._validate_bet(210, "play", c)
+            with self.assertRaises(ValueError):
+                sv.set_table_config(c, tier=999)
+            with self.assertRaises(ValueError):
+                sv.set_table_config(c, variant="turbo")
+            sv.set_table_config(c, tier=21, variant="classic")
+            # registry announce carries variant/tier; lobby card shows it
+            sv.registry_announce(c, {
+                "table_id": "v11-table", "name": "V11",
+                "url": "https://v11.example", "access": "anyone",
+                "variant": "infinite", "tier": 2100}, ip="test")
+            cards = sv.registry_games(c)["games"]
+            card = [g for g in cards
+                    if g["table_id"] == "v11-table"][0]
+            self.assertEqual(card["variant"], "infinite")
+            self.assertEqual(card["tier"], 2100)
+            self.assertEqual(card["min_bet"], 2100)
+            cat = sv.games_catalog(c)
+            bj = [g for g in cat["games"] if g["id"] == "blackjack"][0]
+            self.assertIn("infinite", bj["variants"])
+            self.assertEqual([t["tier"] for t in bj["tiers"]],
+                             [21, 210, 2100, 21000])
+            c.commit()
+
+    # 5. extra side bets + RTP
+    def test_new_side_bets_payouts(self):
+        sv = self.sv
+        # player 7,7 dealer 7,7: hot3 three 7s, any pair, dealer pair;
+        # dealer 14 hits K busts with 3 cards (bust it 3:2)
+        self.rig(["7", "7", "7", "7", "K"])
+        with sv.db() as c:
+            before = self.balance(c, "side1")
+            sv.deal(c, 100, "play", player="side1", side_bets={
+                "any_pair": 100, "hot_3": 100, "bust_it": 100,
+                "dealer_pair": 100})
+            self.assertEqual(sv.GAME["phase"], "player")
+            # deferred bets not settled yet (hole card still hidden)
+            results = sv.GAME["seats"][0]["side_results"]
+            self.assertEqual(results["hot_3"]["payout"], 10100)
+            self.assertNotIn("dealer_pair", results)
+            sv.action(c, "stand", player="side1")
+            self.assertEqual(sv.GAME["phase"], "done")
+            results = sv.GAME["seats"][0]["side_results"]
+            self.assertEqual(results["any_pair"]["payout"], 650)
+            self.assertEqual(results["dealer_pair"]["payout"], 1250)
+            self.assertEqual(results["bust_it"]["payout"], 250)
+            self.assertEqual(self.balance(c, "side1"),
+                             before - 500 + 10100 + 650 + 1250 + 250 + 200)
+            c.commit()
+
+    def test_side_bet_evaluators_and_odds(self):
+        sv = self.sv
+        def card(rank, suit="\u2660", red=False):
+            return {"rank": rank, "suit": suit, "red": red}
+        self.assertEqual(sv.any_pair([card("8"), card("9")],
+                                     [card("K"), card("K")]),
+                         ("any pair", (11, 2)))
+        self.assertEqual(sv.dealer_pair([card("K"), card("Q")]),
+                         (None, 0))
+        self.assertEqual(sv.hot_three([card("10"), card("9"),
+                                       card("2", "\u2665", True)])[0],
+                         "21")
+        self.assertEqual(sv.hot_three([card("A"), card("9"),
+                                       card("9")])[0], "19")
+        self.assertEqual(sv.bust_it([card("10"), card("6"),
+                                     card("K")])[1], (3, 2))
+        self.assertEqual(sv.bust_it([card("10"), card("6")])[0], "void")
+        odds = sv.side_bet_odds()
+        self.assertEqual(len(odds["side_bets"]), 6)
+        for entry in odds["side_bets"]:
+            self.assertGreater(entry["rtp"], 0.80, entry)
+            self.assertLess(entry["rtp"], 0.99, entry)
+            self.assertAlmostEqual(entry["house_edge"],
+                                   1 - entry["rtp"], places=3)
+
+    def test_bust_it_void_refund(self):
+        sv = self.sv
+        # player blackjack ends round; dealer never plays -> refund
+        self.rig(["A", "9", "K", "7"])
+        with sv.db() as c:
+            before = self.balance(c, "side2")
+            sv.deal(c, 100, "play", player="side2",
+                    side_bets={"bust_it": 100})
+            self.assertEqual(sv.GAME["phase"], "done")
+            results = sv.GAME["seats"][0]["side_results"]
+            self.assertEqual(results["bust_it"]["payout"], 100)
+            self.assertEqual(self.balance(c, "side2"), before + 150)
+            c.commit()
+
+    # 6. stats HUD + history + replay
+    def test_stats_history_and_replay(self):
+        sv = self.sv
+        with sv.db() as c:
+            self.rig(["10", "9", "8", "7", "K"])
+            sv.deal(c, 100, "play", player="stat1")
+            sv.action(c, "stand", player="stat1")
+            hist = sv.stats_history(c, "stat1", limit=200)
+            self.assertGreaterEqual(hist["round_count"], 1)
+            rnd = hist["rounds"][0]
+            self.assertTrue(rnd["round_slug"])
+            self.assertEqual(rnd["dealer_total"], 26)
+            self.assertTrue(rnd["dealer_bust"])
+            self.assertEqual(hist["hud"]["your_last_200"]["wins"], 1)
+            self.assertEqual(hist["hud"]["your_last_200"]["win_streak"], 1)
+            hand_id = rnd["hands"][0]["hand_id"]
+            replay = sv.stats_replay(c, hand_id)
+            self.assertTrue(replay["proof"]["hash_matches"])
+            self.assertEqual(replay["replay"]["dealer"][-1]["rank"], "K")
+            c.commit()
+
+    # 7. client seed + proof drawer
+    def test_client_seed_feeds_entropy_and_drawer(self):
+        sv = self.sv
+        with sv.db() as c:
+            sv.SHOE.reshuffle(reveal=False)
+            out = sv.set_client_seed(c, "my lucky seed", player="seed1")
+            self.assertTrue(out["contributed_to_current_shoe"])
+            transcript = sv.SHOE.entropy_transcript()
+            self.assertEqual(transcript["client_seeds"][0]["seed"],
+                             "my lucky seed")
+            drawer = sv.proof_drawer(c, "seed1")
+            self.assertEqual(drawer["your_client_seed"], "my lucky seed")
+            self.assertEqual(len(drawer["your_client_seed_hash"]), 64)
+            self.assertIn("algorithm", drawer["verify"])
+            c.commit()
+
+    # 8. autoplay caps + run
+    def test_autoplay_caps_mandatory_and_run(self):
+        sv = self.sv
+        with sv.db() as c:
+            with self.assertRaises(ValueError):
+                sv.autoplay_start(c, {"hands": 5, "base_bet": 21,
+                                      "max_bet": 100}, player="ap1")
+            with self.assertRaises(ValueError):
+                sv.autoplay_start(c, {"hands": 5, "base_bet": 21,
+                                      "stop_loss": 1000}, player="ap1")
+            with self.assertRaises(ValueError):
+                sv.autoplay_start(c, {"hands": 5000, "base_bet": 21,
+                                      "stop_loss": 1000,
+                                      "max_bet": 100}, player="ap1")
+            out = sv.autoplay_start(c, {
+                "hands": 5, "base_bet": 21, "currency": "play",
+                "stop_loss": 100000, "max_bet": 100, "speed_ms": 0,
+                "on_win": {"action": "reset"},
+                "on_loss": {"action": "increase", "pct": 100}},
+                player="ap1")
+            self.assertTrue(out["autoplay"]["running"])
+            c.commit()
+        for _ in range(100):
+            status = sv._AUTOPLAY["ap1"]
+            if not status["running"]:
+                break
+            time.sleep(0.05)
+        self.assertFalse(status["running"])
+        self.assertEqual(status["hands_played"], 5)
+        self.assertEqual(status["stop_reason"], "hand count reached")
+
+    # 9. responsible play
+    def test_responsible_limits_timeout_dashboard(self):
+        sv = self.sv
+        with sv.db() as c:
+            out = sv.set_responsible_limits(
+                c, {"loss_day": 1000, "wager_day": 150}, player="resp1")
+            self.assertEqual(out["applied_now"]["loss_day"], 1000)
+            # increase waits 24h
+            out = sv.set_responsible_limits(c, {"loss_day": 2000},
+                                            player="resp1")
+            self.assertIn("loss_day", out["pending_24h"])
+            self.assertEqual(out["dashboard"]["limits"]["loss_day"], 1000)
+            # decrease applies instantly and clears the pending increase
+            out = sv.set_responsible_limits(c, {"loss_day": 500},
+                                            player="resp1")
+            self.assertEqual(out["dashboard"]["limits"]["loss_day"], 500)
+            self.assertNotIn("loss_day",
+                             out["dashboard"]["pending_limits"])
+            # wager limit enforced in bet path
+            with self.assertRaises(ValueError):
+                sv.check_bet_allowed(c, "resp1", "play", 200)
+            sv.check_bet_allowed(c, "resp1", "play", 100)
+            # deposit limit enforced
+            sv.set_responsible_limits(c, {"deposit_day": 100},
+                                      player="resp1")
+            with self.assertRaises(ValueError):
+                sv.check_deposit_allowed(c, "resp1", 200)
+            # time-out blocks betting + deposits, cannot shorten
+            out = sv.set_timeout(c, hours=2, player="resp1")
+            self.assertEqual(out["kind"], "time-out")
+            with self.assertRaises(ValueError):
+                sv.check_bet_allowed(c, "resp1", "play", 21)
+            with self.assertRaises(ValueError):
+                sv.check_deposit_allowed(c, "resp1", 21)
+            with self.assertRaises(ValueError):
+                sv.set_timeout(c, hours=1, player="resp1")
+            dash = sv.responsible_dashboard(c, "resp1")
+            self.assertTrue(dash["blocked"])
+            self.assertIn("usage", dash)
+            self.assertIn("reality_check", dash)
+            self.assertGreaterEqual(dash["session"]["elapsed_s"], 0)
+            # self-exclusion for another player
+            out = sv.set_timeout(c, days=30, player="resp2")
+            self.assertEqual(out["kind"], "self-exclusion")
+            c.commit()
+
+    # 10. VIP / rakeback / promo pool
+    def test_vip_xp_rakeback_claim(self):
+        sv = self.sv
+        with sv.db() as c:
+            sv.promo_fund(c, 10000, "play")
+            sv.v11_accrue(c, "vip1", "play", 210000)
+            view = sv.vip_view(c, "vip1")
+            self.assertEqual(view["xp"], 1050)
+            self.assertGreaterEqual(view["level"], 5)
+            self.assertGreater(view["rakeback_claimable_sats"]["play"], 0)
+            self.assertGreater(view["pending_level_bonus"]["play"], 0)
+            before = self.balance(c, "vip1")
+            claim = sv.vip_claim(c, "play", player="vip1")
+            self.assertGreater(claim["claimed"], 0)
+            self.assertEqual(self.balance(c, "vip1"),
+                             before + claim["claimed"])
+            pool = sv.vip_view(c, "vip1")["promo_pool"]
+            self.assertEqual(pool["play"], 10000 - claim["claimed"])
+            self.assertEqual(pool["ledger"][-1]["kind"],
+                             "rakeback_claim")
+            self.assertEqual(pool["ledger"][-1]["prev_hash"],
+                             pool["ledger"][-2]["entry_hash"])
+            # claim cooldown
+            with self.assertRaises(ValueError):
+                sv.vip_claim(c, "play", player="vip1")
+            # pool-insufficient claim keeps accrual, honest error
+            sv.v11_accrue(c, "vip2", "play", 21000000)
+            with self.assertRaises(ValueError):
+                sv.vip_claim(c, "play", player="vip2")
+            c.commit()
+
+    def test_registry_and_version(self):
+        sv = self.sv
+        self.assertEqual(sv.VERSION, 11)
+        self.assertGreaterEqual(len(sv.FEATURE_REGISTRY), 100)
+        ids = {f[0] for f in sv.FEATURE_REGISTRY}
+        for fid in ("multi_hand_solo", "infinite_shared_hand",
+                    "responsible_limits", "vip_xp_levels",
+                    "solo_autoplay", "pf_drawer"):
+            self.assertIn(fid, ids)
 
 
 if __name__ == "__main__":

@@ -104,7 +104,7 @@ required), or 500. Amounts are integer sats throughout.
 | `GET /` `/lobby` | HGX Arcade games lobby |
 | `GET /blackjack` `/table` | blackjack table |
 | `GET /api/games` | games catalog (live + coming soon, hosted counts) |
-| `GET /api/features` | feature-parity matrix + 100-feature registry |
+| `GET /api/features` | feature-parity matrix + 128-feature registry |
 | `GET /api/strategy?cards=A,7&dealer=9` | basic-strategy hint, dealer bust %, insurance EV |
 | `GET /api/achievements` | badges for the current identity |
 | `GET /api/elo` | ELO ratings + player titles |
@@ -124,3 +124,23 @@ required), or 500. Amounts are integer sats throughout.
 Every response carries `X-Request-Id`, security headers (CSP,
 nosniff, frame options) and rate-limit headers. Request logs are
 structured JSON lines.
+
+## v11 Tier-1 endpoints
+
+| Endpoint | What |
+|---|---|
+| `POST /api/solo/deal {hands:[bets], side_bets:{...}, rebet_multiplier}` | multi-hand solo 1-5, REBET (empty body) / 2x REBET; single `bet` back-compat |
+| `POST /api/deal-now` | skip the betting wait (seated player or dealer) |
+| `POST /api/pre-decision {action}` / `{clear:true}` | queue early decisions |
+| `POST /api/auto-settings {autopilot, auto_hit_below, auto_stand_at, auto_insurance}` | auto-decisions + strategy autopilot |
+| `POST /api/timeout-decision` | honest decision after deadline (stand 12+, hit <=11, decline insurance) |
+| `POST /api/infinite/bet|deal|decide|timeout`, `GET /api/infinite` | infinite shared hand |
+| `GET /api/table-config`, `POST /api/dealer/table-config {tier, variant}` | limit tiers 21/210/2100/21000, variants classic/speed/infinite/salon (dealer) |
+| `GET /api/odds` | side-bet paytables + computed RTP/edge (public) |
+| `GET /api/stats/history?limit=200` | live stats HUD + 200-round history (public) |
+| `GET /api/stats/replay?hand_id=` | replay a hand + verify its proof hash (public) |
+| `GET /api/proof/drawer`, `POST /api/client-seed {seed}` | provably-fair drawer; editable client seed feeding entropy |
+| `POST /api/solo/autoplay/start|stop`, `GET /api/solo/autoplay/status` | bounded autoplay, caps mandatory |
+| `GET /api/responsible`, `POST /api/responsible/limits|timeout|reality-ack|session-reset` | responsible-play dashboard + limits (increase +24h) |
+| `GET /api/vip`, `POST /api/vip/claim`, `POST /api/dealer/promo/fund` | VIP/XP, rakeback claim, dealer promo pool (hash-chained) |
+| `side_bets` on seat/deal/solo/infinite | `{any_pair, hot_3, bust_it, dealer_pair}` stakes beside `side_pairs`/`side_21_3` |

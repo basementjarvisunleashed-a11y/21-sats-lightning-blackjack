@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration tests for 21 Sats Blackjack v8 (mock LNbits)."""
+"""Integration tests for 21 Sats Blackjack v9 (mock LNbits)."""
 import json
 import os
 import random
@@ -261,7 +261,7 @@ class BlackjackV2Test(unittest.TestCase):
         _, ph = api("/api/history", token=p2)
         self.assertEqual(gh["hands"][0]["net"], guest_seat["net"])
         self.assertEqual(ph["hands"][0]["net"], p2_seat["net"])
-        self.assertEqual(s["version"], 8)
+        self.assertEqual(s["version"], 9)
 
     def test_v3_seat_limit(self):
         api("/api/faucet", {})
@@ -320,9 +320,9 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v4_flex_comments_likes_standings(self):
         # health/state version + social config
         _, h = api("/api/health")
-        self.assertEqual(h["version"], 8)
+        self.assertEqual(h["version"], 9)
         _, st = api("/api/state")
-        self.assertEqual(st["version"], 8)
+        self.assertEqual(st["version"], 9)
         self.assertIn("table_name", st["social"])
         self.assertTrue(st["social"]["x_handle"].startswith("@"))
         # settle a hand, flex it
@@ -408,7 +408,7 @@ class BlackjackV2Test(unittest.TestCase):
             self.play_hand()
         status, s = api("/api/seat", {"bet": 100, "currency": "play"}, seated)
         self.assertEqual(status, 200, s)
-        self.assertEqual(s["version"], 8)
+        self.assertEqual(s["version"], 9)
         self.assertTrue(s["rail"]["open"])
         self.assertEqual(s["rail"]["odds"]["blackjack"], 9.0)
         _, guest_before = api("/api/state")
@@ -474,7 +474,7 @@ class BlackjackV2Test(unittest.TestCase):
         self.assertEqual(g["balances"]["play"], 21000)
         status, st = api("/api/state", guest_token=gt)
         self.assertTrue(st["player"]["guest_token_identity"])
-        self.assertEqual(st["version"], 8)
+        self.assertEqual(st["version"], 9)
         # seat the shared guest, tip them from the token guest
         status, s = api("/api/seat", {"bet": 100, "currency": "play"})
         if status != 200:  # table busy from earlier test: settle/clear first
@@ -552,7 +552,7 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v7_proof_public_endpoints(self):
         import hashlib as hl
         status, s = api("/api/state")
-        self.assertEqual(s["version"], 8)
+        self.assertEqual(s["version"], 9)
         self.assertTrue(s["game"]["name"].startswith("Block 980,429"), s["game"])
         self.assertEqual(len(s["shoe"]["commitment"]), 64)
         self.assertIn("entropy", s["shoe"])
@@ -562,7 +562,7 @@ class BlackjackV2Test(unittest.TestCase):
         # proof endpoints need no login/code
         status, proof = api("/api/proof")
         self.assertEqual(status, 200)
-        self.assertEqual(proof["version"], 8)
+        self.assertEqual(proof["version"], 9)
         self.assertIn("chains", proof)
         status, v = api("/api/proof/verify-chain")
         self.assertTrue(v["ok"], v)
@@ -679,7 +679,7 @@ class AccessCodeTest(unittest.TestCase):
                 self.assertEqual(e.code, 401)
             # proof is public to viewers: no code needed
             with urllib.request.urlopen(base + "/api/proof", timeout=5) as r:
-                self.assertEqual(json.loads(r.read())["version"], 8)
+                self.assertEqual(json.loads(r.read())["version"], 9)
             with urllib.request.urlopen(base + "/api/proof/verify-chain", timeout=5) as r:
                 self.assertTrue(json.loads(r.read())["ok"])
             # wrong code -> 401, right code -> 200
@@ -1562,7 +1562,7 @@ class V8HttpTest(unittest.TestCase):
                 except Exception:
                     pass
                 time.sleep(0.2)
-            self.assertEqual(health["version"], 8)
+            self.assertEqual(health["version"], 9)
             self.assertEqual(health["access"]["mode"], "anyone")
             # node-check public summary: local tip + mock LND passes
             status, check = call("/api/dealer/node-check")
@@ -1659,6 +1659,308 @@ class V8HttpTest(unittest.TestCase):
             self.assertIn("invite-only", html)
             self.assertIn("Start a fedi", html)
             self.assertIn("Core + LND locally", html)
+        finally:
+            proc.terminate(); proc.wait(timeout=10); tmp.cleanup()
+
+
+
+class V9RegistryUnitTest(unittest.TestCase):
+    """v9 lobby registry + Genesis Table (module level)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import server as sv
+        import nostr as nostr_lib
+        cls.sv = sv
+        cls.nostr = nostr_lib
+        cls.saved_dir = sv.DATA_DIR
+        cls.saved_shoe = sv.SHOE
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.sv.DATA_DIR = cls.saved_dir
+        cls.sv.SHOE = cls.saved_shoe
+        cls.sv._fresh_game()
+
+    def setUp(self):
+        sv = self.sv
+        self.tmp = tempfile.TemporaryDirectory()
+        sv.DATA_DIR = Path(self.tmp.name)
+        sv.SHOE = sv.Shoe()
+        sv._fresh_game()
+        sv.init_db()
+        sv._REGISTRY_HITS.clear()
+        self.saved = (sv.GENESIS_TABLE, sv.TABLE_NAME,
+                      sv.REGISTRY_RATE_LIMIT, sv.REGISTRY_SEED_GENESIS)
+        sv.GENESIS_TABLE = False
+        sv.TABLE_NAME = "21 Sats"
+        sv.REGISTRY_SEED_GENESIS = True
+
+    def tearDown(self):
+        sv = self.sv
+        (sv.GENESIS_TABLE, sv.TABLE_NAME, sv.REGISTRY_RATE_LIMIT,
+         sv.REGISTRY_SEED_GENESIS) = self.saved
+        self.tmp.cleanup()
+
+    def announce(self, c, table_id, access="anyone", taken=0, **kw):
+        body = {"table_id": table_id, "name": kw.pop("name", table_id),
+                "url": kw.pop("url", f"https://{table_id}.example"),
+                "access": access, "game_name": "Block 980,429 · Round 1",
+                "block_height": 980429, "seats_taken": taken,
+                "seats_total": 5, "phase": "betting", "version": 9,
+                "dealer_node_pass": True, "real_sats": True,
+                "ts": int(time.time())}
+        body.update(kw)
+        return self.sv.registry_announce(c, body, ip="203.0.113.9")
+
+    def test_genesis_seed_pinned_first_and_self_listed(self):
+        sv = self.sv
+        with sv.db() as c:
+            out = sv.registry_games(c)
+            games = out["games"]
+            self.assertEqual(games[0]["name"], "Genesis Table")
+            self.assertTrue(games[0]["genesis"])
+            self.assertTrue(games[0]["pinned"])
+            self.assertEqual(games[0]["badge"], "Genesis Table")
+            self.assertTrue(games[0]["seeded"])
+            self.assertEqual(
+                games[0]["url"],
+                "http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion")
+            self.assertTrue(games[1]["is_self"])
+            self.assertEqual(games[1]["join_url"], "/")
+            self.assertEqual(out["stats"]["games_live"], 2)
+            self.assertTrue(out["stats"]["genesis_seeded"])
+            c.commit()
+
+    def test_announce_sort_and_private_redaction(self):
+        sv = self.sv
+        with sv.db() as c:
+            self.announce(c, "private-open", access="invite", taken=1,
+                          name="Secret Table")
+            self.announce(c, "public-full", taken=5)
+            self.announce(c, "public-open", taken=2)
+            games = sv.registry_games(c)["games"]
+            ids = [g["table_id"] for g in games]
+            self.assertEqual(ids[0], "genesis-table")
+            self.assertTrue(games[1]["is_self"])
+            self.assertEqual(ids[2:], ["public-open", "public-full",
+                                       "private-open"])
+            private = games[-1]
+            self.assertTrue(private["locked"])
+            self.assertTrue(private["join_requires_invite"])
+            self.assertEqual(private["seats_taken"], 1)
+            self.assertIn("join_url", private)
+            for leaked in ("game_name", "phase", "version", "table_npub",
+                           "dealer_node_pass", "real_sats", "players",
+                           "balances"):
+                self.assertNotIn(leaked, private)
+            public = games[2]
+            self.assertEqual(public["game_name"],
+                             "Block 980,429 · Round 1")
+            self.assertTrue(public["dealer_node_pass"])
+            c.commit()
+
+    def test_expiry_url_validation_and_rate_limit(self):
+        sv = self.sv
+        with sv.db() as c:
+            self.announce(c, "short-lived")
+            c.execute("UPDATE registry_games SET expires_ts=? "
+                      "WHERE table_id='short-lived'",
+                      (int(time.time()) - 1,))
+            ids = [g["table_id"] for g in sv.registry_games(c)["games"]]
+            self.assertNotIn("short-lived", ids)
+            for bad in ("javascript:alert(1)", "ftp://x.example",
+                        "https://user:pass@x.example",
+                        "http://not-an-onion.onion", "https://"):
+                with self.assertRaises(ValueError, msg=bad):
+                    self.announce(c, "bad-url", url=bad)
+            # valid onion accepted
+            self.announce(
+                c, "onion-table",
+                url="http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion")
+            sv.REGISTRY_RATE_LIMIT = 3
+            sv._REGISTRY_HITS.clear()
+            for i in range(3):
+                self.announce(c, f"rl-{i}")
+            with self.assertRaises(sv.RegistryRateLimited):
+                self.announce(c, "rl-3")
+            c.commit()
+
+    def test_signed_announce_and_genesis_claim_rules(self):
+        sv = self.sv
+        secret = "cd" * 32
+        npub = self.nostr.npub_encode(
+            self.nostr.pubkey_from_secret(secret))
+        with sv.db() as c:
+            # unsigned genesis claim from a stranger is stripped
+            r = self.announce(c, "fake-genesis", genesis=True,
+                              name="Genesis Table")
+            self.assertFalse(r["genesis"])
+            # signed announce verifies; tampering rejects
+            payload = sv.normalize_announce({
+                "table_id": "signed-table", "name": "Signed",
+                "url": "https://signed.example", "access": "anyone",
+                "game_name": "Block 1 · Round 1", "block_height": 1,
+                "seats_taken": 0, "seats_total": 5, "phase": "betting",
+                "version": 9, "dealer_node_pass": True,
+                "real_sats": False, "table_npub": npub,
+                "genesis": False, "ts": int(time.time())})
+            event = self.nostr.sign_event(
+                secret, 30078, sv.canonical_json(payload),
+                [["t", "21sats"], ["t", "registry"]])
+            r = sv.registry_announce(
+                c, dict(payload, signature=event), ip="203.0.113.10")
+            self.assertTrue(r["signature_verified"])
+            with self.assertRaises(ValueError):
+                sv.registry_announce(
+                    c, dict(payload, name="Tampered", signature=event),
+                    ip="203.0.113.11")
+            # signed canonical genesis announce replaces the seed
+            payload.update(
+                table_id="genesis-table", name="Genesis Table",
+                url=sv.GENESIS_TABLE_URL, genesis=True,
+                ts=int(time.time()))
+            event = self.nostr.sign_event(
+                secret, 30078, sv.canonical_json(payload),
+                [["t", "21sats"], ["t", "registry"]])
+            r = sv.registry_announce(
+                c, dict(payload, signature=event), ip="203.0.113.12")
+            self.assertTrue(r["genesis"])
+            games = sv.registry_games(c)["games"]
+            self.assertTrue(games[0]["genesis"])
+            self.assertFalse(games[0]["seeded"])
+            self.assertEqual(games[0]["seats_taken"], 0)
+            c.commit()
+
+    def test_genesis_self_and_dealer_listing_toggle(self):
+        sv = self.sv
+        sv.GENESIS_TABLE = True
+        with sv.db() as c:
+            c.execute("DELETE FROM kv WHERE key='table_id'")
+            games = sv.registry_games(c)["games"]
+            self.assertTrue(games[0]["genesis"])
+            self.assertTrue(games[0]["is_self"])
+            self.assertEqual(games[0]["badge"], "Genesis Table")
+            self.assertEqual(sv.registry_view(c)["table_id"],
+                             "genesis-table")
+            # dealer can unlist; set a public onion URL
+            r = sv.set_registry_settings(
+                c, listed=False,
+                public_url="http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion")
+            self.assertFalse(r["registry"]["listed"])
+            self.assertTrue(
+                r["registry"]["public_table_url"].endswith(".onion"))
+            games = sv.registry_games(c)["games"]
+            self.assertFalse(any(g["is_self"] for g in games))
+            with self.assertRaises(ValueError):
+                sv.set_registry_settings(c, public_url="javascript:x")
+            c.commit()
+
+
+class V9HttpTest(unittest.TestCase):
+    """v9 over HTTP: lobby page, registry, genesis self-announce."""
+
+    def test_v9_http_flow(self):
+        tmp = tempfile.TemporaryDirectory()
+        env = {**os.environ, "PORT": "22124", "DATA_DIR": tmp.name,
+               "LNBITS_MOCK": "1", "CASHU_MOCK": "1", "FEDIMINT_MOCK": "1",
+               "DEALER_TOKEN": "test-dealer-token",
+               "GENESIS_TABLE": "1", "TABLE_NAME": "Genesis Table",
+               "PUBLIC_TABLE_URL":
+                   "http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion",
+               "ANNOUNCE_TO_REGISTRY": "1",
+               "REGISTRY_URLS": "http://127.0.0.1:22124",
+               "BLOCK_TIP_HEIGHT": "980451",
+               "BLOCK_TIP_HASH": "00000000000000000002aabbccddeeff00112233445566778899aabbccddeeff",
+               "STATIC_INDEX": str(INDEX_HTML),
+               "CASHIER_CONFIG": str(Path(tmp.name) / "nope.json")}
+        proc = subprocess.Popen([sys.executable, str(SERVER_PY)],
+                                env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        base = "http://127.0.0.1:22124"
+
+        def call(path, body=None, dealer=None):
+            headers = {"Content-Type": "application/json"}
+            if dealer:
+                headers["X-Dealer-Token"] = dealer
+            req = urllib.request.Request(
+                base + path,
+                method="POST" if body is not None else "GET",
+                data=json.dumps(body).encode() if body is not None else None,
+                headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    return r.status, json.loads(r.read())
+            except urllib.error.HTTPError as e:
+                return e.code, json.loads(e.read())
+
+        try:
+            health = None
+            for _ in range(50):
+                try:
+                    status, health = call("/api/health")
+                    if status == 200:
+                        break
+                except Exception:
+                    pass
+                time.sleep(0.2)
+            self.assertEqual(health["version"], 9)
+            self.assertTrue(health["registry"]["genesis"])
+            self.assertEqual(health["lobby_url"], "/lobby")
+            # lobby page served with genesis + filters + host section
+            with urllib.request.urlopen(base + "/lobby", timeout=10) as resp:
+                lobby = resp.read().decode()
+            for needle in ("Genesis Table", "All hosted games",
+                           "Host your own game", "Open seats",
+                           "2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion",
+                           "/api/registry/games"):
+                self.assertIn(needle, lobby)
+            # genesis self-announce heartbeat lands in own registry
+            games = []
+            for _ in range(50):
+                status, out = call("/api/registry/games")
+                self.assertEqual(status, 200)
+                games = out["games"]
+                if games and games[0]["genesis"] and \
+                        not games[0]["seeded"]:
+                    break
+                time.sleep(0.2)
+            self.assertTrue(games[0]["genesis"])
+            self.assertTrue(games[0]["is_self"])
+            self.assertEqual(games[0]["badge"], "Genesis Table")
+            self.assertEqual(games[0]["block_height"], 980451)
+            # another hosted private game announces; redacted in lobby
+            status, r = call("/api/registry/announce", {
+                "table_id": "friend-table", "name": "Friend Table",
+                "url": "https://friend.example", "access": "invite",
+                "game_name": "secret round", "block_height": 980451,
+                "seats_taken": 2, "seats_total": 5, "phase": "player",
+                "version": 9, "dealer_node_pass": True,
+                "real_sats": True, "ts": int(time.time())})
+            self.assertEqual(status, 200, r)
+            _, out = call("/api/registry/games")
+            friend = [g for g in out["games"]
+                      if g["table_id"] == "friend-table"][0]
+            self.assertTrue(friend["locked"])
+            self.assertNotIn("game_name", friend)
+            self.assertEqual(out["stats"]["private"], 1)
+            # bad URL rejected; dealer registry settings need token
+            status, _ = call("/api/registry/announce", {
+                "table_id": "bad", "name": "Bad", "url": "javascript:x",
+                "access": "anyone"})
+            self.assertEqual(status, 400)
+            status, _ = call("/api/dealer/registry", {"listed": False})
+            self.assertEqual(status, 403)
+            status, r = call("/api/dealer/registry", {"listed": True},
+                             dealer="test-dealer-token")
+            self.assertEqual(status, 200, r)
+            # table GUI links the lobby and carries dealer controls
+            with urllib.request.urlopen(base + "/", timeout=10) as resp:
+                html = resp.read().decode()
+            self.assertIn('href="/lobby"', html)
+            self.assertIn("List this game in the lobby", html)
+            self.assertIn("Genesis Table", html)
         finally:
             proc.terminate(); proc.wait(timeout=10); tmp.cleanup()
 

@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21 Sats Lobby - Hosted Games</title>
+<style>
+:root{--bg:#050505;--panel:rgba(20,20,24,.78);--gold:#f7931a;--gold2:#ffb54d;--ice:#7fd4ff;
+--text:#f5f1e8;--muted:#9a958a;--red:#ff5a5a;--green:#4ade80;--line:rgba(247,147,26,.24);
+--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+color:var(--text);background:var(--bg);min-height:100vh;overflow-x:hidden}
+#hashRain{position:fixed;inset:0;z-index:0;opacity:.15;pointer-events:none}
+.vignette{position:fixed;inset:0;z-index:0;pointer-events:none;
+background:radial-gradient(900px 520px at 50% -6%,rgba(247,147,26,.22),transparent 62%),
+radial-gradient(760px 460px at 88% 108%,rgba(127,212,255,.10),transparent 60%),
+radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.8) 100%)}
+.wrap{position:relative;z-index:1;max-width:1160px;margin:0 auto;padding:10px 12px 44px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 2px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.coin{width:50px;height:50px;flex:0 0 auto;border-radius:50%;
+background:radial-gradient(circle at 35% 28%,#ffc46b,var(--gold) 58%,#c96f06);
+display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;color:#fff;
+box-shadow:0 0 0 2px rgba(247,147,26,.55),0 0 26px rgba(247,147,26,.45);transform:rotate(-8deg)}
+h1{margin:0;font-size:clamp(19px,4.6vw,31px)}h1 span{color:var(--gold)}
+.sub{color:var(--muted);font-size:12.5px}
+.badges{display:flex;flex-wrap:wrap;gap:6px}
+.badge{background:rgba(16,16,20,.85);border:1px solid var(--line);border-radius:999px;
+padding:6px 12px;font-size:12.5px;color:var(--text);text-decoration:none}
+a.badge:hover{border-color:var(--gold);color:var(--gold2)}
+.chainstrip{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 12px;padding:10px 14px;
+background:linear-gradient(180deg,rgba(24,24,30,.88),rgba(10,10,13,.88));border:1px solid var(--line);
+border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.chainstrip .lbl{font-size:10.5px;letter-spacing:2.5px;color:var(--muted);text-transform:uppercase}
+#chainHeight{font-family:var(--mono);font-size:clamp(24px,5vw,34px);font-weight:800;color:var(--gold);line-height:1;
+text-shadow:0 0 18px rgba(247,147,26,.45)}
+#chainNote{font-family:var(--mono);font-size:12px;color:var(--ice)}
+.cubes{display:flex;align-items:center;margin-left:auto}
+.cube{width:52px;height:52px;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+background:linear-gradient(160deg,#26262e,#101014);border:1px solid rgba(247,147,26,.35);
+font-family:var(--mono);font-size:11px;color:var(--muted)}
+.cube b{color:var(--text);font-size:11.5px}
+.cube.tip{background:linear-gradient(160deg,#ffab3d,var(--gold) 60%,#c96f06);color:#3a1e00;
+border-color:#ffd9a0;box-shadow:0 0 24px rgba(247,147,26,.55)}
+.cube.tip b{color:#2a1800}
+.cube.genesis{background:linear-gradient(160deg,#3a2405,#120b04);border-color:var(--gold);color:var(--gold2)}
+.link{width:18px;height:3px;background:repeating-linear-gradient(90deg,var(--gold) 0 4px,transparent 4px 8px);opacity:.75}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.stat{flex:1 1 110px;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+padding:9px 10px;text-align:center}
+.stat .n{font-size:22px;color:var(--gold2);font-weight:800;font-family:var(--mono)}
+.stat .l{color:var(--muted);font-size:11px;letter-spacing:1px;text-transform:uppercase}
+.toolbar{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+padding:10px 2px;background:linear-gradient(180deg,rgba(5,5,5,.97),rgba(5,5,5,.9))}
+.toolbar button{font-family:inherit;font-size:15px;font-weight:700;padding:11px 18px;min-height:46px;
+border-radius:999px;border:1px solid rgba(247,147,26,.35);background:rgba(20,20,26,.88);
+color:var(--text);cursor:pointer}
+.toolbar button:hover{border-color:var(--gold);color:var(--gold2)}
+.toolbar button.on{background:linear-gradient(180deg,#ffa53a,var(--gold));color:#2a1800;
+border-color:#ffd9a0;box-shadow:0 6px 18px rgba(247,147,26,.4)}
+.toolbar input{flex:1 1 180px;background:#0d0d11;color:var(--text);
+border:1px solid rgba(247,147,26,.3);border-radius:999px;padding:12px 16px;font-size:15px}
+.toolbar input:focus{outline:2px solid rgba(247,147,26,.6)}
+#refreshNote{color:var(--muted);font-size:12px;font-family:var(--mono)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:6px}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:20px;
+padding:18px;box-shadow:0 14px 34px rgba(0,0,0,.5);overflow:hidden}
+.card:before{content:"";position:absolute;inset:0 0 auto;height:3px;
+background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.7}
+.card.self{border-color:rgba(127,212,255,.55)}
+.card.genesis{grid-column:1/-1;border:2px solid var(--gold);
+background:radial-gradient(700px 260px at 18% -30%,rgba(247,147,26,.34),transparent 65%),
+linear-gradient(160deg,#241604,#0d0a06 58%,#050505);
+box-shadow:0 0 44px rgba(247,147,26,.34),0 18px 40px rgba(0,0,0,.65)}
+.card.genesis:after{content:"BLOCK 0";position:absolute;right:12px;top:8px;font-family:var(--mono);
+font-size:44px;font-weight:900;letter-spacing:2px;color:rgba(247,147,26,.13);pointer-events:none}
+.crown{font-size:30px;line-height:1;filter:drop-shadow(0 0 12px rgba(247,147,26,.8))}
+.card h2{margin:4px 0 2px;font-size:22px;word-break:break-word}
+.card.genesis h2{font-size:clamp(26px,5vw,38px);color:var(--gold2)}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pill{font-size:11.5px;font-family:var(--mono);border:1px solid var(--line);border-radius:999px;
+padding:3px 10px;color:#e8ddc9;background:rgba(0,0,0,.35)}
+.pill.open{color:var(--green);border-color:rgba(74,222,128,.5)}
+.pill.lock{color:var(--gold2);border-color:rgba(247,147,26,.65)}
+.pill.genesis{background:linear-gradient(180deg,#ffa53a,var(--gold));color:#2a1800;font-weight:900;border-color:#ffd9a0}
+.meta{font-family:var(--mono);font-size:12.5px;color:#c9b48a;line-height:1.75;word-break:break-all}
+.meta b{color:var(--gold2)}
+.seatbar{height:9px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin:10px 0 4px}
+.seatbar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),#ffc46b);
+box-shadow:0 0 12px rgba(247,147,26,.7)}
+.join{display:inline-flex;align-items:center;justify-content:center;margin-top:13px;
+background:linear-gradient(180deg,#ffa53a,var(--gold));color:#2a1800;font-weight:900;font-size:18px;
+text-decoration:none;border-radius:999px;padding:14px 30px;border:1px solid #ffd9a0;
+box-shadow:0 8px 22px rgba(247,147,26,.42)}
+.join:hover{color:#000;transform:translateY(-1px)}
+.join.locked{background:#1b1b21;color:var(--gold2);border-color:rgba(247,147,26,.55);box-shadow:none}
+.join.disabled{opacity:.45;pointer-events:none}
+.hint{color:var(--muted);font-size:13px;margin-top:8px;line-height:1.5}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:38px 16px;
+border:1px dashed var(--line);border-radius:20px;font-size:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;
+margin-top:14px;line-height:1.6;font-size:15px}
+.panel h2{margin:0 0 8px;color:var(--gold2);font-size:21px}
+.panel h3{color:var(--ice);margin:16px 0 6px}
+.panel code{color:var(--ice);font-family:var(--mono);font-size:12.5px;word-break:break-all}
+pre{background:#0a0a0e;border:1px solid var(--line);border-radius:14px;padding:13px;
+overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.65;color:#ffe1ae}
+.copybtn{font-family:inherit;font-size:14px;font-weight:700;padding:10px 18px;border-radius:999px;
+border:1px solid rgba(247,147,26,.45);background:#1b1b21;color:var(--text);cursor:pointer}
+.copybtn:hover{border-color:var(--gold);color:var(--gold2)}
+footer{text-align:center;color:var(--muted);margin-top:24px;font-size:13.5px;line-height:1.65}
+footer a{color:var(--ice)}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.cubes{display:none}.join{width:100%}}
+@media(prefers-reduced-motion:reduce){#hashRain{display:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="hashRain" aria-hidden="true"></canvas><div class="vignette" aria-hidden="true"></div>
+<div class="wrap">
+<header>
+  <div class="brand"><div class="coin">&#8383;</div>
+    <div><h1>21 <span>Sats</span> Lobby</h1>
+    <div class="sub">All hosted games &mdash; public and private &middot; play via the website</div></div>
+  </div>
+  <div class="badges">
+    <a class="badge" href="/">&#127183; This table</a>
+    <span class="badge" id="liveBadge">connecting&hellip;</span>
+  </div>
+</header>
+
+<div class="chainstrip" aria-label="Bitcoin chain">
+  <div><div class="lbl">Block height</div><div id="chainHeight">&hellip;</div></div>
+  <div><div class="lbl">Hosted games heartbeat every 30s &middot; expire after 120s</div>
+  <div id="chainNote">The Genesis Table is pinned first in every lobby.</div></div>
+  <div class="cubes" id="blockCubes" aria-hidden="true"></div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="n" id="stGames">-</div><div class="l">Games live</div></div>
+  <div class="stat"><div class="n" id="stSeated">-</div><div class="l">Players seated</div></div>
+  <div class="stat"><div class="n" id="stPublic">-</div><div class="l">Public</div></div>
+  <div class="stat"><div class="n" id="stPrivate">-</div><div class="l">Private</div></div>
+  <div class="stat"><div class="n" id="stOpen">-</div><div class="l">Open seats</div></div>
+</div>
+
+<nav class="toolbar" aria-label="Lobby filters">
+  <button type="button" data-filter="all" class="on">All games</button>
+  <button type="button" data-filter="public">Public</button>
+  <button type="button" data-filter="private">Private</button>
+  <button type="button" data-filter="open">Open seats</button>
+  <input id="search" type="search" placeholder="Search tables, games, block height&hellip;" aria-label="Search hosted games">
+  <span id="refreshNote">auto-refresh 10s</span>
+</nav>
+
+<main class="grid" id="games" aria-live="polite">
+  <div class="empty">Loading hosted games&hellip;</div>
+</main>
+
+<section class="panel">
+  <h2>&#128081; The Genesis Table</h2>
+  <p>The first 21 Sats table, pinned at the top of every lobby worldwide. It runs locally
+  on its dealer&rsquo;s own <b>Bitcoin Core + LND + laptop</b> &mdash; everything connects to that
+  node &mdash; and is reachable over Tor at
+  <code>http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion</code>.
+  Every lobby seeds it by default, so it shows even before its first heartbeat announce;
+  its live signed announce then replaces the seed card with live seats, block height and phase.</p>
+  <h3>Host your own game</h3>
+  <p>Anyone can host. Run the open-source table next to your own Bitcoin Core + LND,
+  then announce it to registries and it appears in lobbies like this one:</p>
+<pre id="quickstart">git clone https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack.git
+cd 21-sats-lightning-blackjack
+docker compose up -d --build
+# open http://localhost:2121  (table)  and  http://localhost:2121/lobby  (this lobby)
+
+# Announce your hosted game to the world (in .env / compose environment):
+# PUBLIC_TABLE_URL=https://your-table.example   (or http://your...onion)
+# REGISTRY_URLS=https://registry.example,http://another...onion
+# ANNOUNCE_TO_REGISTRY=1
+# TABLE_ACCESS_MODE=anyone        # or invite for a private game
+# LIST_IN_LOBBY=1</pre>
+  <button class="copybtn" id="copyBtn" type="button">Copy quickstart</button>
+  <p><b>Decentralized, honestly:</b> there is no central registry and no company in the middle.
+  Any table can run a registry; lobbies show the tables that heartbeat to them, entries expire
+  after 120 seconds without a heartbeat, and announces can be signed with the table&rsquo;s Nostr key.
+  Private (invite-only) games show name, lock, block and seat count only &mdash; never player
+  labels or balances &mdash; and joining one needs a dealer invite redeemed at that table.</p>
+</section>
+
+<footer>Bitcoin only &middot; sats only &middot; open source (MIT) &middot; every game named after its block height<br>
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">Source</a>
+&middot; @basementjarvisu &middot; basementjarvisunleashed@gmail.com</footer>
+</div>
+
+<script>
+'use strict';
+var GAMES=[], FILTER='all', QUERY='';
+function el(id){return document.getElementById(id);}
+function fmt(n){return n===null||n===undefined?'—':Number(n).toLocaleString('en-CA');}
+function esc(s){return String(s===null||s===undefined?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function safeUrl(u){
+  if(!u) return null;
+  if(u==='/') return '/';
+  try{var p=new URL(u);return (p.protocol==='http:'||p.protocol==='https:')?u:null;}
+  catch(e){return null;}
+}
+function ago(ts){
+  if(!ts) return 'seeded — awaiting first heartbeat';
+  var s=Math.max(0,Math.floor(Date.now()/1000)-ts);
+  return s<5?'heartbeat just now':'heartbeat '+s+'s ago';
+}
+function card(g){
+  var url=safeUrl(g.join_url||g.url);
+  var pct=g.seats_total?Math.round(100*g.seats_taken/g.seats_total):0;
+  var pills='';
+  if(g.genesis) pills+='<span class="pill genesis">&#128081; Genesis Table</span>';
+  if(g.is_self) pills+='<span class="pill">this table</span>';
+  pills+=g.private
+    ? '<span class="pill lock">&#128274; Private &middot; invite-only</span>'
+    : '<span class="pill open">&#9679; Public &middot; anyone</span>';
+  if(g.seats_open>0) pills+='<span class="pill open">'+fmt(g.seats_open)+' seat'+(g.seats_open===1?'':'s')+' open</span>';
+  else pills+='<span class="pill">table full</span>';
+  if(!g.private&&g.real_sats) pills+='<span class="pill">&#9889; real sats</span>';
+  if(!g.private&&g.dealer_node_pass) pills+='<span class="pill">Core + LND &#10003;</span>';
+  if(!g.private&&g.signature_verified) pills+='<span class="pill">signed announce &#10003;</span>';
+  var meta='block <b>'+fmt(g.block_height)+'</b> &middot; seats <b>'+fmt(g.seats_taken)+'/'+fmt(g.seats_total)+'</b>';
+  if(!g.private){
+    meta+='<br>'+esc(g.game_name||'')+(g.phase?' &middot; phase <b>'+esc(g.phase)+'</b>':'')+
+      (g.version?' &middot; v'+fmt(g.version):'');
+    if(g.table_npub) meta+='<br>table <b>'+esc(g.table_npub.slice(0,24))+'&hellip;</b>';
+  } else {
+    meta+='<br>private game &mdash; details stay at the table';
+  }
+  meta+='<br>'+esc(ago(g.last_seen));
+  var join;
+  if(url&&g.private) join='<a class="join locked" href="'+esc(url)+'">&#128274; Join &mdash; invite required</a>'+
+    '<div class="hint">Open the table, then redeem your dealer invite code there to play. '+
+    'Proof and the table view stay public to every viewer.</div>';
+  else if(url) join='<a class="join" href="'+esc(url)+'">&#9889; Join game</a>'+
+    (g.genesis?'<div class="hint">Tor onion service &mdash; open in Tor Browser, or any browser with Tor routing. '+
+      'Runs on the dealer&rsquo;s own Core + LND + laptop.</div>':'');
+  else join='<span class="join locked disabled">&#128274; Invite required</span>'+
+    '<div class="hint">This private table hides its URL. Ask the dealer for the link and an invite code.</div>';
+  return '<article class="card'+(g.genesis?' genesis':'')+(g.is_self?' self':'')+'">'+
+    (g.genesis?'<div class="crown" aria-hidden="true">&#128081;</div>':'')+
+    '<h2>'+esc(g.name)+'</h2><div class="pills">'+pills+'</div>'+
+    '<div class="meta">'+meta+'</div>'+
+    '<div class="seatbar" aria-hidden="true"><i style="width:'+pct+'%"></i></div>'+
+    join+'</article>';
+}
+function visible(g){
+  if(FILTER==='public'&&g.private) return false;
+  if(FILTER==='private'&&!g.private) return false;
+  if(FILTER==='open'&&!(g.seats_open>0)) return false;
+  if(QUERY){
+    var hay=[g.name,g.game_name,g.table_id,g.block_height,g.access,
+      g.genesis?'genesis table':''].join(' ').toLowerCase();
+    if(hay.indexOf(QUERY)===-1) return false;
+  }
+  return true;
+}
+function render(data){
+  GAMES=data.games||[];
+  var st=data.stats||{};
+  el('stGames').textContent=fmt(st.games_live);
+  el('stSeated').textContent=fmt(st.players_seated);
+  el('stPublic').textContent=fmt(st.public);
+  el('stPrivate').textContent=fmt(st.private);
+  el('stOpen').textContent=fmt(st.open_seats);
+  el('liveBadge').innerHTML='<b>'+fmt(st.games_live)+'</b> hosted game'+(st.games_live===1?'':'s')+' live';
+  var heights=GAMES.map(function(g){return g.block_height;}).filter(function(h){return h;});
+  var tip=heights.length?Math.max.apply(null,heights):null;
+  el('chainHeight').textContent=tip?fmt(tip):'—';
+  el('blockCubes').innerHTML=
+    '<div class="cube genesis"><span>&#128081;</span><b>block 0</b></div><div class="link"></div>'+
+    (tip?'<div class="cube"><span>block</span><b>'+fmt(tip-1)+'</b></div><div class="link"></div>'+
+      '<div class="cube tip"><span>tip</span><b>'+fmt(tip)+'</b></div>':
+      '<div class="cube tip"><span>tip</span><b>—</b></div>');
+  var shown=GAMES.filter(visible);
+  el('games').innerHTML=shown.length?shown.map(card).join(''):
+    '<div class="empty">No hosted games match. Host your own below &mdash; it takes one docker command.</div>';
+}
+function load(){
+  fetch('/api/registry/games').then(function(r){
+    if(!r.ok) throw new Error('HTTP '+r.status); return r.json();
+  }).then(render).catch(function(e){
+    el('liveBadge').textContent='registry unreachable';
+    el('games').innerHTML='<div class="empty">Lobby registry unreachable: '+esc(e.message)+
+      '<br>Is the blackjack container running?</div>';
+  });
+}
+Array.prototype.forEach.call(document.querySelectorAll('[data-filter]'),function(b){
+  b.onclick=function(){
+    FILTER=b.getAttribute('data-filter');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-filter]'),function(x){
+      x.classList.toggle('on',x===b);});
+    render({games:GAMES,stats:{games_live:GAMES.length,
+      players_seated:GAMES.reduce(function(a,g){return a+g.seats_taken;},0),
+      public:GAMES.filter(function(g){return !g.private;}).length,
+      private:GAMES.filter(function(g){return g.private;}).length,
+      open_seats:GAMES.reduce(function(a,g){return a+g.seats_open;},0)}});
+  };
+});
+el('search').addEventListener('input',function(){
+  QUERY=el('search').value.trim().toLowerCase();
+  var shown=GAMES.filter(visible);
+  el('games').innerHTML=shown.length?shown.map(card).join(''):
+    '<div class="empty">No hosted games match your search.</div>';
+});
+el('copyBtn').onclick=function(){
+  if(navigator.clipboard) navigator.clipboard.writeText(el('quickstart').textContent);
+  el('copyBtn').textContent='Copied';
+  setTimeout(function(){el('copyBtn').textContent='Copy quickstart';},1600);
+};
+// subtle hash rain, low CPU, respects reduced motion
+(function(){
+  var cv=el('hashRain'); if(!cv||window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var ctx=cv.getContext('2d'), chars='0123456789abcdef₿', cols=[];
+  function size(){cv.width=innerWidth;cv.height=innerHeight;
+    cols=[];for(var x=0;x<cv.width/22;x++)cols.push(Math.random()*cv.height/16);}
+  size(); addEventListener('resize',size);
+  setInterval(function(){
+    ctx.fillStyle='rgba(5,5,5,.14)';ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.font='13px monospace';ctx.fillStyle='rgba(247,147,26,.55)';
+    cols.forEach(function(y,i){
+      ctx.fillText(chars[Math.floor(Math.random()*chars.length)],i*22,y*16);
+      cols[i]=y*16>cv.height&&Math.random()>.976?0:y+.55;
+    });
+  },90);
+})();
+load();
+setInterval(load,10000);
+</script>
+</body>
+</html>

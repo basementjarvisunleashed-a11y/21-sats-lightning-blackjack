@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-21 Sats - Lightning Blackjack v8 server (invite games, dealer node, fedi founding).
+21 Sats - Lightning Blackjack v9 server (lobby of hosted games).
 
 Open-source, self-hosted private table. Run it on your own machine or
 server, invite who you like, keep it private with TABLE_ACCESS_CODE.
@@ -68,6 +68,41 @@ CONFIG_PATH = Path(os.environ.get("CASHIER_CONFIG", "/config/cashier.json"))
 LNBITS_URL = os.environ.get("LNBITS_URL", "http://host.docker.internal:5000").rstrip("/")
 MOCK_LNBITS = os.environ.get("LNBITS_MOCK", "") == "1"
 STATIC_INDEX = Path(os.environ.get("STATIC_INDEX", "/app/index.html"))
+STATIC_LOBBY = Path(os.environ.get(
+    "STATIC_LOBBY", str(STATIC_INDEX.with_name("lobby.html"))))
+# v9 LOBBY: play via a website that shows every hosted game, public and
+# private. Any table can run a registry; tables heartbeat-announce to
+# registries (REGISTRY_URLS) and every registry serves /lobby. Listing
+# this table can be toggled by the dealer (LIST_IN_LOBBY default on).
+# ANNOUNCE_TO_REGISTRY=1 + PUBLIC_TABLE_URL enable outbound heartbeats.
+def _env_bool(name, default=False):
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+REGISTRY_URLS = [u.strip().rstrip("/") for u in
+                 os.environ.get("REGISTRY_URLS", "").split(",") if u.strip()]
+PUBLIC_TABLE_URL = os.environ.get("PUBLIC_TABLE_URL", "").strip().rstrip("/")
+ANNOUNCE_TO_REGISTRY = _env_bool("ANNOUNCE_TO_REGISTRY", False)
+LIST_IN_LOBBY = _env_bool("LIST_IN_LOBBY", True)
+REGISTRY_HIDE_PRIVATE_URL = _env_bool("REGISTRY_HIDE_PRIVATE_URL", False)
+REGISTRY_TTL_SECONDS = max(30, int(os.environ.get("REGISTRY_TTL_SECONDS", "120")))
+REGISTRY_RATE_LIMIT = max(1, int(os.environ.get("REGISTRY_RATE_LIMIT", "60")))
+# The Genesis Table: the first table, run by its dealer on his own
+# Bitcoin Core + LND + laptop, reachable worldwide over Tor. Every
+# lobby seeds it by default (pinned first) so it shows even before its
+# first heartbeat announce lands; a live signed announce replaces the
+# seed card with live state. Set GENESIS_TABLE=1 on the genesis table
+# itself (or name the table "Genesis Table").
+GENESIS_TABLE = _env_bool("GENESIS_TABLE", False)
+GENESIS_TABLE_NAME = os.environ.get("GENESIS_TABLE_NAME", "Genesis Table")
+GENESIS_TABLE_URL = os.environ.get(
+    "GENESIS_TABLE_URL",
+    "http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion"
+).strip().rstrip("/")
+REGISTRY_SEED_GENESIS = _env_bool("REGISTRY_SEED_GENESIS", True)
 # Ecash rails. Cashu: bearer tokens in/out via a mint (empty = disabled).
 # CASHU_ACCEPT_MINTS: extra mints whose tokens are accepted for deposit
 # (melted at that mint); withdrawals always issue from CASHU_MINT_URL.
@@ -98,7 +133,7 @@ SOURCE_URL = os.environ.get(
 # BLOCK_TIP_HEIGHT / BLOCK_TIP_HASH env override = test hook / offline pin.
 BLOCK_TIP_URL = os.environ.get("BLOCK_TIP_URL", "https://mempool.space/api").rstrip("/")
 BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
-VERSION = 8
+VERSION = 9
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
     X_HANDLE = "@" + X_HANDLE
@@ -612,6 +647,26 @@ def init_db():
                 prev_hash TEXT NOT NULL,
                 event_hash TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS registry_games (
+                table_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                url TEXT NOT NULL,
+                access TEXT NOT NULL,
+                game_name TEXT NOT NULL DEFAULT '',
+                block_height INTEGER,
+                seats_taken INTEGER NOT NULL DEFAULT 0,
+                seats_total INTEGER NOT NULL DEFAULT 5,
+                phase TEXT NOT NULL DEFAULT 'betting',
+                version INTEGER NOT NULL DEFAULT 9,
+                dealer_node_pass INTEGER NOT NULL DEFAULT 0,
+                real_sats INTEGER NOT NULL DEFAULT 0,
+                table_npub TEXT,
+                announced_ts INTEGER NOT NULL,
+                last_seen INTEGER NOT NULL,
+                expires_ts INTEGER NOT NULL,
+                signature_verified INTEGER NOT NULL DEFAULT 0,
+                genesis INTEGER NOT NULL DEFAULT 0
+            );
             INSERT OR IGNORE INTO account (id, play_balance, real_balance)
             VALUES (1, %d, 0);
             """
@@ -642,6 +697,8 @@ def init_db():
                                  "round_name": "TEXT"})
         _add_columns(c, "rail_bets", {"block_height": "INTEGER",
                                       "round_name": "TEXT"})
+        _add_columns(c, "registry_games",
+                     {"genesis": "INTEGER NOT NULL DEFAULT 0"})
         _backfill_chains(c)
         row = c.execute("SELECT play_balance, real_balance FROM account WHERE id=1").fetchone()
         c.execute(
@@ -1172,6 +1229,7 @@ def public_state(c, player=GUEST):
         "shoe": SHOE.public(),
         "proof": proof_summary(c, recent=0),
         "access": access_view(c, player),
+        "registry": registry_view(c),
         "dealer_node": dealer_node_check(cashier=_cashier),
         "fedi": _fedi,
         "cashier": _cashier,
@@ -1188,7 +1246,9 @@ def public_state(c, player=GUEST):
                          "dealer_node": "dealer runs Bitcoin Core + LND "
                                         "locally; real sats gated on it",
                          "fedi": "found a 4-guardian federation in-game; "
-                                 "transcript hash-chained"},
+                                 "transcript hash-chained",
+                         "lobby": "all hosted games, public and private, "
+                                  "at /lobby; any table can run a registry"},
         "social": {"table_name": TABLE_NAME, "x_handle": X_HANDLE},
         "waitlist": waitlist_view(c, player),
         "wall": wall_of_fame(c, player, recent_limit=5),
@@ -3513,6 +3573,468 @@ def fedi_complete(c, federation_id, invite_code, player=GUEST,
 
 
 # --------------------------------------------------------------------------
+# v9 LOBBY: hosted games registry - play via a website.
+#
+# Every table can run a registry and serve /lobby: all hosted games,
+# public (anyone) and private (invite-only). Tables heartbeat-announce
+# every 30s; entries expire after REGISTRY_TTL_SECONDS (120s) without a
+# heartbeat. Private games are redacted in the lobby (name, locked,
+# block, seat count - never player labels or balances). Announces may
+# be signed with the table's Nostr key (kind-30078 event whose content
+# is the canonical announce payload); a present-but-invalid signature
+# is rejected. Decentralized by design: no central registry exists -
+# point REGISTRY_URLS at any tables you trust, or run your own.
+#
+# The Genesis Table is seeded into every lobby by default and pinned
+# first: the first table, on its dealer's own Core + LND + laptop,
+# worldwide over Tor. Its live signed announce replaces the seed card.
+# --------------------------------------------------------------------------
+class RegistryRateLimited(ValueError):
+    pass
+
+
+_REGISTRY_HITS = {}  # ip -> [timestamps]
+_REGISTRY_ANNOUNCE_FIELDS = (
+    "table_id", "name", "url", "access", "game_name", "block_height",
+    "seats_taken", "seats_total", "phase", "version",
+    "dealer_node_pass", "real_sats", "table_npub", "genesis", "ts")
+
+
+def is_genesis_self():
+    return GENESIS_TABLE or TABLE_NAME.strip().lower() == \
+        GENESIS_TABLE_NAME.strip().lower()
+
+
+def table_id(c):
+    tid = kv_get(c, "table_id", "")
+    if not tid:
+        tid = "genesis-table" if is_genesis_self() else \
+            "tbl-" + secrets.token_hex(8)
+        kv_set(c, "table_id", tid)
+    return tid
+
+
+def registry_listed(c):
+    raw = kv_get(c, "registry_listed", "")
+    if raw in ("0", "1"):
+        return raw == "1"
+    return LIST_IN_LOBBY
+
+
+def registry_public_url(c):
+    return (kv_get(c, "registry_public_url", "") or
+            PUBLIC_TABLE_URL).rstrip("/")
+
+
+def registry_view(c):
+    return {
+        "table_id": table_id(c),
+        "listed": registry_listed(c),
+        "lobby_url": "/lobby",
+        "public_table_url": registry_public_url(c) or None,
+        "announce_enabled": ANNOUNCE_TO_REGISTRY,
+        "registry_urls": REGISTRY_URLS,
+        "hide_private_url": REGISTRY_HIDE_PRIVATE_URL,
+        "genesis": is_genesis_self(),
+        "genesis_badge": "Genesis Table" if is_genesis_self() else None,
+        "genesis_url": GENESIS_TABLE_URL,
+        "note": ("Listed in the lobby of hosted games (/lobby). Set a "
+                 "public table URL (https or .onion) and "
+                 "ANNOUNCE_TO_REGISTRY=1 to heartbeat to other "
+                 "registries. The Genesis Table runs on its dealer's "
+                 "own Bitcoin Core + LND + laptop, worldwide over Tor."),
+    }
+
+
+def set_registry_settings(c, listed=None, public_url=None):
+    if listed is not None:
+        if not isinstance(listed, bool):
+            raise ValueError("listed must be true or false")
+        kv_set(c, "registry_listed", "1" if listed else "0")
+    if public_url is not None:
+        if not isinstance(public_url, str):
+            raise ValueError("public_url must be text")
+        public_url = public_url.strip().rstrip("/")
+        if public_url:
+            public_url = validate_table_url(public_url)
+        kv_set(c, "registry_public_url", public_url)
+    return {"ok": True, "registry": registry_view(c)}
+
+
+def validate_table_url(url):
+    """http/https/.onion table URLs only. No credentials, no scripts."""
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError("table url required")
+    url = url.strip()
+    if len(url) > 300 or any(ch.isspace() or ord(ch) < 32 for ch in url):
+        raise ValueError("table url is not valid")
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError("table url must be http, https or a .onion address")
+    host = (parsed.hostname or "").lower()
+    if not host or parsed.username or parsed.password:
+        raise ValueError("table url must have a host and no credentials")
+    if host.endswith(".onion"):
+        label = host[:-6]
+        if not re.fullmatch(r"[a-z2-7]{16}|[a-z2-7]{56}", label):
+            raise ValueError("onion address is not a valid v2/v3 onion")
+    elif not re.fullmatch(r"[a-z0-9.-]+", host) or ".." in host:
+        raise ValueError("table url host is not valid")
+    if parsed.fragment:
+        raise ValueError("table url must not carry a fragment")
+    return url.rstrip("/")
+
+
+def _registry_int(body, field, lo, hi, default=None):
+    value = body.get(field, default)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or \
+            not (lo <= value <= hi):
+        raise ValueError(f"{field} must be an integer {lo} to {hi}")
+    return value
+
+
+def _registry_bool(body, field):
+    value = body.get(field, False)
+    if isinstance(value, bool):
+        return value
+    if value in (0, 1):
+        return bool(value)
+    raise ValueError(f"{field} must be true or false")
+
+
+def normalize_announce(body):
+    if not isinstance(body, dict):
+        raise ValueError("announce body must be an object")
+    tid = body.get("table_id")
+    if not isinstance(tid, str) or \
+            not re.fullmatch(r"[A-Za-z0-9._-]{3,80}", tid.strip()):
+        raise ValueError("table_id must be 3-80 chars of [A-Za-z0-9._-]")
+    access = str(body.get("access") or "").strip().lower()
+    access = {"public": "anyone", "private": "invite"}.get(access, access)
+    if access not in ("anyone", "invite"):
+        raise ValueError("access must be 'anyone' or 'invite'")
+    phase = str(body.get("phase") or "betting").strip().lower()
+    if phase not in ("betting", "insurance", "player", "done"):
+        raise ValueError("phase must be betting, insurance, player or done")
+    seats_total = _registry_int(body, "seats_total", 1, 20, MAX_SEATS)
+    seats_taken = _registry_int(body, "seats_taken", 0, 20, 0)
+    if seats_taken > seats_total:
+        raise ValueError("seats_taken cannot exceed seats_total")
+    npub = body.get("table_npub")
+    if npub is not None:
+        if not isinstance(npub, str) or npub_decode(npub.strip()) is None:
+            raise ValueError("table_npub is not a valid npub")
+        npub = npub.strip().lower()
+    now = int(time.time())
+    ts = _registry_int(body, "ts", 0, 4102444800, now)
+    if abs(now - ts) > 900:
+        ts = now  # server receive time governs expiry, never client ts
+    return {
+        "table_id": tid.strip(),
+        "name": _sanitize_text(body.get("name") or "21 Sats table", 64,
+                               "table name") or "21 Sats table",
+        "url": validate_table_url(body.get("url")),
+        "access": access,
+        "game_name": _sanitize_text(body.get("game_name") or "", 96,
+                                    "game name"),
+        "block_height": _registry_int(body, "block_height", 0, 10000000),
+        "seats_taken": seats_taken,
+        "seats_total": seats_total,
+        "phase": phase,
+        "version": _registry_int(body, "version", 1, 999, VERSION),
+        "dealer_node_pass": _registry_bool(body, "dealer_node_pass"),
+        "real_sats": _registry_bool(body, "real_sats"),
+        "table_npub": npub,
+        "genesis": _registry_bool(body, "genesis"),
+        "ts": ts,
+    }
+
+
+def _verify_announce_signature(payload, signature):
+    """Optional signed announce: Nostr kind-30078 event, content is the
+    canonical payload. Returns True when verified; raises on forgery."""
+    if signature is None:
+        return False
+    if not isinstance(signature, dict) or \
+            signature.get("kind") != 30078 or \
+            not nostr_lib.verify_event(signature):
+        raise ValueError("announce signature is invalid")
+    try:
+        signed = json.loads(signature.get("content") or "")
+    except Exception:
+        raise ValueError("announce signature content is not the payload")
+    if canonical_json(signed) != canonical_json(payload):
+        raise ValueError("announce signature does not match payload")
+    signer_npub = nostr_lib.npub_encode(signature["pubkey"])
+    if payload["table_npub"] and payload["table_npub"] != signer_npub:
+        raise ValueError("announce signer is not the table npub")
+    payload["table_npub"] = signer_npub
+    return True
+
+
+def _registry_rate_check(ip):
+    now = time.time()
+    hits = [t for t in _REGISTRY_HITS.get(ip, []) if now - t < 60]
+    if len(hits) >= REGISTRY_RATE_LIMIT:
+        _REGISTRY_HITS[ip] = hits
+        raise RegistryRateLimited(
+            f"registry announce rate limit ({REGISTRY_RATE_LIMIT}/min) - "
+            "heartbeat every 30s is plenty")
+    hits.append(now)
+    _REGISTRY_HITS[ip] = hits
+
+
+def registry_announce(c, body, ip="unknown", _self=False):
+    if not _self:
+        _registry_rate_check(ip)
+    payload = normalize_announce(body)
+    verified = _verify_announce_signature(
+        payload, body.get("signature") if isinstance(body, dict) else None)
+    # Genesis is not self-declared by strangers: a remote claim counts
+    # only for the canonical genesis URL with a verified table signature
+    # (the seed entry covers it before the first announce anyway).
+    if payload["genesis"] and not _self and not (
+            verified and payload["url"] == GENESIS_TABLE_URL):
+        payload["genesis"] = False
+    now = int(time.time())
+    c.execute(
+        "INSERT INTO registry_games (table_id, name, url, access, "
+        "game_name, block_height, seats_taken, seats_total, phase, "
+        "version, dealer_node_pass, real_sats, table_npub, "
+        "announced_ts, last_seen, expires_ts, signature_verified, "
+        "genesis) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        "ON CONFLICT(table_id) DO UPDATE SET name=excluded.name, "
+        "url=excluded.url, access=excluded.access, "
+        "game_name=excluded.game_name, "
+        "block_height=excluded.block_height, "
+        "seats_taken=excluded.seats_taken, "
+        "seats_total=excluded.seats_total, phase=excluded.phase, "
+        "version=excluded.version, "
+        "dealer_node_pass=excluded.dealer_node_pass, "
+        "real_sats=excluded.real_sats, "
+        "table_npub=excluded.table_npub, "
+        "announced_ts=excluded.announced_ts, "
+        "last_seen=excluded.last_seen, expires_ts=excluded.expires_ts, "
+        "signature_verified=excluded.signature_verified, "
+        "genesis=excluded.genesis",
+        (payload["table_id"], payload["name"], payload["url"],
+         payload["access"], payload["game_name"], payload["block_height"],
+         payload["seats_taken"], payload["seats_total"], payload["phase"],
+         payload["version"], int(payload["dealer_node_pass"]),
+         int(payload["real_sats"]), payload["table_npub"], payload["ts"],
+         now, now + REGISTRY_TTL_SECONDS, int(verified),
+         int(payload["genesis"])))
+    c.execute("DELETE FROM registry_games WHERE expires_ts < ?", (now,))
+    return {"ok": True, "table_id": payload["table_id"],
+            "signature_verified": verified,
+            "genesis": payload["genesis"],
+            "expires_in": REGISTRY_TTL_SECONDS,
+            "note": "Heartbeat again within "
+                    f"{REGISTRY_TTL_SECONDS}s to stay in the lobby."}
+
+
+def self_announce_payload(c, for_external=False):
+    game = game_view()
+    node = dealer_node_check()
+    url = registry_public_url(c)
+    if for_external:
+        url = validate_table_url(url)  # raises when unset/invalid
+    elif not url:
+        url = "/"  # own lobby joins this very table
+    genesis = is_genesis_self()
+    return normalize_announce({
+        "table_id": table_id(c),
+        "name": GENESIS_TABLE_NAME if genesis else TABLE_NAME,
+        "url": url if url != "/" else "http://localhost",
+        "access": access_mode(c),
+        "game_name": game["name"],
+        "block_height": game["block_height"],
+        "seats_taken": len(GAME["seats"]),
+        "seats_total": MAX_SEATS,
+        "phase": GAME["phase"],
+        "version": VERSION,
+        "dealer_node_pass": node["dealer_runs_core_and_lnd_locally"],
+        "real_sats": node["real_sats_allowed"],
+        "table_npub": table_npub(),
+        "genesis": genesis,
+        "ts": int(time.time()),
+    }) | ({"url": "/"} if url == "/" else {})
+
+
+def sign_announce(payload):
+    return nostr_lib.sign_event(
+        table_secret(), 30078, canonical_json(payload),
+        [["t", "21sats"], ["t", "registry"], ["d", payload["table_id"]]])
+
+
+def _registry_card(row, now, is_self=False, seeded=False):
+    genesis = bool(row.get("genesis"))
+    private = row["access"] == "invite"
+    card = {
+        "table_id": row["table_id"],
+        "name": row["name"],
+        "access": row["access"],
+        "private": private,
+        "locked": private,
+        "join_requires_invite": private,
+        "block_height": row["block_height"],
+        "seats_taken": row["seats_taken"],
+        "seats_total": row["seats_total"],
+        "seats_open": max(0, row["seats_total"] - row["seats_taken"]),
+        "is_self": is_self,
+        "genesis": genesis,
+        "pinned": genesis,
+        "badge": "Genesis Table" if genesis else None,
+        "seeded": seeded,
+        "last_seen": row.get("last_seen"),
+        "last_seen_at": iso_ts(row.get("last_seen")),
+        "expires_ts": row.get("expires_ts"),
+    }
+    if not (private and REGISTRY_HIDE_PRIVATE_URL):
+        card["url"] = row["url"]
+        card["join_url"] = row["url"]
+    if not private:
+        # Public games: full card. Private games stop here - no game
+        # name, phase, version, npub, node or player data of any kind.
+        card.update({
+            "game_name": row["game_name"],
+            "phase": row["phase"],
+            "version": row["version"],
+            "dealer_node_pass": bool(row["dealer_node_pass"]),
+            "real_sats": bool(row["real_sats"]),
+            "table_npub": row["table_npub"],
+            "signature_verified": bool(row["signature_verified"]),
+        })
+    return card
+
+
+def _genesis_seed_card():
+    return _registry_card({
+        "table_id": "genesis-table", "name": GENESIS_TABLE_NAME,
+        "url": GENESIS_TABLE_URL, "access": "anyone",
+        "game_name": "Genesis Table - the first table, on its dealer's "
+                     "own Core + LND + laptop",
+        "block_height": None, "seats_taken": 0,
+        "seats_total": MAX_SEATS, "phase": "betting",
+        "version": VERSION, "dealer_node_pass": True,
+        "real_sats": True, "table_npub": None,
+        "signature_verified": False, "genesis": True,
+        "last_seen": None, "expires_ts": None}, int(time.time()),
+        seeded=True)
+
+
+def registry_games(c):
+    now = int(time.time())
+    c.execute("DELETE FROM registry_games WHERE expires_ts < ?", (now,))
+    own_id = table_id(c)
+    listed = registry_listed(c)
+    cards = []
+    seen_genesis = False
+    for row in c.execute("SELECT * FROM registry_games").fetchall():
+        row = dict(row)
+        if row["table_id"] == own_id:
+            continue  # live self entry below replaces any stored copy
+        if row["genesis"] or row["url"] == GENESIS_TABLE_URL:
+            seen_genesis = True
+        cards.append(_registry_card(row, now))
+    if listed:
+        payload = self_announce_payload(c)
+        payload["signature_verified"] = True
+        payload["last_seen"] = now
+        payload["expires_ts"] = now + REGISTRY_TTL_SECONDS
+        cards.append(_registry_card(payload, now, is_self=True))
+        if payload["genesis"]:
+            seen_genesis = True
+    if REGISTRY_SEED_GENESIS and not seen_genesis and \
+            not (is_genesis_self() and not listed):
+        cards.append(_genesis_seed_card())
+    cards.sort(key=lambda g: (
+        not g["genesis"],          # Genesis Table pinned first
+        not g["is_self"],          # then your own table
+        g["access"] != "anyone",   # public before private
+        g["seats_open"] == 0,      # open seats before full
+        -g["seats_open"],
+        -(g["last_seen"] or 0)))   # freshest heartbeat
+    return {
+        "version": VERSION,
+        "games": cards,
+        "stats": {
+            "games_live": len(cards),
+            "players_seated": sum(g["seats_taken"] for g in cards),
+            "public": sum(1 for g in cards if not g["private"]),
+            "private": sum(1 for g in cards if g["private"]),
+            "open_seats": sum(g["seats_open"] for g in cards),
+            "genesis_seeded": any(g["seeded"] for g in cards),
+        },
+        "registry": registry_view(c),
+        "note": ("All hosted games, public and private. Private games "
+                 "show name, lock, block and seat count only. Any table "
+                 "can run a registry - this lobby is decentralized. "
+                 "The Genesis Table is pinned first and seeded into "
+                 "every lobby."),
+    }
+
+
+def _registry_endpoint(base):
+    base = base.rstrip("/")
+    if base.endswith("/api/registry/announce"):
+        return base
+    return base + "/api/registry/announce"
+
+
+def announce_once():
+    """One heartbeat: own registry + every REGISTRY_URLS registry.
+    Failures are logged, never block the game."""
+    with LOCK, db() as c:
+        if not registry_listed(c):
+            return {"listed": False}
+        try:
+            payload = self_announce_payload(c, for_external=True)
+        except Exception as e:
+            print(f"registry announce skipped: {e} (set PUBLIC_TABLE_URL "
+                  "to your https/.onion table URL)", flush=True)
+            return {"listed": True, "announced": False, "error": str(e)}
+        body = dict(payload, signature=sign_announce(payload))
+        registry_announce(c, body, ip="self", _self=True)
+        c.commit()
+    results = {}
+    for base in REGISTRY_URLS:
+        try:
+            req = urllib.request.Request(
+                _registry_endpoint(base),
+                data=json.dumps(body).encode(), method="POST",
+                headers={"Content-Type": "application/json",
+                         "User-Agent": "21sats-blackjack/9"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                results[base] = r.status
+        except Exception as e:
+            results[base] = str(e)[:160]
+            print(f"registry announce to {base} failed: {e}", flush=True)
+    return {"listed": True, "announced": True, "registries": results}
+
+
+def start_registry_heartbeat():
+    if not ANNOUNCE_TO_REGISTRY:
+        return None
+
+    def _loop():
+        while True:
+            try:
+                announce_once()
+            except Exception as e:
+                print(f"registry heartbeat failed: {e}", flush=True)
+            time.sleep(30)
+
+    thread = threading.Thread(target=_loop, daemon=True,
+                              name="registry-heartbeat")
+    thread.start()
+    return thread
+
+
+
+# --------------------------------------------------------------------------
 # LNbits cashier (keys server-side only, never logged or sent to browser)
 # --------------------------------------------------------------------------
 def cashier_config():
@@ -4682,12 +5204,26 @@ class Handler(BaseHTTPRequestHandler):
         # no login, no access code.
         if path.startswith("/api/") and path != "/api/health" and \
                 not path.startswith("/api/proof") and \
-                path not in ("/api/fedi", "/api/dealer/node-check") and \
+                path not in ("/api/fedi", "/api/dealer/node-check",
+                             "/api/registry/games") and \
                 not access_ok(self):
             return self.send_json({"error": "table access code required", "code_required": True}, 401)
         try:
             with LOCK:
-                if path in ("/", "/index.html"):
+                if path in ("/lobby", "/lobby.html"):
+                    body = STATIC_LOBBY.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif path == "/api/registry/games":
+                    with db() as c:
+                        result = registry_games(c)
+                        c.commit()
+                    self.send_json(result)
+                elif path in ("/", "/index.html"):
                     body = STATIC_INDEX.read_bytes()
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -4736,6 +5272,8 @@ class Handler(BaseHTTPRequestHandler):
                         "fedi": {"status": state["fedi"]["status"],
                                  "guardians_ready": state["fedi"][
                                      "guardians_ready"]},
+                        "registry": state["registry"],
+                        "lobby_url": "/lobby",
                         "phase": state["phase"],
                         "transparency": state["transparency"],
                     })
@@ -4746,6 +5284,11 @@ class Handler(BaseHTTPRequestHandler):
                     require_dealer(self)
                     with db() as c:
                         self.send_json(list_invites(c))
+                elif path == "/api/dealer/registry":
+                    require_dealer(self)
+                    with db() as c:
+                        self.send_json({"ok": True,
+                                        "registry": registry_view(c)})
                 elif path == "/api/fedi":
                     with db() as c:
                         self.send_json(fedi_view(
@@ -4834,7 +5377,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if path != "/api/proof/verify" and not access_ok(self):
+        if path not in ("/api/proof/verify", "/api/registry/announce") \
+                and not access_ok(self):
             return self.send_json({"error": "table access code required", "code_required": True}, 401)
         try:
             body = self.read_json()
@@ -4860,6 +5404,15 @@ class Handler(BaseHTTPRequestHandler):
                         result["commitment_matches"] = \
                             result["commitment"] == \
                             body["expected_commitment"]
+                elif path == "/api/registry/announce":
+                    result = registry_announce(
+                        c, body, ip=self.client_address[0]
+                        if self.client_address else "unknown")
+                elif path == "/api/dealer/registry":
+                    require_dealer(self)
+                    result = set_registry_settings(
+                        c, listed=body.get("listed"),
+                        public_url=body.get("public_url"))
                 elif path == "/api/dealer/access":
                     require_dealer(self)
                     result = set_access_mode(c, body.get("mode"))
@@ -4996,6 +5549,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 c.commit()
             self.send_json(result)
+        except RegistryRateLimited as e:
+            self.send_json({"error": str(e)}, 429)
         except PermissionError as e:
             self.send_json({"error": str(e)}, 403)
         except ValueError as e:
@@ -5035,7 +5590,8 @@ def main():
     init_db()
     load_game()
     server = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
-    print(f"21 Sats Blackjack v8 listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
+    start_registry_heartbeat()
+    print(f"21 Sats Blackjack v9 listening on {PORT} (mock_lnbits={MOCK_LNBITS}, lobby=/lobby)", flush=True)
     server.serve_forever()
 
 

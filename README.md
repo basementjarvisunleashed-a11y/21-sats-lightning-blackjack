@@ -157,6 +157,15 @@ node and LND, verify the block height yourself. And you can **start a
 Fedimint federation inside the game** with 4 trusted players: founding
 wizard, 3-of-4, DKG checklist, hash-chained transcript.
 
+## Lobby (v9) — play via website
+
+Open `/lobby` on any table to see **all hosted games, public and
+private**: public games join in one click, private games show locked
+(invite required). Tables heartbeat signed announcements to registries;
+any table can run a registry, so the lobby is decentralized. The
+**Genesis Table** — the first table, on its dealer's own Core + LND +
+laptop — is pinned first in every lobby.
+
 ## How it works
 
 - **Server-authoritative:** cards, escrow, balances and settlement are
@@ -196,7 +205,7 @@ python3 tests/test_server.py      # integration: multiplayer, cashier, Cashu/Fed
 python3 tests/test_scenarios.py   # rigged-shoe: blackjack, insurance, split+double, soft 17, bust
 ```
 
-73 tests, all passing. The cashier is tested against a mock LNbits; no real
+79 tests, all passing. The cashier is tested against a mock LNbits; no real
 sats move in tests.
 
 ## Offline spare

@@ -1,5 +1,20 @@
 # Changelog
 
+## v9.0.0 — 2026-12-16
+
+Lobby + Genesis Table + advanced Bitcoin GUI.
+
+- **Play via website:** `/lobby` lists all hosted games, public and
+  private (locked, invite required, details redacted). Signed
+  heartbeat registry, decentralized — any table can run one.
+- **Genesis Table:** the first table, pinned first in every lobby,
+  seeded by default, running on its dealer's own Bitcoin Core + LND +
+  laptop, worldwide over Tor and https.
+- **Advanced GUI:** Bitcoin orange on near-black, hash rain, chain
+  strip with block cubes, shoe-commitment hash ring, coin chips,
+  phase bar, particle wins — simple surface, all features in tabs.
+- 79 tests.
+
 ## v8.1.0 — 2026-12-16
 
 New table GUI: premium blue-ice oval felt, dealer arc, five seats,

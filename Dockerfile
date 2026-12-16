@@ -1,0 +1,8 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY server.py nostr.py index.html /app/
+ENV PORT=2121 DATA_DIR=/data CASHIER_CONFIG=/config/cashier.json STATIC_INDEX=/app/index.html
+EXPOSE 2121
+HEALTHCHECK --interval=15s --timeout=5s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:2121/api/health', timeout=4)"
+CMD ["python", "/app/server.py"]

@@ -1,0 +1,5 @@
+# Caddy reverse proxy with automatic HTTPS for your private table.
+# Replace the domain, point DNS at this server, then: caddy run
+blackjack.example.com {
+    reverse_proxy 127.0.0.1:2121
+}

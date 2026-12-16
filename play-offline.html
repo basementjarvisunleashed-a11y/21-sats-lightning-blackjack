@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21 Sats - Lightning Blackjack</title>
+<style>
+  :root{
+    --bg:#07111f; --panel:#0d1d33; --panel2:#10263f; --gold:#f7931a; --gold2:#ffc46b;
+    --ice:#9fd8ff; --text:#eef6ff; --muted:#9db4cc; --green:#1d7a4f; --felt:#0b4f3a;
+    --red:#e05252; --card:#f8f5ec; --ink:#17202b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Georgia,'Times New Roman',serif;background:
+    radial-gradient(1100px 500px at 50% -10%, #173a63 0%, var(--bg) 60%);color:var(--text);min-height:100vh}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px 16px 40px}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:14px}
+  .coin{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--gold2),var(--gold) 65%,#b96a08);
+    display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:bold;color:#fff7e8;
+    box-shadow:0 0 0 3px #8a5205,0 6px 18px rgba(0,0,0,.5);transform:rotate(-8deg)}
+  h1{margin:0;font-size:34px;letter-spacing:.5px}
+  h1 span{color:var(--gold)}
+  .sub{color:var(--muted);font-style:italic;margin-top:2px}
+  .mode{background:var(--panel);border:1px solid #24466e;border-radius:12px;padding:10px 14px;font-size:14px}
+  .mode b{color:var(--gold2)}
+  .mode .locked{color:var(--muted)}
+  .table{margin-top:16px;background:radial-gradient(ellipse at 50% 35%, #116149 0%, var(--felt) 55%, #073626 100%);
+    border:10px solid #4a2f16;border-radius:120px/70px;padding:26px 28px 30px;box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 18px 40px rgba(0,0,0,.5)}
+  .seat-label{letter-spacing:3px;font-size:12px;color:#cfe8d8;text-transform:uppercase;text-align:center}
+  .hand{display:flex;gap:10px;justify-content:center;min-height:118px;align-items:center;flex-wrap:wrap;margin:8px 0}
+  .card{width:78px;height:110px;background:var(--card);color:var(--ink);border-radius:9px;position:relative;
+    box-shadow:0 5px 14px rgba(0,0,0,.45);font-family:Arial,Helvetica,sans-serif;flex:0 0 auto}
+  .card.red{color:#b51f2d}
+  .card .tl{position:absolute;top:6px;left:8px;font-weight:bold;font-size:19px;line-height:1}
+  .card .tl small{display:block;font-size:17px}
+  .card .pip{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px}
+  .card .br{position:absolute;bottom:6px;right:8px;font-weight:bold;font-size:19px;line-height:1;transform:rotate(180deg)}
+  .card .br small{display:block;font-size:17px}
+  .card.back{background:repeating-linear-gradient(45deg,#123a6b 0 8px,#0d2c52 8px 16px);border:4px solid #e8eef7;color:var(--gold2)}
+  .card.back .pip{font-size:40px}
+  .score{text-align:center;font-size:17px;min-height:24px}
+  .score b{color:var(--gold2)}
+  .player-hands{display:flex;gap:26px;justify-content:center;flex-wrap:wrap}
+  .phand{border:2px solid transparent;border-radius:16px;padding:6px 12px}
+  .phand.active{border-color:var(--gold);background:rgba(0,0,0,.18)}
+  .phand .betline{text-align:center;color:#ffe1ae;font-size:14px}
+  .message{text-align:center;font-size:23px;min-height:34px;margin:10px 0 2px;color:#fff}
+  .message .win{color:var(--gold2);font-weight:bold}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+  button{font-family:inherit;font-size:17px;padding:12px 22px;border-radius:999px;border:1px solid #35597f;
+    background:var(--panel2);color:var(--text);cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--gold);color:var(--gold2)}
+  button:disabled{opacity:.35;cursor:default}
+  button.primary{background:linear-gradient(180deg,#ffa53a,var(--gold));color:#2a1800;font-weight:bold;border-color:#8a5205}
+  button.primary:hover:not(:disabled){color:#000}
+  .chips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px;align-items:center}
+  .chip{width:66px;height:66px;border-radius:50%;padding:0;font-weight:bold;font-size:15px;color:#fff;
+    border:5px dashed rgba(255,255,255,.75);box-shadow:0 5px 12px rgba(0,0,0,.45)}
+  .chip.c21{background:#2456a6}.chip.c100{background:#1d7a4f}.chip.c500{background:#7a2d8f}
+  .chip.c1000{background:#b51f2d}.chip.c2100{background:#111;border-color:var(--gold2);color:var(--gold2)}
+  .chip.selected{outline:3px solid var(--gold2);outline-offset:2px}
+  .bar{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+  .stat{flex:1 1 150px;background:var(--panel);border:1px solid #24466e;border-radius:14px;padding:12px 16px;text-align:center}
+  .stat .n{font-size:26px;color:var(--gold2);font-weight:bold}
+  .stat .l{color:var(--muted);font-size:13px;letter-spacing:1px;text-transform:uppercase}
+  .panels{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:760px){.panels{grid-template-columns:1fr}.table{border-radius:36px;padding:18px 12px}h1{font-size:27px}}
+  .panel{background:var(--panel);border:1px solid #24466e;border-radius:14px;padding:16px 18px;font-size:15px;line-height:1.55}
+  .panel h2{margin:0 0 8px;font-size:19px;color:var(--gold2)}
+  .panel code{color:var(--ice);font-size:13px;word-break:break-all}
+  .panel ul{margin:6px 0;padding-left:20px}
+  .fair{font-size:13px;color:var(--muted)}
+  .keys{color:var(--muted);text-align:center;font-size:13px;margin-top:10px}
+  footer{text-align:center;color:var(--muted);margin-top:22px;font-style:italic}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="coin">&#8383;</div>
+      <div>
+        <h1>21 <span>Sats</span> &mdash; Lightning Blackjack</h1>
+        <div class="sub">Frozen Toronto table. Blueberries on ice. Dealer stands on all 17s.</div>
+      </div>
+    </div>
+    <div class="mode">
+      Mode: <b>Play sats</b> &mdash; live now<br>
+      <span class="locked">Real Lightning: locked until the LND channel is funded</span>
+    </div>
+  </header>
+
+  <div class="table">
+    <div class="seat-label">Dealer</div>
+    <div class="hand" id="dealerHand"></div>
+    <div class="score" id="dealerScore"></div>
+
+    <div class="message" id="message">Place your bet, sir.</div>
+
+    <div class="seat-label">You</div>
+    <div class="player-hands" id="playerHands"></div>
+    <div class="score" id="playerScore"></div>
+
+    <div class="chips" id="chips"></div>
+
+    <div class="controls" id="controls"></div>
+    <div class="keys">Keys: H hit &middot; S stand &middot; D double &middot; P split &middot; Enter deal</div>
+  </div>
+
+  <div class="bar">
+    <div class="stat"><div class="n" id="stBalance">21,000</div><div class="l">Balance (sats)</div></div>
+    <div class="stat"><div class="n" id="stBet">100</div><div class="l">Bet (sats)</div></div>
+    <div class="stat"><div class="n" id="stHands">0</div><div class="l">Hands</div></div>
+    <div class="stat"><div class="n" id="stRecord">0-0-0</div><div class="l">Win-Loss-Push</div></div>
+    <div class="stat"><div class="n" id="stNet">0</div><div class="l">Net (sats)</div></div>
+    <div class="stat"><div class="n" id="stShoe">312</div><div class="l">Cards in shoe</div></div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <h2>House rules</h2>
+      <ul>
+        <li>Six-deck shoe, reshuffled at the cut card (75% dealt).</li>
+        <li>Blackjack pays <b>3:2</b>. Dealer stands on all 17s, peeks for blackjack.</li>
+        <li>Double on any first two cards. Split pairs up to 4 hands; split aces take one card.</li>
+        <li>Insurance pays 2:1 when the dealer shows an ace.</li>
+        <li>Table limits: 21 to 21,000 sats a hand.</li>
+      </ul>
+      <div class="fair" id="fairBox">Provably fair shoe: preparing commitment&hellip;</div>
+      <p><button id="resetBtn" type="button">Reset bankroll to 21,000</button></p>
+    </div>
+    <div class="panel">
+      <h2>Lightning cashier &mdash; the build path</h2>
+      <ul>
+        <li><b>Now:</b> play-sats table, full rules, provably-fair shoe. No real sats move.</li>
+        <li><b>Next:</b> LNbits wallet as cashier on your LND node &mdash; deposit by Lightning invoice, balance credited server-side.</li>
+        <li><b>Then:</b> server-authoritative dealing (cards and balance never decided in the browser), bet escrow per hand, winnings paid out by invoice or LNURL-withdraw.</li>
+        <li><b>Gate:</b> real-sat play needs the funded LND channel with inbound liquidity, a house bankroll cap, and max-bet limits. Public real-money play in Ontario is regulated iGaming &mdash; private/home table first.</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>One coin, one table, twenty-one. Run your own private table.</footer>
+</div>
+
+<script>
+'use strict';
+var SUITS = [
+  {s:'\u2660', red:false}, {s:'\u2665', red:true},
+  {s:'\u2666', red:true},  {s:'\u2663', red:false}
+];
+var RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+var CHIP_VALUES = [21,100,500,1000,2100];
+
+var balance = 21000, selectedBet = 100, startBalance = 21000;
+var shoe = [], shoeSeed = '', shoeCommit = '', cardsDealt = 0;
+var dealer = [], hands = [], active = 0, phase = 'betting'; // betting|insurance|player|dealer|done
+var insuranceBet = 0, stats = {hands:0, wins:0, losses:0, pushes:0, blackjacks:0};
+
+function fmt(n){ return n.toLocaleString('en-CA'); }
+function el(id){ return document.getElementById(id); }
+
+// ---------- Provably fair shoe: deterministic shuffle from a committed seed ----------
+function xmur3(str){ var h=1779033703^str.length; for(var i=0;i<str.length;i++){ h=Math.imul(h^str.charCodeAt(i),3432918353); h=h<<13|h>>>19; } return function(){ h=Math.imul(h^(h>>>16),2246822507); h=Math.imul(h^(h>>>13),3266489909); return (h^=h>>>16)>>>0; }; }
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function newSeed(){
+  var a = new Uint8Array(16);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+  else for (var i=0;i<16;i++) a[i]=Math.floor(Math.random()*256);
+  return Array.prototype.map.call(a,function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+}
+function sha256Hex(text){
+  if (window.crypto && crypto.subtle && window.TextEncoder) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function(buf){
+      return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+    }).catch(function(){ return 'unavailable-in-this-browser'; });
+  }
+  return Promise.resolve('unavailable-in-this-browser');
+}
+function buildShoe(revealOld){
+  var oldSeed = shoeSeed;
+  shoeSeed = newSeed(); cardsDealt = 0; shoe = [];
+  for (var d=0; d<6; d++) for (var s=0; s<4; s++) for (var r=0; r<13; r++)
+    shoe.push({rank:RANKS[r], suit:SUITS[s].s, red:SUITS[s].red});
+  var rng = mulberry32(xmur3(shoeSeed)());
+  for (var i=shoe.length-1; i>0; i--){ var j=Math.floor(rng()*(i+1)); var t=shoe[i]; shoe[i]=shoe[j]; shoe[j]=t; }
+  sha256Hex(shoeSeed).then(function(h){
+    shoeCommit = h;
+    el('fairBox').innerHTML = 'Provably fair shoe: seed committed before dealing.<br>' +
+      'SHA-256 commitment: <code>' + h.slice(0,32) + '&hellip;</code>' +
+      (revealOld && oldSeed ? '<br>Previous shoe seed revealed: <code>' + oldSeed + '</code> (replay the shuffle to verify every card).' : '<br>Seed is revealed when the shoe is reshuffled.');
+  });
+}
+function draw(){ cardsDealt++; return shoe.pop(); }
+function needsShuffle(){ return shoe.length < 78; } // cut card at 75% of 312
+
+// ---------- Hand maths ----------
+function cardValue(c){ if(c.rank==='A') return 11; if(['K','Q','J'].indexOf(c.rank)>=0) return 10; return parseInt(c.rank,10); }
+function handValue(cards){
+  var total=0, aces=0;
+  cards.forEach(function(c){ total+=cardValue(c); if(c.rank==='A') aces++; });
+  while(total>21 && aces>0){ total-=10; aces--; }
+  return {total:total, soft:aces>0};
+}
+function isBlackjack(cards){ return cards.length===2 && handValue(cards).total===21; }
+
+// ---------- Rendering ----------
+function cardHtml(c, faceDown){
+  if (faceDown) return '<div class="card back"><div class="pip">&#8383;</div></div>';
+  var cls = c.red ? 'card red' : 'card';
+  return '<div class="'+cls+'"><div class="tl">'+c.rank+'<small>'+c.suit+'</small></div>' +
+         '<div class="pip">'+c.suit+'</div>' +
+         '<div class="br">'+c.rank+'<small>'+c.suit+'</small></div></div>';
+}
+function render(){
+  var hideHole = (phase==='player' || phase==='insurance');
+  el('dealerHand').innerHTML = dealer.map(function(c,i){ return cardHtml(c, hideHole && i===1); }).join('');
+  if (dealer.length){
+    el('dealerScore').innerHTML = hideHole
+      ? 'Showing <b>' + handValue([dealer[0]]).total + '</b>'
+      : 'Dealer has <b>' + handValue(dealer).total + '</b>' + (handValue(dealer).soft && handValue(dealer).total<=21 ? ' (soft)' : '');
+  } else el('dealerScore').innerHTML = '';
+
+  el('playerHands').innerHTML = hands.map(function(h,i){
+    var v = handValue(h.cards);
+    var label = v.total + (v.soft && v.total<=21 ? ' soft' : '') + (v.total>21 ? ' - bust' : '');
+    if (h.result) label += ' - ' + h.result;
+    return '<div class="phand' + (phase==='player' && i===active ? ' active' : '') + '">' +
+      '<div class="hand">' + h.cards.map(function(c){return cardHtml(c,false);}).join('') + '</div>' +
+      '<div class="betline">' + label + ' &middot; bet ' + fmt(h.bet) + ' sats' + (h.doubled ? ' (doubled)' : '') + '</div></div>';
+  }).join('');
+  el('playerScore').innerHTML = hands.length && phase==='player'
+    ? 'Playing hand <b>' + (active+1) + ' of ' + hands.length + '</b>' : '';
+
+  el('chips').innerHTML = CHIP_VALUES.map(function(v){
+    return '<button type="button" class="chip c'+v+(v===selectedBet?' selected':'')+'" data-chip="'+v+'" ' +
+      (phase==='betting' ? '' : 'disabled') + '>' + fmt(v) + '</button>';
+  }).join('');
+  Array.prototype.forEach.call(el('chips').querySelectorAll('[data-chip]'), function(b){
+    b.onclick = function(){ selectedBet = parseInt(b.getAttribute('data-chip'),10); render(); };
+  });
+
+  el('stBalance').textContent = fmt(balance);
+  el('stBet').textContent = fmt(selectedBet);
+  el('stHands').textContent = fmt(stats.hands);
+  el('stRecord').textContent = stats.wins + '-' + stats.losses + '-' + stats.pushes;
+  var net = balance - startBalance;
+  el('stNet').textContent = (net>0?'+':'') + fmt(net);
+  el('stShoe').textContent = fmt(shoe.length);
+  renderControls();
+}
+function btn(label, fn, primary, disabled){
+  return '<button type="button" data-act="'+label+'" class="'+(primary?'primary':'')+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
+}
+function renderControls(){
+  var c = el('controls'), html = '';
+  if (phase==='betting' || phase==='done'){
+    html = btn('Deal ' + fmt(selectedBet) + ' sats', null, true, balance < selectedBet);
+    if (balance < 21) html += btn('Rebuy 21,000', null, false, false);
+  } else if (phase==='insurance'){
+    html = btn('Insurance ' + fmt(insuranceBet) + ' sats', null, false, balance < insuranceBet) + btn('No insurance', null, true, false);
+  } else if (phase==='player'){
+    var h = hands[active];
+    var canDouble = h.cards.length===2 && balance>=h.bet && !h.splitAces;
+    var canSplit = h.cards.length===2 && h.cards[0].rank===h.cards[1].rank && hands.length<4 && balance>=h.bet;
+    html = btn('Hit',null,true,false) + btn('Stand',null,false,false) +
+           btn('Double',null,false,!canDouble) + btn('Split',null,false,!canSplit);
+  }
+  c.innerHTML = html;
+  Array.prototype.forEach.call(c.querySelectorAll('[data-act]'), function(b){
+    b.onclick = function(){ act(b.getAttribute('data-act')); };
+  });
+}
+function say(html){ el('message').innerHTML = html; }
+
+// ---------- Game flow ----------
+function deal(){
+  if (balance < selectedBet){ say('Not enough sats for that bet, sir. Rebuy or lower the chip.'); return; }
+  if (needsShuffle()){ buildShoe(true); say('Cut card reached - fresh shoe, previous seed revealed below.'); }
+  balance -= selectedBet; insuranceBet = Math.floor(selectedBet/2);
+  dealer = []; hands = [{cards:[], bet:selectedBet, done:false, doubled:false, splitAces:false, result:''}];
+  active = 0;
+  hands[0].cards.push(draw()); dealer.push(draw());
+  hands[0].cards.push(draw()); dealer.push(draw());
+  stats.hands++;
+  if (dealer[0].rank==='A' && !isBlackjack(hands[0].cards)){
+    phase='insurance'; say('Dealer shows an ace. Insurance pays 2:1.');
+  } else if (dealer[0].rank==='A' && isBlackjack(hands[0].cards)){
+    phase='insurance'; say('Blackjack for you, ace for the dealer. Insurance, or even money by declining?');
+  } else {
+    afterInsurance(false);
+  }
+  render();
+}
+function afterInsurance(tookInsurance){
+  if (tookInsurance){ balance -= insuranceBet; }
+  var dealerBJ = isBlackjack(dealer), playerBJ = isBlackjack(hands[0].cards);
+  if (dealerBJ || playerBJ){
+    phase='done';
+    var msg = '';
+    if (tookInsurance && dealerBJ){ balance += insuranceBet*3; msg += 'Insurance pays ' + fmt(insuranceBet*2) + ' sats. '; }
+    else if (tookInsurance){ msg += 'Insurance lost. '; }
+    if (playerBJ && dealerBJ){ balance += hands[0].bet; hands[0].result='push'; stats.pushes++; msg += 'Both blackjack - push.'; }
+    else if (playerBJ){
+      var profit = Math.floor(hands[0].bet*3/2);
+      balance += hands[0].bet + profit; hands[0].result='BLACKJACK';
+      stats.wins++; stats.blackjacks++;
+      msg += '<span class="win">Blackjack! Pays 3:2 - ' + fmt(profit) + ' sats profit.</span>';
+    } else {
+      hands[0].result='dealer blackjack'; stats.losses++;
+      msg += 'Dealer blackjack. The house collects.';
+    }
+    say(msg); render(); return;
+  }
+  if (tookInsurance) say('No dealer blackjack. Insurance lost - play your hand.');
+  else say('Your move, sir.');
+  phase='player'; render();
+}
+function act(label){
+  if (label.indexOf('Deal')===0) return deal();
+  if (label.indexOf('Rebuy')===0){ balance += 21000; startBalance += 21000; say('Rebuy credited: 21,000 play sats.'); render(); return; }
+  if (label.indexOf('Insurance')===0) return afterInsurance(true);
+  if (label==='No insurance') return afterInsurance(false);
+  if (phase!=='player') return;
+  var h = hands[active];
+  if (label==='Hit'){
+    h.cards.push(draw());
+    if (handValue(h.cards).total>=21) return nextHand();
+    say(handValue(h.cards).total===21 ? 'Twenty-one.' : 'Hit. ' + handValue(h.cards).total + '.');
+  } else if (label==='Stand'){
+    return nextHand();
+  } else if (label==='Double'){
+    balance -= h.bet; h.bet *= 2; h.doubled = true;
+    h.cards.push(draw());
+    say('Doubled. One card only: ' + handValue(h.cards).total + '.');
+    return nextHand();
+  } else if (label==='Split'){
+    balance -= h.bet;
+    var second = h.cards.pop();
+    var nh = {cards:[second], bet:h.bet, done:false, doubled:false, splitAces:false, result:''};
+    if (second.rank==='A'){ h.splitAces = true; nh.splitAces = true; }
+    hands.splice(active+1, 0, nh);
+    h.cards.push(draw()); nh.cards.push(draw());
+    say('Split. Playing hand ' + (active+1) + ' of ' + hands.length + '.');
+    if (h.splitAces) return nextHand();
+  }
+  render();
+}
+function nextHand(){
+  hands[active].done = true;
+  active++;
+  while (active < hands.length && (hands[active].splitAces || handValue(hands[active].cards).total>=21)){
+    hands[active].done = true; active++;
+  }
+  if (active >= hands.length) return dealerPlay();
+  say('Hand ' + (active+1) + ': ' + handValue(hands[active].cards).total + '. Your move.');
+  render();
+}
+function dealerPlay(){
+  phase='dealer';
+  var anyAlive = hands.some(function(h){ return handValue(h.cards).total<=21; });
+  if (anyAlive){
+    while (handValue(dealer).total < 17) dealer.push(draw());
+  }
+  settle();
+}
+function settle(){
+  phase='done';
+  var dv = handValue(dealer).total, msgs = [];
+  hands.forEach(function(h,i){
+    var pv = handValue(h.cards).total, tag = hands.length>1 ? 'Hand '+(i+1)+': ' : '';
+    if (pv>21){ h.result='bust'; stats.losses++; msgs.push(tag+'bust, lose '+fmt(h.bet)+'.'); }
+    else if (dv>21){ balance += h.bet*2; h.result='win'; stats.wins++; msgs.push(tag+'<span class="win">dealer busts, win '+fmt(h.bet)+' sats.</span>'); }
+    else if (pv>dv){ balance += h.bet*2; h.result='win'; stats.wins++; msgs.push(tag+'<span class="win">'+pv+' beats '+dv+', win '+fmt(h.bet)+' sats.</span>'); }
+    else if (pv<dv){ h.result='lose'; stats.losses++; msgs.push(tag+pv+' loses to '+dv+'.'); }
+    else { balance += h.bet; h.result='push'; stats.pushes++; msgs.push(tag+'push at '+pv+', bet returned.'); }
+  });
+  say(msgs.join(' '));
+  render();
+}
+
+el('resetBtn').onclick = function(){
+  balance = 21000; startBalance = 21000;
+  stats = {hands:0,wins:0,losses:0,pushes:0,blackjacks:0};
+  dealer = []; hands = []; phase='betting';
+  say('Bankroll reset to 21,000 play sats. Place your bet, sir.');
+  render();
+};
+document.addEventListener('keydown', function(e){
+  var k = e.key.toLowerCase();
+  if (phase==='player'){
+    if (k==='h') act('Hit'); else if (k==='s') act('Stand');
+    else if (k==='d') act('Double'); else if (k==='p') act('Split');
+  } else if ((phase==='betting'||phase==='done') && e.key==='Enter'){
+    deal();
+  }
+});
+
+buildShoe(false);
+render();
+</script>
+</body>
+</html>

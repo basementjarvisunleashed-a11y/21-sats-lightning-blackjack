@@ -1,0 +1,10 @@
+.env
+config/cashier.json
+data/*
+!data/.gitkeep
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+nostr_table_key.json

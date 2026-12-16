@@ -1,0 +1,130 @@
+# 21 Sats — Lightning Blackjack
+
+**J.A.R.V.I.S. presents:** an open-source, self-hosted blackjack table for
+private games — with **Nostr identity** and **Lightning settlement** built in.
+
+Run your own table on your own machine or server. Invite your people, set an
+access code, and play. No accounts, no passwords, no third-party casino:
+players connect with their Nostr keys (NIP-07), balances follow their
+identity, and real sats move through **your** LNbits cashier wallet on
+**your** Lightning node.
+
+![status](https://img.shields.io/badge/status-v2-brightgreen)
+![license](https://img.shields.io/badge/license-MIT-blue)
+![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
+![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
+![nostr](https://img.shields.io/badge/nostr-NIP--07-purple)
+
+## Quick start (play sats, 60 seconds)
+
+```bash
+git clone https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack.git
+cd 21-sats-lightning-blackjack
+docker compose up -d --build
+# open http://localhost:2121
+```
+
+No Docker? It is pure Python standard library — zero dependencies:
+
+```bash
+python3 server.py
+# open http://localhost:2121
+```
+
+You get a full table immediately: 21,000 play sats, six-deck shoe, dealer
+stands on all 17s, blackjack pays 3:2, double, split to 4 hands, insurance.
+
+## Private online games
+
+Put it online for your crew with an access code and TLS — see
+[docs/DEPLOY.md](docs/DEPLOY.md) for the full guide (VPS + Caddy, or Tor
+onion). The short version:
+
+```bash
+TABLE_ACCESS_CODE=pick-a-good-one docker compose up -d --build
+```
+
+Anyone without the code gets a locked door. Players who connect Nostr keep
+their own balances across sessions; guests share the house guest bankroll.
+
+## Nostr built in
+
+- **Login with Nostr (NIP-07):** players sign a challenge with Alby, nos2x,
+  or any NIP-07 extension. No passwords, no email. Balances, deposits,
+  withdrawals and history are tied to their npub.
+- **Relay publishing:** set `NOSTR_RELAYS=wss://relay.example.com,...` and
+  every settled hand is published as a kind-1 note from the table's own
+  keypair (generated on first run, kept in `data/`), tagged
+  `#21sats #blackjack #lightning`, with the shoe commitment included.
+- Pure-Python BIP-340 Schnorr + bech32 + a minimal WebSocket relay client
+  in [`nostr.py`](nostr.py) — no dependencies.
+
+## Lightning built in
+
+Real-sats play settles through an [LNbits](https://lnbits.com) cashier
+wallet on the operator's own node:
+
+1. Create a wallet in your LNbits (e.g. "21 Sats Blackjack Cashier").
+2. Copy `config/cashier.example.json` to `config/cashier.json` and fill in
+   that wallet's admin + invoice keys. **Never commit this file** — it is
+   gitignored.
+3. Point `LNBITS_URL` at your LNbits and restart.
+
+Deposits credit a player's real-sats balance when the invoice settles
+(idempotently — double-crediting is impossible). Withdrawals decode the
+player's invoice, escrow, pay, and auto-refund on failure. Caps are built
+in: bets 21–21,000 sats, deposits/withdrawals max 210,000 sats. Set
+`ALLOW_REAL_SATS=0` to run a play-sats-only table.
+
+> You are the operator of your table. Keep the cashier wallet funded with
+> only what the table needs, back up your node, and check the laws that
+> apply to you before running real-sats games for other people.
+
+## How it works
+
+- **Server-authoritative:** cards, escrow, balances and settlement are
+  decided server-side, never in the browser. The dealer's hole card is
+  never sent to the browser mid-hand.
+- **Provably fair shoe:** the shoe seed is committed by SHA-256 before
+  dealing and revealed at reshuffle, so anyone can replay the shuffle.
+- **SQLite ledger:** every balance change is a ledger row; every hand is
+  recorded. Play-sats and real-sats are separate balances per player.
+- **One table, private by design:** one hand at a time, spectating built
+  in — only the player who dealt can act.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `2121` | HTTP port |
+| `BIND_HOST` | `0.0.0.0` | Bind address inside the container/host |
+| `TABLE_ACCESS_CODE` | *(empty)* | Shared secret for private games |
+| `ALLOW_REAL_SATS` | `1` | `0` = play-sats only |
+| `LNBITS_URL` | `http://host.docker.internal:5000` | Your LNbits |
+| `CASHIER_CONFIG` | `/config/cashier.json` | Cashier keys file |
+| `DATA_DIR` | `/data` | SQLite DB + table Nostr key |
+| `NOSTR_RELAYS` | *(empty)* | Comma-separated relays to publish results |
+| `NOSTR_PUBLISH_RESULTS` | `1` | `0` = never publish |
+
+## Tests
+
+```bash
+python3 tests/test_server.py      # integration: 300 hands, cashier, access code, Nostr login
+python3 tests/test_scenarios.py   # rigged-shoe: blackjack, insurance, split+double, soft 17, bust
+```
+
+17 tests, all passing. The cashier is tested against a mock LNbits; no real
+sats move in tests.
+
+## Offline spare
+
+`play-offline.html` is the original single-file play-sats table — open it in
+any browser, no server needed.
+
+## Credits
+
+HGX Engineering · HGX Academy · Jarvis
+
+@basementjarvisu · basementjarvisunleashed@gmail.com
+
+MIT licensed — fork it, run your own table, keep it open.

@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21 Sats - Lightning Blackjack</title>
+<style>
+  :root{
+    --bg:#07111f; --panel:#0d1d33; --panel2:#10263f; --gold:#f7931a; --gold2:#ffc46b;
+    --ice:#9fd8ff; --text:#eef6ff; --muted:#9db4cc; --green:#1d7a4f; --felt:#0b4f3a;
+    --red:#e05252; --card:#f8f5ec; --ink:#17202b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Georgia,'Times New Roman',serif;background:
+    radial-gradient(1100px 500px at 50% -10%, #173a63 0%, var(--bg) 60%);color:var(--text);min-height:100vh}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px 16px 40px}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:14px}
+  .coin{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--gold2),var(--gold) 65%,#b96a08);
+    display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:bold;color:#fff7e8;
+    box-shadow:0 0 0 3px #8a5205,0 6px 18px rgba(0,0,0,.5);transform:rotate(-8deg)}
+  h1{margin:0;font-size:34px;letter-spacing:.5px}
+  h1 span{color:var(--gold)}
+  .sub{color:var(--muted);font-style:italic;margin-top:2px}
+  .mode{background:var(--panel);border:1px solid #24466e;border-radius:12px;padding:10px 14px;font-size:14px}
+  .mode b{color:var(--gold2)}
+  .mode .locked{color:var(--muted)}
+  .table{margin-top:16px;background:radial-gradient(ellipse at 50% 35%, #116149 0%, var(--felt) 55%, #073626 100%);
+    border:10px solid #4a2f16;border-radius:120px/70px;padding:26px 28px 30px;box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 18px 40px rgba(0,0,0,.5)}
+  .seat-label{letter-spacing:3px;font-size:12px;color:#cfe8d8;text-transform:uppercase;text-align:center}
+  .hand{display:flex;gap:10px;justify-content:center;min-height:118px;align-items:center;flex-wrap:wrap;margin:8px 0}
+  .card{width:78px;height:110px;background:var(--card);color:var(--ink);border-radius:9px;position:relative;
+    box-shadow:0 5px 14px rgba(0,0,0,.45);font-family:Arial,Helvetica,sans-serif;flex:0 0 auto}
+  .card.red{color:#b51f2d}
+  .card .tl{position:absolute;top:6px;left:8px;font-weight:bold;font-size:19px;line-height:1}
+  .card .tl small{display:block;font-size:17px}
+  .card .pip{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px}
+  .card .br{position:absolute;bottom:6px;right:8px;font-weight:bold;font-size:19px;line-height:1;transform:rotate(180deg)}
+  .card .br small{display:block;font-size:17px}
+  .card.back{background:repeating-linear-gradient(45deg,#123a6b 0 8px,#0d2c52 8px 16px);border:4px solid #e8eef7;color:var(--gold2)}
+  .card.back .pip{font-size:40px}
+  .score{text-align:center;font-size:17px;min-height:24px}
+  .score b{color:var(--gold2)}
+  .player-hands{display:flex;gap:26px;justify-content:center;flex-wrap:wrap}
+  .phand{border:2px solid transparent;border-radius:16px;padding:6px 12px}
+  .phand.active{border-color:var(--gold);background:rgba(0,0,0,.18)}
+  .phand .betline{text-align:center;color:#ffe1ae;font-size:14px}
+  .message{text-align:center;font-size:23px;min-height:34px;margin:10px 0 2px;color:#fff}
+  .message .win{color:var(--gold2);font-weight:bold}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+  button{font-family:inherit;font-size:17px;padding:12px 22px;border-radius:999px;border:1px solid #35597f;
+    background:var(--panel2);color:var(--text);cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--gold);color:var(--gold2)}
+  button:disabled{opacity:.35;cursor:default}
+  button.primary{background:linear-gradient(180deg,#ffa53a,var(--gold));color:#2a1800;font-weight:bold;border-color:#8a5205}
+  button.primary:hover:not(:disabled){color:#000}
+  .chips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px;align-items:center}
+  .chip{width:66px;height:66px;border-radius:50%;padding:0;font-weight:bold;font-size:15px;color:#fff;
+    border:5px dashed rgba(255,255,255,.75);box-shadow:0 5px 12px rgba(0,0,0,.45)}
+  .chip.c21{background:#2456a6}.chip.c100{background:#1d7a4f}.chip.c500{background:#7a2d8f}
+  .chip.c1000{background:#b51f2d}.chip.c2100{background:#111;border-color:var(--gold2);color:var(--gold2)}
+  .chip.selected{outline:3px solid var(--gold2);outline-offset:2px}
+  .bar{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+  .stat{flex:1 1 150px;background:var(--panel);border:1px solid #24466e;border-radius:14px;padding:12px 16px;text-align:center}
+  .stat .n{font-size:26px;color:var(--gold2);font-weight:bold}
+  .stat .l{color:var(--muted);font-size:13px;letter-spacing:1px;text-transform:uppercase}
+  .panels{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:760px){.panels{grid-template-columns:1fr}.table{border-radius:36px;padding:18px 12px}h1{font-size:27px}}
+  .panel{background:var(--panel);border:1px solid #24466e;border-radius:14px;padding:16px 18px;font-size:15px;line-height:1.55}
+  .panel h2{margin:0 0 8px;font-size:19px;color:var(--gold2)}
+  .panel code{color:var(--ice);font-size:13px;word-break:break-all}
+  .panel ul{margin:6px 0;padding-left:20px}
+  .fair{font-size:13px;color:var(--muted)}
+  .keys{color:var(--muted);text-align:center;font-size:13px;margin-top:10px}
+  input{background:#0a1a2e;color:var(--text);border:1px solid #35597f;border-radius:8px;padding:8px 10px;font-family:inherit}
+  footer{text-align:center;color:var(--muted);margin-top:22px;font-style:italic}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="coin">&#8383;</div>
+      <div>
+        <h1>21 <span>Sats</span> &mdash; Lightning Blackjack</h1>
+        <div class="sub">Private table on your own node. Blueberries on ice. Dealer stands on all 17s.</div>
+      </div>
+    </div>
+    <div class="mode">
+      <b>Private table</b> &mdash; self-hosted, invite-only<br>
+      <span id="currencyToggle"></span>
+    </div>
+  </header>
+
+  <div class="table">
+    <div class="seat-label">Dealer</div>
+    <div class="hand" id="dealerHand"></div>
+    <div class="score" id="dealerScore"></div>
+
+    <div class="message" id="message">Place your bet, sir.</div>
+
+    <div class="seat-label">You</div>
+    <div class="player-hands" id="playerHands"></div>
+    <div class="score" id="playerScore"></div>
+
+    <div class="chips" id="chips"></div>
+
+    <div class="controls" id="controls"></div>
+    <div class="keys">Keys: H hit &middot; S stand &middot; D double &middot; P split &middot; Enter deal</div>
+  </div>
+
+  <div class="bar">
+    <div class="stat"><div class="n" id="stBalance">21,000</div><div class="l">Play balance</div></div>
+    <div class="stat"><div class="n" id="stReal">0</div><div class="l">Real balance</div></div>
+    <div class="stat"><div class="n" id="stBet">100</div><div class="l">Bet (sats)</div></div>
+    <div class="stat"><div class="n" id="stHands">0</div><div class="l">Hands</div></div>
+    <div class="stat"><div class="n" id="stRecord">0-0-0</div><div class="l">Win-Loss-Push</div></div>
+    <div class="stat"><div class="n" id="stShoe">312</div><div class="l">Cards in shoe</div></div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <h2>House rules</h2>
+      <ul>
+        <li>Six-deck shoe, reshuffled at the cut card (75% dealt).</li>
+        <li>Blackjack pays <b>3:2</b>. Dealer stands on all 17s, peeks for blackjack.</li>
+        <li>Double on any first two cards. Split pairs up to 4 hands; split aces take one card.</li>
+        <li>Insurance pays 2:1 when the dealer shows an ace.</li>
+        <li>Table limits: 21 to 21,000 sats a hand.</li>
+      </ul>
+      <div class="fair" id="fairBox">Provably fair shoe: preparing commitment&hellip;</div>
+    </div>
+    <div class="panel">
+      <h2>Nostr + Lightning cashier</h2>
+      <div id="nostrBox"></div>
+      <div id="cashierStatus">Checking cashier&hellip;</div>
+      <p><label>Deposit (sats) <input id="depositAmount" type="number" value="2100" min="21" max="210000" step="1"></label>
+      <button id="depositBtn" type="button">Create invoice</button></p>
+      <div id="depositBox" class="fair"></div>
+      <p><label>Withdraw invoice<br><input id="withdrawInvoice" type="text" size="42" placeholder="lnbc..."></label>
+      <button id="withdrawBtn" type="button">Withdraw</button></p>
+      <div id="withdrawBox" class="fair"></div>
+      <p class="fair">Deposits credit your real-sats balance when the invoice settles.
+      Invoices credit your balance when they settle. Keys stay server-side; the browser never sees them.</p>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <h2>Ledger</h2>
+    <div id="history" class="fair">Loading&hellip;</div>
+  </div>
+
+  <footer>One coin, one table, twenty-one. Open source - run your own private game. @basementjarvisu &middot; basementjarvisunleashed@gmail.com</footer>
+</div>
+
+<script>
+'use strict';
+// 21 Sats v2 frontend: thin client. The server deals, escrows and settles.
+var CHIP_VALUES = [21,100,500,1000,2100];
+var selectedBet = 100, currency = 'play', S = null, depositHash = null, pollTimer = null;
+
+function fmt(n){ return Number(n).toLocaleString('en-CA'); }
+function el(id){ return document.getElementById(id); }
+function tableCode(){ return window.localStorage.getItem('bj_table_code') || ''; }
+function api(path, body){
+  var opts = {headers:{'Content-Type':'application/json','X-Table-Code':tableCode(),'X-Session-Token':window.localStorage.getItem('bj_session')||''}};
+  if (body !== undefined){ opts.method='POST'; opts.body=JSON.stringify(body); }
+  return fetch(path, opts).then(function(r){
+    return r.json().then(function(j){
+      if (r.status===401 && j.code_required){
+        var code=window.prompt('Private table - enter the access code from your host:');
+        if (code){ window.localStorage.setItem('bj_table_code', code); return api(path, body); }
+      }
+      if (!r.ok) throw new Error(j.error || ('HTTP '+r.status));
+      return j;
+    });
+  });
+}
+function fail(e){ el('message').textContent = e.message; }
+
+function cardHtml(c){
+  if (c.face_down) return '<div class="card back"><div class="pip">&#8383;</div></div>';
+  var cls = c.red ? 'card red' : 'card';
+  return '<div class="'+cls+'"><div class="tl">'+c.rank+'<small>'+c.suit+'</small></div>' +
+         '<div class="pip">'+c.suit+'</div>' +
+         '<div class="br">'+c.rank+'<small>'+c.suit+'</small></div></div>';
+}
+
+function render(){
+  if (!S) return;
+  el('dealerHand').innerHTML = S.dealer.map(cardHtml).join('');
+  el('dealerScore').innerHTML = S.dealer.length
+    ? ((S.phase==='player'||S.phase==='insurance') ? 'Showing <b>'+S.dealer_score+'</b>'
+       : 'Dealer has <b>'+S.dealer_score+'</b>') : '';
+  el('message').textContent = S.message;
+  el('playerHands').innerHTML = S.hands.map(function(h,i){
+    var label = h.total + (h.soft && h.total<=21 ? ' soft' : '') + (h.total>21 ? ' - bust' : '');
+    if (h.result) label += ' - ' + h.result;
+    return '<div class="phand'+(S.phase==='player'&&i===S.active?' active':'')+'">' +
+      '<div class="hand">'+h.cards.map(cardHtml).join('')+'</div>' +
+      '<div class="betline">'+label+' &middot; bet '+fmt(h.bet)+' sats'+(h.doubled?' (doubled)':'')+'</div></div>';
+  }).join('');
+  el('playerScore').innerHTML = (S.hands.length && S.phase==='player')
+    ? 'Playing hand <b>'+(S.active+1)+' of '+S.hands.length+'</b> &middot; '+S.currency+' sats' : '';
+
+  el('chips').innerHTML = CHIP_VALUES.map(function(v){
+    return '<button type="button" class="chip c'+v+(v===selectedBet?' selected':'')+'" data-chip="'+v+'" '+
+      ((S.phase==='betting'||S.phase==='done')?'':'disabled')+'>'+fmt(v)+'</button>';
+  }).join('');
+  Array.prototype.forEach.call(el('chips').querySelectorAll('[data-chip]'), function(b){
+    b.onclick=function(){ selectedBet=parseInt(b.getAttribute('data-chip'),10); render(); };
+  });
+
+  el('stBalance').textContent = fmt(S.balances.play);
+  el('stReal').textContent = fmt(S.balances.real);
+  el('stBet').textContent = fmt(selectedBet);
+  el('stHands').textContent = fmt(S.stats.hands);
+  el('stRecord').textContent = S.stats.wins+'-'+S.stats.losses+'-'+S.stats.pushes;
+  el('stShoe').textContent = fmt(S.shoe.cards_left);
+
+  var cur = el('currencyToggle');
+  cur.innerHTML =
+    '<button type="button" data-cur="play" class="'+(currency==='play'?'primary':'')+'">Play sats</button> ' +
+    '<button type="button" data-cur="real" class="'+(currency==='real'?'primary':'')+'" '+
+    (S.cashier.real_table_locked?'disabled title="Cashier not ready"':'')+'>Real sats</button>';
+  Array.prototype.forEach.call(cur.querySelectorAll('[data-cur]'), function(b){
+    b.onclick=function(){ currency=b.getAttribute('data-cur'); render(); };
+  });
+
+  var cash = S.cashier;
+  el('cashierStatus').innerHTML = cash.configured
+    ? 'Cashier wallet: <b>'+cash.name+'</b> &middot; LNbits balance <b>'+fmt(cash.balance_sats||0)+' sats</b>' +
+      (cash.mock ? ' &middot; <b>MOCK MODE (tests only)</b>' : '') +
+      (cash.reason ? '<br><span class="locked">'+cash.reason+'</span>' : '')
+    : '<span class="locked">Cashier not configured yet - real-sats table locked. Play sats are live.</span>';
+
+  el('fairBox').innerHTML = 'Provably fair shoe, committed server-side before dealing.<br>' +
+    'SHA-256 commitment: <code>'+S.shoe.commitment.slice(0,32)+'&hellip;</code>' +
+    (S.shoe.previous_seed ? '<br>Previous shoe seed revealed: <code>'+S.shoe.previous_seed+'</code>'
+                          : '<br>Seed is revealed when the shoe is reshuffled.');
+  renderControls();
+}
+
+function btn(label, primary, disabled){
+  return '<button type="button" data-act="'+label+'" class="'+(primary?'primary':'')+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
+}
+function renderControls(){
+  var html='';
+  if (S.phase==='betting' || S.phase==='done'){
+    html = btn('Deal '+fmt(selectedBet)+' '+(currency==='real'?'real':'play')+' sats', true, S.balances[currency]<selectedBet);
+    if (currency==='play' && S.balances.play<21000) html += btn('Faucet to 21,000', false, false);
+  } else if (S.phase==='insurance'){
+    html = btn('Insurance '+fmt(S.insurance_bet)+' sats', false, S.balances[S.currency]<S.insurance_bet) + btn('No insurance', true, false);
+  } else if (S.phase==='player'){
+    var h=S.hands[S.active];
+    var canDouble=h.cards.length===2 && S.balances[S.currency]>=h.bet && !h.split_aces;
+    var canSplit=h.cards.length===2 && h.cards[0].rank===h.cards[1].rank && S.hands.length<4 && S.balances[S.currency]>=h.bet;
+    html = btn('Hit',true,false)+btn('Stand',false,false)+btn('Double',false,!canDouble)+btn('Split',false,!canSplit);
+  }
+  el('controls').innerHTML=html;
+  Array.prototype.forEach.call(el('controls').querySelectorAll('[data-act]'), function(b){
+    b.onclick=function(){ act(b.getAttribute('data-act')); };
+  });
+}
+
+function refresh(){ return api('/api/state').then(function(s){ S=s; render(); }); }
+function act(label){
+  var p;
+  if (label.indexOf('Deal')===0) p=api('/api/deal',{bet:selectedBet,currency:currency});
+  else if (label.indexOf('Faucet')===0) p=api('/api/faucet',{});
+  else if (label.indexOf('Insurance')===0) p=api('/api/action',{action:'insurance'});
+  else if (label==='No insurance') p=api('/api/action',{action:'no_insurance'});
+  else p=api('/api/action',{action:label.toLowerCase()});
+  p.then(function(s){ S=s; render(); loadHistory(); }).catch(function(e){ fail(e); refresh(); });
+}
+
+function loadHistory(){
+  api('/api/history').then(function(h){
+    el('history').innerHTML = h.ledger.slice(0,12).map(function(r){
+      var d=new Date(r.ts*1000);
+      return '<div>'+d.toLocaleTimeString()+' &middot; '+r.currency+' &middot; '+
+        (r.delta>0?'+':'')+fmt(r.delta)+' &middot; '+r.reason+' &middot; bal '+fmt(r.balance_after)+'</div>';
+    }).join('') || '<div>No ledger entries yet.</div>';
+  }).catch(function(){});
+}
+
+// Cashier actions
+function deposit(){
+  var amount=parseInt(el('depositAmount').value,10);
+  api('/api/deposit',{amount:amount}).then(function(d){
+    depositHash=d.payment_hash;
+    el('depositBox').innerHTML='Pay <b>'+fmt(d.amount)+' sats</b> to this invoice:<br><code>'+d.bolt11+'</code><br>'+
+      '<span class="locked">'+d.note+'</span><br>Waiting for payment&hellip;';
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer=setInterval(checkDeposit, 4000);
+  }).catch(fail);
+}
+function checkDeposit(){
+  if (!depositHash) return;
+  api('/api/deposit/'+depositHash).then(function(d){
+    if (d.status==='paid'){
+      clearInterval(pollTimer);
+      el('depositBox').innerHTML='<b>Deposit settled:</b> +'+fmt(d.amount)+' real sats credited.';
+      refresh(); loadHistory();
+    }
+  }).catch(function(e){ el('depositBox').textContent=e.message; });
+}
+function withdraw(){
+  var bolt11=el('withdrawInvoice').value.trim();
+  if (!bolt11){ fail(new Error('Paste a Lightning invoice to withdraw to.')); return; }
+  if (!window.confirm('Pay this invoice from your real-sats balance?')) return;
+  api('/api/withdraw',{bolt11:bolt11,confirm:true}).then(function(d){
+    el('withdrawBox').innerHTML='<b>Withdrawal paid:</b> '+fmt(d.amount)+' sats.';
+    el('withdrawInvoice').value='';
+    refresh(); loadHistory();
+  }).catch(function(e){ el('withdrawBox').textContent=e.message; refresh(); });
+}
+
+document.addEventListener('keydown', function(e){
+  if (!S || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  var k=e.key.toLowerCase();
+  if (S.phase==='player'){
+    if(k==='h')act('Hit'); else if(k==='s')act('Stand');
+    else if(k==='d')act('Double'); else if(k==='p')act('Split');
+  } else if ((S.phase==='betting'||S.phase==='done') && e.key==='Enter'){
+    act('Deal');
+  }
+});
+
+function renderIdentity(){
+  var box=el('nostrBox');
+  if (!S) { box.innerHTML=''; return; }
+  var who = S.player.guest ? 'Playing as <b>guest</b>'
+    : 'Nostr identity: <b>'+S.player.npub.slice(0,16)+'&hellip;'+S.player.npub.slice(-6)+'</b>';
+  var relays = S.nostr.relays ? ' &middot; results publish to '+S.nostr.relays+' relay(s) as '+S.nostr.table_npub.slice(0,16)+'&hellip;'
+                               : ' &middot; relay publishing off';
+  box.innerHTML = who + relays + '<br>' +
+    (S.player.guest
+      ? '<button type="button" id="nostrConnect">Connect Nostr (NIP-07)</button>'
+      : '<button type="button" id="nostrLogout">Disconnect</button>');
+  var c=el('nostrConnect'); if (c) c.onclick=connectNostr;
+  var l=el('nostrLogout'); if (l) l.onclick=function(){
+    api('/api/nostr/logout',{}).then(function(){
+      window.localStorage.removeItem('bj_session'); refresh(); loadHistory();
+    });
+  };
+}
+function connectNostr(){
+  if (!window.nostr){ fail(new Error('No NIP-07 Nostr extension found. Install Alby or nos2x, then reconnect.')); return; }
+  api('/api/nostr/challenge').then(function(ch){
+    return window.nostr.signEvent({
+      kind: 22242, created_at: Math.floor(Date.now()/1000),
+      tags: [], content: ch.challenge
+    });
+  }).then(function(event){
+    return api('/api/nostr/login', {event:event});
+  }).then(function(r){
+    window.localStorage.setItem('bj_session', r.session_token);
+    el('message').textContent='Connected as '+r.npub.slice(0,20)+'... Your balances now follow your Nostr identity.';
+    refresh(); loadHistory();
+  }).catch(fail);
+}
+var _render = render;
+render = function(){ _render(); renderIdentity(); };
+
+el('depositBtn').onclick=deposit;
+el('withdrawBtn').onclick=withdraw;
+refresh().then(loadHistory).catch(function(e){
+  el('message').textContent='Game server unreachable: '+e.message+' - is the blackjack container running?';
+});
+
+</script>
+</body>
+</html>

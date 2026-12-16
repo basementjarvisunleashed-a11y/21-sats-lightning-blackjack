@@ -12,6 +12,7 @@ Start at the [README hub](../README.md), then:
 | [FEATURES-100.md](FEATURES-100.md) | The original 100 live features, where to find each |
 | [GUI-100.md](GUI-100.md) | v14: 100 GUI improvements, 90s arcade × modern app |
 | [QA-CHECKLIST.md](QA-CHECKLIST.md) | v14.1 final QA: foolproof, maxi-first, every-button proof |
+| [DESIGN.md](DESIGN.md) | Design standard: library lobby, mode cards, blue-felt table, maxi, foolproof |
 | [NOSTR.md](NOSTR.md) | v12 Nostr: signers, relays, zaps, 36-NIP matrix |
 | [IOS.md](IOS.md) | v13 iPhone/iPad: PWA, Capacitor, App Store gates |
 | [../DISCUSSIONS.md](../DISCUSSIONS.md) | GitHub Discussions categories + seed posts |

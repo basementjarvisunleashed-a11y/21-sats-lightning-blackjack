@@ -61,8 +61,9 @@ python3 server.py
 
 You get the full platform immediately: lobby-first games catalog,
 NIP-07 login (guest fallback), dealer node status, hosted-tables
-registry, and 21 Sats Lightning Blackjack — five seats, dealer stands
-on all 17s, blackjack 3:2, double, split to 4, surrender, insurance,
+registry, and 21 Sats Lightning Blackjack — **Play Solo vs Dealer**
+instantly (one player, no waiting for seats) or five-seat
+multiplayer, dealer stands on all 17s, blackjack 3:2, double, split to 4, surrender, insurance,
 Perfect Pairs + 21+3 side bets, rail betting, tips + Wall of Fame,
 history waitlist, flex posts to X/Nostr, comments, standings, and
 SHA-256 proof for decks, hands and payments, every round named after

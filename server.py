@@ -15,6 +15,8 @@ never sent to the browser or logged.
 Stdlib only. No pip dependencies.
 """
 import base64
+import copy
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -1006,6 +1008,8 @@ MAX_SIDE_BET = 2100
 
 GAME = {
     "version": VERSION,
+    "mode": "multiplayer",  # multiplayer | solo (per-player session)
+    "solo_player": None,
     "round_id": 0,
     "phase": "betting",  # betting | insurance | player | done
     "dealer": [],
@@ -1022,7 +1026,12 @@ SHOE = Shoe()
 
 
 def save_game(c):
-    kv_set(c, "game", json.dumps(GAME))
+    # Solo sessions persist under their own key; the multiplayer table
+    # state ("game") is never overwritten by a solo hand.
+    if GAME.get("mode") == "solo" and GAME.get("solo_player"):
+        kv_set(c, "solo_game:" + str(GAME["solo_player"]), json.dumps(GAME))
+    else:
+        kv_set(c, "game", json.dumps(GAME))
     kv_set(c, "shoe_state", SHOE.to_json())
     # legacy keys kept in sync for downgrade safety
     kv_set(c, "shoe_seed", SHOE.server_seed)
@@ -1035,7 +1044,8 @@ def _fresh_game(message="Place your bet, sir."):
                                    "pushes": 0, "blackjacks": 0}
     round_id = GAME.get("round_id", 0)
     GAME.clear()
-    GAME.update(version=VERSION, round_id=round_id, phase="betting",
+    GAME.update(version=VERSION, mode="multiplayer", solo_player=None,
+                round_id=round_id, phase="betting",
                 dealer=[], seats=[], active_seat=0, message=message,
                 stats=stats, round_name=None, round_slug=None,
                 block_height=None, block_hash=None, started_ts=None,
@@ -1096,6 +1106,8 @@ def load_game():
                             "block_hash", "started_ts", "pending_round"):
                     GAME.setdefault(key, None)
                 GAME.setdefault("proof_published_round", 0)
+                GAME.setdefault("mode", "multiplayer")
+                GAME.setdefault("solo_player", None)
         _reconcile_rail_on_load(c)
         shoe_raw = kv_get(c, "shoe_state")
         if shoe_raw:
@@ -1285,6 +1297,7 @@ def public_state(c, player=GUEST):
         "social": {"table_name": TABLE_NAME, "x_handle": X_HANDLE},
         "announcement": {"motd": kv_get(c, "motd", ""),
                          "maintenance": kv_get(c, "maintenance", "0") == "1"},
+        "solo": _solo_public(c, player),
         "spectators": spectator_count(),
         "tournament": tournament_view(c),
         "waitlist": waitlist_view(c, player),
@@ -1498,7 +1511,9 @@ def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
         _settle_rail_bets(c)
         GAME.update(phase="betting", dealer=[], seats=[], active_seat=0)
         # Waitlist priority: veterans are seated before new arrivals.
-        _promote_waitlist(c)
+        # (Never into a solo session - solo is one player vs dealer.)
+        if GAME.get("mode") != "solo":
+            _promote_waitlist(c)
     if len(GAME["seats"]) >= MAX_SEATS:
         raise ValueError(f"table is full ({MAX_SEATS} seats) - join the waitlist")
     if _seat_of(player)[1] is not None:
@@ -1637,6 +1652,10 @@ def _seat_main_net(seat):
 
 def _settle_rail_bets(c):
     """Settle pending rail bets for the current round. Returns messages."""
+    if GAME.get("mode") == "solo":
+        # No rail betting on solo hands; never touch the multiplayer
+        # round's pending rail bets from a solo settle.
+        return []
     rows = c.execute(
         "SELECT * FROM rail_bets WHERE round_id=? AND status='pending' "
         "ORDER BY id ASC", (GAME.get("round_id", 0),)).fetchall()
@@ -1789,6 +1808,127 @@ def deal(c, bet=None, currency="play", player=GUEST, side_pairs=0, side_21_3=0):
     _start_round(c)
 
 
+# ---- solo play: one player vs the dealer (v10 patch) --------------------
+# A solo session is a separate per-player game state (kv
+# "solo_game:<player>") run through the exact same engine (deal /
+# action / settle / side bets / insurance / proof recording) by
+# swapping GAME contents under the global request LOCK. The
+# multiplayer table - seats, phase, rail bets, waitlist - is never
+# touched, so solo works even while a multiplayer round is in play,
+# and a multiplayer round never waits on a solo player. Same gates:
+# guest + NIP-07 identity, anyone/invite access, play/real currency
+# validation (real sats still need the dealer node check).
+
+def _fresh_solo_game(player):
+    return {
+        "version": VERSION, "mode": "solo", "solo_player": player,
+        "round_id": 0, "phase": "betting", "dealer": [], "seats": [],
+        "active_seat": 0,
+        "message": "Solo vs Dealer: place your bet and deal instantly.",
+        "stats": {"hands": 0, "wins": 0, "losses": 0, "pushes": 0,
+                  "blackjacks": 0},
+        "round_name": None, "round_slug": None, "block_height": None,
+        "block_hash": None, "started_ts": None, "pending_round": None,
+        "proof_published_round": 0,
+    }
+
+
+def _load_solo_game(c, player):
+    raw = kv_get(c, "solo_game:" + str(player))
+    if raw:
+        try:
+            game = json.loads(raw)
+            if isinstance(game, dict) and game.get("mode") == "solo":
+                game["solo_player"] = player
+                return game
+        except Exception:
+            pass
+    return None
+
+
+@contextmanager
+def _solo_context(c, player):
+    """Run engine code against the player's solo game, then restore
+    the multiplayer GAME exactly as it was."""
+    solo = _load_solo_game(c, player) or _fresh_solo_game(player)
+    main = copy.deepcopy(GAME)
+    GAME.clear()
+    GAME.update(solo)
+    try:
+        yield GAME
+    finally:
+        solo_now = copy.deepcopy(GAME)
+        GAME.clear()
+        GAME.update(main)
+        kv_set(c, "solo_game:" + str(player), json.dumps(solo_now))
+
+
+def solo_deal(c, bet=None, currency="play", player=GUEST,
+              side_pairs=0, side_21_3=0):
+    """Deal a solo hand immediately - no waiting for other seats.
+    With bet=None this is an instant rebet of the last solo bet."""
+    with _solo_context(c, player):
+        if GAME["phase"] in ("player", "insurance"):
+            raise ValueError("your solo hand is already in play - "
+                             "finish it first")
+        if bet is None:
+            last = GAME["seats"][0] if GAME["seats"] else None
+            if not last:
+                raise ValueError("no previous solo bet to rebet - "
+                                 "place a bet first")
+            bet, currency = last["bet"], last["currency"]
+            side_pairs = last.get("side_pairs", 0)
+            side_21_3 = last.get("side_21_3", 0)
+            # Clear the finished hand so take_seat re-seats cleanly.
+            GAME.update(phase="done", dealer=[], seats=[],
+                        active_seat=0)
+        deal(c, bet, currency, player, side_pairs, side_21_3)
+        save_game(c)
+
+
+def solo_action(c, act, player=GUEST):
+    """Hit/stand/double/split/surrender/insurance on the solo hand."""
+    if _load_solo_game(c, player) is None:
+        raise ValueError("no solo hand in play - deal solo first")
+    with _solo_context(c, player):
+        action(c, act, player)
+        save_game(c)
+
+
+def _solo_public(c, player):
+    """Public view of the caller's solo session (hole card hidden
+    mid-hand, exactly like the multiplayer table)."""
+    game = _load_solo_game(c, player)
+    if not game:
+        return None
+    hide = game["phase"] in ("player", "insurance")
+    dealer = [{"face_down": True} if hide and i == 1 else card
+              for i, card in enumerate(game["dealer"])]
+    if game["dealer"]:
+        score = hand_value([game["dealer"][0]])["total"] if hide \
+            else hand_value(game["dealer"])["total"]
+    else:
+        score = None
+    seats = [_public_seat(s, player, c) for s in game["seats"]]
+    last = game["seats"][0] if game["seats"] else None
+    return {
+        "mode": "solo", "phase": game["phase"], "dealer": dealer,
+        "dealer_score": score, "seats": seats,
+        "active_seat": 0, "message": game["message"],
+        "round_name": game.get("round_name"),
+        "round_slug": game.get("round_slug"),
+        "block_height": game.get("block_height"),
+        "stats": game.get("stats"),
+        "last_bet": ({"bet": last["bet"], "currency": last["currency"],
+                      "side_pairs": last.get("side_pairs", 0),
+                      "side_21_3": last.get("side_21_3", 0)}
+                     if last else None),
+        "note": "One player vs the dealer. Deals instantly, never "
+                "waits for other seats, never disturbs the "
+                "multiplayer table.",
+    }
+
+
 def _maybe_reshuffle_after_settle(c):
     """Cut card reached: reveal the old shoe and open a fresh one NOW, so
     the betting phase can collect client-seed entropy for it."""
@@ -1815,6 +1955,10 @@ def _start_round(c):
     GAME["block_hash"] = stamp["block_hash"]
     GAME["started_ts"] = int(time.time())
     GAME["pending_round"] = None
+    if GAME.get("mode") == "solo":
+        GAME["round_name"] = (GAME["round_name"] or "Solo") + " \u00b7 Solo vs Dealer"
+        GAME["round_slug"] = (GAME["round_slug"] or "solo") + "-solo-" + \
+            sha256_hex(str(GAME.get("solo_player")))[:6]
     if SHOE.finalized and len(SHOE.cards) < CUT_CARD:
         # Cut reached without a betting window (e.g. restart): reveal and
         # finalize the new shoe with block entropy only.
@@ -2887,6 +3031,8 @@ def _maybe_promote_after_settle(c):
         return
     if not waiting or GAME["phase"] != "done":
         return
+    if GAME.get("mode") == "solo":
+        return  # solo settle never seats the multiplayer waitlist
     _settle_rail_bets(c)
     GAME.update(phase="betting", dealer=[], seats=[], active_seat=0)
     _promote_waitlist(c)
@@ -3653,8 +3799,10 @@ def fedi_complete(c, federation_id, invite_code, player=GUEST,
 GAME_CATALOG = (
     {"id": "blackjack", "name": "21 Sats Lightning Blackjack",
      "status": "live", "path": "/blackjack",
-     "tagline": "Five seats vs the dealer. Every game named after "
-                "its block height.",
+     "tagline": "Play Solo vs Dealer instantly, or five seats "
+                "multiplayer. Every game named after its block height.",
+     "modes": ["solo", "multiplayer"],
+     "solo_path": "/blackjack?solo=1",
      "rails": ["Lightning", "Cashu", "Fedimint"],
      "identity": "NIP-07", "proof": "SHA-256",
      "host": "dealer's laptop / local setup (Core + LND)"},
@@ -3725,8 +3873,9 @@ def games_catalog(c):
 # display names are NIP-07 by design (trusted npubs).
 _FEATURE_ROWS = (
     # id, name, anyone, invite, guest, nip, play, real, surfaces, gate
-    ("multiplayer", "Multiplayer 5 seats", 1, 1, 1, 1, 1, 1,
-     "lobby+table", "invite mode: redeemed invite to seat"),
+    ("multiplayer", "Multiplayer 5 seats + Solo vs Dealer", 1, 1, 1, 1, 1, 1,
+     "lobby+table", "solo deals instantly, own session; invite mode: "
+     "redeemed invite to seat/deal solo"),
     ("side_bets", "Side bets (Perfect Pairs, 21+3)", 1, 1, 1, 1, 1, 1,
      "table", "with seat"),
     ("surrender", "Surrender / double / split", 1, 1, 1, 1, 1, 1,
@@ -6586,6 +6735,16 @@ class Handler(BaseHTTPRequestHandler):
                     result = toggle_like(c, int(path.split("/")[3]), player)
                 elif path == "/api/action":
                     action(c, body.get("action", ""), player)
+                    result = public_state(c, player)
+                elif path == "/api/solo/deal":
+                    # bet omitted/null = instant rebet of last solo bet
+                    solo_deal(c, body.get("bet"),
+                              body.get("currency", "play"), player,
+                              body.get("side_pairs", 0),
+                              body.get("side_21_3", 0))
+                    result = public_state(c, player)
+                elif path == "/api/solo/action":
+                    solo_action(c, body.get("action", ""), player)
                     result = public_state(c, player)
                 elif path == "/api/faucet":
                     bal = balances(c, player)["play"]

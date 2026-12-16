@@ -1,5 +1,20 @@
 # Changelog
 
+## v10.1 patch — 2026-12-16 (still v10, health version 10)
+
+- **Play Solo vs Dealer:** one player against the dealer, deals
+  instantly - no waiting for other seats or a round timer. Separate
+  per-player session (`POST /api/solo/deal` / `/api/solo/action`,
+  empty-body deal = instant rebet) running the same engine: hit /
+  stand / double / split / surrender / insurance / side bets, same
+  guest+NIP-07, anyone/invite and play/real gates, same SHA-256
+  proof recording. Solo never disturbs a multiplayer round (seats,
+  rail bets, waitlist untouched) and works while one is in play.
+  Prominent **Play Solo vs Dealer** in the lobby catalog card
+  (`/blackjack?solo=1`) and on the table. Feature registry stays
+  exactly 100 (parity row: "Multiplayer 5 seats + Solo vs Dealer").
+- 90 tests (71 + 19).
+
 ## v10.0.0 — 2026-12-16
 
 HGX Arcade platform release. GitHub is the star of the show.

@@ -280,7 +280,7 @@ text-shadow:0 0 12px rgba(247,147,26,.9);animation:burst 1.15s ease-out forwards
   <div class="hand" id="dealerHand"></div>
   <div class="score" id="dealerScore"></div>
   <div class="message" id="message">Place your bet.</div>
-  <div class="seat-label">Seats &middot; up to 5 players</div>
+  <div class="seat-label" id="seatsLabel">Seats &middot; up to 5 players &middot; or Play Solo vs Dealer</div>
   <div class="seats" id="seats"></div>
   <div class="score" id="playerScore"></div>
   <div class="dock">
@@ -535,6 +535,16 @@ Open source (MIT) &mdash; Bitcoin only, sats only &mdash; Private table, run you
 // settles; proof is public at /api/proof for every viewer.
 var CHIP_VALUES = [21,100,500,1000,2100];
 var selectedBet = 100, currency = 'play', S = null, depositHash = null, pollTimer = null;
+// Solo vs Dealer (v10 patch): own per-player session on the server,
+// deals instantly, never disturbs the multiplayer table.
+var soloMode = /[?&]solo=1/.test(window.location.search) ||
+               window.localStorage.getItem('bj_solo_mode')==='1';
+function setSoloMode(on){
+  soloMode = !!on;
+  window.localStorage.setItem('bj_solo_mode', on?'1':'0');
+}
+function soloView(){ return (soloMode && S && S.solo) ? S.solo : null; }
+function viewPhase(){ var v=soloView(); if(v) return v.phase; if(soloMode) return 'betting'; return S?S.phase:'betting'; }
 
 function fmt(n){ return Number(n).toLocaleString('en-CA'); }
 function el(id){ return document.getElementById(id); }
@@ -673,17 +683,20 @@ function render(){
   }
   if (el('phaseBar')){
     var steps=['BETTING','DEAL','PLAY','SETTLE'];
-    var cur=(S.phase==='betting')?0:(S.phase==='insurance')?1:(S.phase==='player')?2:3;
+    var vp=viewPhase();
+    var cur=(vp==='betting')?0:(vp==='insurance')?1:(vp==='player')?2:3;
     el('phaseBar').innerHTML=steps.map(function(st,i){
       return (i?'<span class="arr">\u25B8</span>':'')+
         '<span class="step'+(i===cur?' on':i<cur?' done':'')+'">'+st+'</span>';
     }).join('');
   }
-  el('dealerHand').innerHTML = S.dealer.map(cardHtml).join('');
-  el('dealerScore').innerHTML = S.dealer.length
-    ? ((S.phase==='player'||S.phase==='insurance') ? 'Showing <b>'+S.dealer_score+'</b>'
-       : 'Dealer has <b>'+S.dealer_score+'</b>') : '';
-  el('message').textContent = S.message;
+  var sv=soloView();
+  var vDealer=sv?sv.dealer:S.dealer, vScore=sv?sv.dealer_score:S.dealer_score, vPhase=viewPhase();
+  el('dealerHand').innerHTML = vDealer.map(cardHtml).join('');
+  el('dealerScore').innerHTML = vDealer.length
+    ? ((vPhase==='player'||vPhase==='insurance') ? 'Showing <b>'+vScore+'</b>'
+       : 'Dealer has <b>'+vScore+'</b>') : '';
+  el('message').textContent = sv ? ('\u26A1 SOLO vs DEALER \u00B7 '+sv.message) : (soloMode ? '\u26A1 SOLO vs DEALER \u00B7 Place your bet, sir - just you and the dealer.' : S.message);
   renderNextStep();
   var nb=el('nodeBadge');
   if (nb){ var dn=S.dealer_node||{};
@@ -693,15 +706,16 @@ function render(){
     nb.className='badge '+(dn.dealer_runs_core_and_lnd_locally?'badge-ok':'badge-bad'); }
   var bp=el('balancePill');
   if (bp) bp.innerHTML='\u20BF <b>'+fmt(S.balances[currency])+'</b> '+currency+' sats';
-  el('seats').innerHTML = S.seats.length ? S.seats.map(function(seat,i){
+  var vSeats = sv ? sv.seats : S.seats;
+  el('seats').innerHTML = vSeats.length ? vSeats.map(function(seat,i){
     var who = seat.you ? 'You' : (seat.player==='guest' ? 'Guest' : seat.player.slice(0,14)+'...');
-    var cls = 'seat' + (seat.you?' you':'') + (S.phase==='done'&&seat.net>0?' won':'') + (S.phase==='done'&&seat.net<0?' lost':'') +
-      ((S.phase==='player' && i===S.active_seat) ||
-       (S.phase==='insurance' && !seat.insurance_decided) ? ' turn' : '');
+    var cls = 'seat' + (seat.you?' you':'') + (vPhase==='done'&&seat.net>0?' won':'') + (vPhase==='done'&&seat.net<0?' lost':'') +
+      ((vPhase==='player' && i===(sv?0:S.active_seat)) ||
+       (vPhase==='insurance' && !seat.insurance_decided) ? ' turn' : '');
     var handsHtml = seat.hands.map(function(h,hi){
       var label = h.cards.length ? (h.total + (h.soft && h.total<=21 ? ' soft' : '') + (h.total>21 ? ' - bust' : '')) : 'waiting';
       if (h.result) label += ' - ' + h.result;
-      return '<div class="phand'+(S.phase==='player'&&i===S.active_seat&&hi===seat.active_hand?' active':'')+'">' +
+      return '<div class="phand'+(vPhase==='player'&&i===(sv?0:S.active_seat)&&hi===seat.active_hand?' active':'')+'">' +
         '<div class="hand">'+h.cards.map(cardHtml).join('')+'</div>' +
         '<div class="betline">'+label+' &middot; bet '+fmt(h.bet)+(h.doubled?' (doubled)':'')+'</div></div>';
     }).join('');
@@ -712,17 +726,21 @@ function render(){
     if (seat.side_21_3) side += '21+3 '+fmt(seat.side_21_3)+
       (seat.side_results.twentyone3 ? ' ('+seat.side_results.twentyone3.result+
         (seat.side_results.twentyone3.payout?' +'+fmt(seat.side_results.twentyone3.payout):'')+')' : '');
-    var net = (S.phase==='done' && seat.net!==null && seat.net!==undefined)
+    var net = (vPhase==='done' && seat.net!==null && seat.net!==undefined)
       ? '<div class="betline">net '+(seat.net>0?'+':'')+fmt(seat.net)+' '+seat.currency+' sats</div>' : '';
     return '<div class="'+cls+'"><div class="who">'+avatarHtml(who)+'Seat '+(i+1)+' &middot; '+who+
       ' &middot; '+seat.currency+'</div>'+handsHtml+
       (side?'<div class="betline">'+side+'</div>':'')+net+'</div>';
-  }).join('') + emptySeats(S.seats.length) : emptySeats(0);
-  el('playerScore').innerHTML = S.phase==='player'
+  }).join('') + (sv?'':emptySeats(S.seats.length)) : (soloMode?'<div class="seat empty"><div class="who">You vs Dealer</div><div class="emptyring">21</div><div class="betline">tap chips, then Play Solo</div></div>':emptySeats(0));
+  el('playerScore').innerHTML = soloMode
+    ? (vPhase==='player' ? '<b>Your move</b> - just you against the dealer'
+       : vPhase==='insurance' ? 'Insurance decision - just you'
+       : 'Solo vs Dealer - deals instantly, no waiting for seats')
+    : (S.phase==='player'
     ? 'Seat <b>'+(S.active_seat+1)+' of '+S.seats.length+'</b> to act'
-    : (S.phase==='betting' && S.seats.length ? S.seats.length+' seat(s) taken - any seated player may deal' : '');
+    : (S.phase==='betting' && S.seats.length ? S.seats.length+' seat(s) taken - any seated player may deal' : ''));
 
-  var bettingOpen=(S.phase==='betting'||S.phase==='done');
+  var bettingOpen=(viewPhase()==='betting'||viewPhase()==='done');
   el('chips').innerHTML = CHIP_VALUES.map(function(v){
     return '<button type="button" class="chip c'+v+'" data-chip="'+v+'" '+
       (bettingOpen?'':'disabled')+' aria-label="Add '+fmt(v)+' sats">+'+fmt(v)+'</button>';
@@ -787,6 +805,21 @@ function emptySeats(n){
 function renderNextStep(){
   var box=el('nextStep'); if(!box||!S) return;
   var mine=mySeat(), t='';
+  var sv=soloView();
+  if (soloMode){
+    var sm=sv&&sv.seats.length?sv.seats[0]:null;
+    if (S.access && S.access.mode==='invite' && !S.access.invited)
+      t='Invite-only game \u2014 redeem your invite in Dealer &amp; Fedi to play solo. Watching is free.';
+    else if (!sv || sv.phase==='betting')
+      t='\u26A1 <b>Solo vs Dealer</b>: tap chips, then <b>Play Solo vs Dealer</b> \u2014 deals instantly, just you and the dealer.';
+    else if (sv.phase==='done')
+      t=(sm&&sm.net>0?'You won +'+fmt(sm.net)+' sats':sm&&sm.net<0?'You lost '+fmt(-sm.net)+' sats':'Push')+
+        ' \u2014 <b>Solo rebet</b> for the next hand instantly, or change your chips.';
+    else if (sv.phase==='insurance')
+      t='Dealer shows an ace: <b>Insurance</b> or <b>No insurance</b>?';
+    else t='Your turn vs the dealer: <b>Hit</b> or <b>Stand</b>?';
+    box.innerHTML=t; return;
+  }
   if (S.access && S.access.mode==='invite' && !S.access.invited && !mine)
     t='Invite-only game \u2014 redeem your invite in Dealer &amp; Fedi to play. Watching is free.';
   else if (S.phase==='betting'||S.phase==='done'){
@@ -794,7 +827,7 @@ function renderNextStep(){
       t=(mine.net>0?'You won +'+fmt(mine.net)+' sats \u2014 play again?':mine.net<0?'You lost '+fmt(-mine.net)+' sats \u2014 play again?':'Push \u2014 play again?')+' Tap chips, then Deal.';
     else if (mine) t='You are seated. Press <b>Deal round</b> when the table is ready.';
     else if (S.seats.length>=5) t='Table full \u2014 join the <b>Waitlist</b> tab, or bet on the players in <b>Rail</b>.';
-    else t='Place your bet: tap chips to build it, then <b>Deal</b> solo or <b>Take seat</b> to play with others.';
+    else t='Place your bet: tap chips, then <b>Play Solo vs Dealer</b> instantly or <b>Take seat</b> to play with others.';
   }
   else if (S.phase==='insurance')
     t=(mine&&!mine.insurance_decided)?'Dealer shows an ace: <b>Insurance</b> or <b>No insurance</b>?':'Waiting for insurance decisions\u2026';
@@ -854,6 +887,33 @@ function mySeat(){
 function renderControls(){
   var html='', mine=mySeat();
   var sideTotal = sideBetTotal();
+  if (soloMode){
+    var sv=S.solo, sm=sv&&sv.seats.length?sv.seats[0]:null;
+    var sphase=sv?sv.phase:'betting';
+    if (sphase==='betting'||sphase==='done'){
+      html += btn('Play Solo vs Dealer '+fmt(selectedBet)+' '+(currency==='real'?'real':'play')+' sats', true,
+                  S.balances[currency]<selectedBet+sideTotal);
+      if (sv&&sv.last_bet) html += btn('Solo rebet '+fmt(sv.last_bet.bet)+' '+sv.last_bet.currency, false,
+                  S.balances[sv.last_bet.currency]<sv.last_bet.bet+sv.last_bet.side_pairs+sv.last_bet.side_21_3);
+      if (sphase==='done'&&sm&&sm.hand_id) html += btn('Flex this hand', false, false);
+      if (currency==='play' && S.balances.play<21000) html += btn('Faucet to 21,000', false, false);
+    } else if (sphase==='insurance'){
+      html = btn('Insurance '+fmt(sm.insurance_bet)+' sats', false, S.balances[sm.currency]<sm.insurance_bet) + btn('No insurance', true, false);
+    } else if (sphase==='player'){
+      var h=sm.hands[sm.active_hand];
+      var canDouble=h.cards.length===2 && S.balances[sm.currency]>=h.bet && !h.split_aces;
+      var canSplit=h.cards.length===2 && h.cards[0].rank===h.cards[1].rank && sm.hands.length<4 && S.balances[sm.currency]>=h.bet;
+      var canSurrender=h.cards.length===2 && !h.from_split && sm.hands.length===1;
+      html = btn('Hit',true,false)+btn('Stand',false,false)+btn('Double',false,!canDouble)+
+             btn('Split',false,!canSplit)+btn('Surrender',false,!canSurrender);
+    }
+    html += btn('Multiplayer table', false, false);
+    el('controls').innerHTML=html;
+    Array.prototype.forEach.call(el('controls').querySelectorAll('[data-act]'), function(b){
+      b.onclick=function(){ act(b.getAttribute('data-act')); };
+    });
+    return;
+  }
   if (S.phase==='betting' || S.phase==='done'){
     if (S.phase==='betting' && S.seats.length){
       if (!mine) html += btn('Take seat '+fmt(selectedBet)+' '+(currency==='real'?'real':'play')+' sats', false,
@@ -886,6 +946,7 @@ function renderControls(){
       html = '<span class="betline">'+(mine?'Waiting for seat '+(S.active_seat+1)+'.':'Spectating this round.')+'</span>';
     }
   }
+  html += btn('Play Solo vs Dealer', false, false);
   el('controls').innerHTML=html;
   Array.prototype.forEach.call(el('controls').querySelectorAll('[data-act]'), function(b){
     b.onclick=function(){ act(b.getAttribute('data-act')); };
@@ -910,8 +971,18 @@ function rememberBet(bet, cur, sb){
 function refresh(){ return api('/api/state').then(function(s){ S=s; render(); }); }
 function act(label){
   var p, sb=sideBets();
-  if (label==='Flex this hand'){
-    var mine=mySeat();
+  if (label==='Multiplayer table'){ setSoloMode(false); render(); return; }
+  if (label.indexOf('Play Solo vs Dealer')===0){
+    setSoloMode(true);
+    rememberBet(selectedBet, currency, sb);
+    p=api('/api/solo/deal', Object.assign({bet:selectedBet,currency:currency}, sb));
+  }
+  else if (label.indexOf('Solo rebet')===0){
+    setSoloMode(true);
+    p=api('/api/solo/deal', {});
+  }
+  else if (label==='Flex this hand'){
+    var mine=soloMode&&S.solo&&S.solo.seats.length?S.solo.seats[0]:mySeat();
     api('/api/flex',{hand_id: mine ? mine.hand_id : null}).then(function(r){
       loadPosts();
       el('message').textContent = r.created ? 'Flex posted. Share it on X or Nostr below.' : 'Already flexed - see the feed below.';
@@ -932,9 +1003,9 @@ function act(label){
     p=api('/api/deal', last);
   }
   else if (label.indexOf('Faucet')===0) p=api('/api/faucet',{});
-  else if (label.indexOf('Insurance')===0) p=api('/api/action',{action:'insurance'});
-  else if (label==='No insurance') p=api('/api/action',{action:'no_insurance'});
-  else p=api('/api/action',{action:label.toLowerCase()});
+  else if (label.indexOf('Insurance')===0) p=api(soloMode?'/api/solo/action':'/api/action',{action:'insurance'});
+  else if (label==='No insurance') p=api(soloMode?'/api/solo/action':'/api/action',{action:'no_insurance'});
+  else p=api(soloMode?'/api/solo/action':'/api/action',{action:label.toLowerCase()});
   p.then(function(s){ S=s; render(); loadHistory(); loadLeaderboard(); }).catch(function(e){ fail(e); refresh(); });
 }
 
@@ -983,12 +1054,12 @@ function withdraw(){
 document.addEventListener('keydown', function(e){
   if (!S || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   var k=e.key.toLowerCase();
-  if (S.phase==='player'){
+  if (viewPhase()==='player'){
     if(k==='h')act('Hit'); else if(k==='s')act('Stand');
     else if(k==='d')act('Double'); else if(k==='p')act('Split');
     else if(k==='r')act('Surrender');
-  } else if ((S.phase==='betting'||S.phase==='done') && e.key==='Enter'){
-    act('Deal');
+  } else if ((viewPhase()==='betting'||viewPhase()==='done') && e.key==='Enter'){
+    act(soloMode?'Play Solo vs Dealer':'Deal');
   }
 });
 

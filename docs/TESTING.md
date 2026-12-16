@@ -8,9 +8,9 @@ every push and pull request.
 
 | Suite | Command | Result |
 |---|---|---|
-| Integration + unit | `python3 tests/test_server.py` | **68 tests, OK** (42.5s) |
+| Integration + unit | `python3 tests/test_server.py` | **71 tests, OK** |
 | Scenarios | `python3 tests/test_scenarios.py` | **19 tests, OK** |
-| **Total** | | **87 tests green** |
+| **Total** | | **90 tests green** |
 
 Coverage areas: server-authoritative dealing/escrow/accounting over
 300 hands, deposits/withdrawals (mock LNbits), NIP-07 login and
@@ -19,7 +19,9 @@ guest-token migration, multiplayer/side bets/surrender, Cashu BDHKE
 tips/Wall of Fame/history waitlist, SHA-256 proof chains + entropy
 verify, anyone/invite + dealer node gate + fedi founding, registry
 announce (signed, private redaction, Genesis seed), lobby-first
-catalog, feature parity, and the 100-feature registry.
+catalog, feature parity, the 100-feature registry, and Solo vs
+Dealer (guest hand + instant rebet, solo during a multiplayer
+round with pending rail bet untouched, invite gate + NIP solo).
 
 ## Feature registry verification
 

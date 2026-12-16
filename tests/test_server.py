@@ -2227,5 +2227,119 @@ class V10HundredFeaturesTest(unittest.TestCase):
 
 
 
+class SoloVsDealerTest(unittest.TestCase):
+    """v10 patch: solo play - one player vs dealer, instant deal +
+    rebet, separate session that never disturbs multiplayer."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import server as sv
+        import nostr as nostr_lib
+        cls.sv, cls.nostr = sv, nostr_lib
+        cls.saved_dir, cls.saved_shoe = sv.DATA_DIR, sv.SHOE
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.sv.DATA_DIR, cls.sv.SHOE = cls.saved_dir, cls.saved_shoe
+        cls.sv._fresh_game()
+
+    def setUp(self):
+        sv = self.sv
+        self.tmp = tempfile.TemporaryDirectory()
+        sv.DATA_DIR = Path(self.tmp.name)
+        sv.SHOE = sv.Shoe(); sv._fresh_game(); sv.init_db()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _finish_solo(self, c, player):
+        guard = 0
+        while True:
+            solo = self.sv._solo_public(c, player)
+            if solo["phase"] not in ("insurance", "player"):
+                return solo
+            guard += 1
+            self.assertLess(guard, 60, "solo hand stuck")
+            if solo["phase"] == "insurance":
+                self.sv.solo_action(c, "no_insurance", player=player)
+            else:
+                hand = solo["seats"][0]["hands"][
+                    solo["seats"][0]["active_hand"]]
+                self.sv.solo_action(
+                    c, "hit" if hand["total"] < 17 else "stand",
+                    player=player)
+
+    def test_guest_solo_hand_and_instant_rebet(self):
+        sv = self.sv
+        with sv.db() as c:
+            guest = sv.create_guest_token(c)["player"]
+            sv.solo_deal(c, 100, "play", player=guest,
+                         side_pairs=21, side_21_3=21)
+            solo = sv._solo_public(c, guest)
+            self.assertEqual(len(solo["seats"]), 1)
+            self.assertEqual(len(solo["dealer"]), 2)
+            self.assertIn("Solo vs Dealer", solo["round_name"])
+            if solo["phase"] in ("player", "insurance"):
+                # hole card hidden mid-hand
+                self.assertTrue(solo["dealer"][1].get("face_down"))
+            solo = self._finish_solo(c, guest)
+            self.assertEqual(solo["phase"], "done")
+            self.assertIsNotNone(solo["seats"][0]["net"])
+            self.assertEqual(solo["last_bet"]["bet"], 100)
+            # instant rebet: no bet argument repeats last solo bet
+            sv.solo_deal(c, None, player=guest)
+            solo = self._finish_solo(c, guest)
+            self.assertEqual(solo["phase"], "done")
+            self.assertEqual(solo["seats"][0]["bet"], 100)
+            # multiplayer table untouched throughout
+            self.assertEqual(sv.GAME["phase"], "betting")
+            self.assertEqual(sv.GAME["seats"], [])
+            c.commit()
+
+    def test_solo_during_multiplayer_round(self):
+        sv = self.sv
+        with sv.db() as c:
+            alice = sv.create_guest_token(c)["player"]
+            bob = sv.create_guest_token(c)["player"]
+            # multiplayer: alice seats, rail bet pending, round deals
+            sv.take_seat(c, 100, "play", player=alice)
+            sv.place_rail_bet(c, 0, "win", 100, "play", player=bob)
+            sv.deal(c, player=alice)
+            self.assertIn(sv.GAME["phase"], ("insurance", "player", "done"))
+            main_phase, main_seats = sv.GAME["phase"], len(sv.GAME["seats"])
+            # bob plays solo vs dealer at the same time
+            sv.solo_deal(c, 100, "play", player=bob)
+            solo = self._finish_solo(c, bob)
+            self.assertEqual(solo["phase"], "done")
+            # multiplayer round + pending rail bet undisturbed
+            self.assertEqual(sv.GAME["phase"], main_phase)
+            self.assertEqual(len(sv.GAME["seats"]), main_seats)
+            pending = c.execute(
+                "SELECT COUNT(*) FROM rail_bets WHERE status='pending'"
+            ).fetchone()[0]
+            self.assertEqual(pending,
+                             1 if main_phase != "done" else pending)
+            c.commit()
+
+    def test_solo_invite_gate_and_nip(self):
+        sv = self.sv
+        nip = self.nostr.pubkey_from_secret("ab" * 32)
+        with sv.db() as c:
+            guest = sv.create_guest_token(c)["player"]
+            sv.set_access_mode(c, "invite")
+            with self.assertRaises(Exception):
+                sv.solo_deal(c, 100, "play", player=guest)
+            for player in (guest, nip):
+                inv = sv.create_invite(c, "solo", max_uses=1,
+                                       expires_hours=24)
+                sv.redeem_invite(c, inv["code"], player=player)
+                sv.solo_deal(c, 100, "play", player=player)
+                solo = self._finish_solo(c, player)
+                self.assertEqual(solo["phase"], "done")
+            sv.set_access_mode(c, "anyone")
+            c.commit()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -554,7 +554,8 @@ function loadCatalog(){
         (live?'<b>'+fmt(g.hosted_tables)+'</b> hosted table(s) · <b>'+fmt(g.players_seated)+
           '</b> seated · <b>'+fmt(g.open_seats)+'</b> open seats<br>':'')+
         'host: '+esc(g.host)+'</div>'+
-        (live?'<a class="join" href="'+esc(g.path||'/blackjack')+'">⚡ Play '+esc(g.id)+'</a>'
+        (live?'<a class="join" href="'+esc(g.solo_path||((g.path||'/blackjack')+'?solo=1'))+'">⚡ Play Solo vs Dealer</a> '+
+              '<a class="join" href="'+esc(g.path||'/blackjack')+'">Play multiplayer</a>'
              :'<a class="join locked" href="#host" title="Coming soon - host your own table first">Coming soon &middot; host it first</a>')+
         '</article>';
     }).join('');

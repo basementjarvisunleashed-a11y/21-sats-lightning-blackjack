@@ -7,6 +7,17 @@ asserts the count is exactly 100 and every entry is marked live.
 Feature parity (anyone/invite, guest/NIP-07, play/real, local/world,
 lobby/table) is in the same response as the parity matrix.
 
+**Solo vs Dealer (v10.1 patch, registry still exactly 100):** the
+multiplayer feature now reads "Multiplayer 5 seats + Solo vs Dealer"
+in the parity matrix. Solo is a separate per-player session
+(`POST /api/solo/deal`, `POST /api/solo/action`; empty-body deal =
+instant rebet) that deals immediately against the dealer - no
+waiting for other seats - with the same rules, side bets, insurance,
+gates (guest/NIP-07, anyone/invite, play/real) and proof recording,
+and never disturbs a multiplayer round in progress. Lobby catalog
+card and table both carry a prominent **Play Solo vs Dealer** button
+(`/blackjack?solo=1`).
+
 ## Lobby
 
 | # | Feature | Where |

@@ -1,5 +1,16 @@
 # Changelog
 
+## v14.1.0 — 2026-12-16 (simple lobby + widgets, health version 14)
+
+Proper lobby setup, much simpler, user-friendly above all: one hero
+("Play blackjack. That's it."), one clear next step, big labeled
+PLAY SOLO / PLAY AT THE TABLE buttons, first-time guidance, simple
+games list. Advanced features as 12 plain-words live widgets (identity,
+wallet, node, hi-scores, hosted tables, catalog, proof, VIP,
+responsible play, relays, invite, settings) — drag/order, hide/show,
+sizes, collapse, layout persisted on device. Mobile stack, iPad grid,
+desktop dashboard. 286 live features. Table untouched.
+
 ## v14.0.0 — 2026-12-16 (90s arcade × modern app, health version 14)
 
 100 GUI improvements (docs/GUI-100.md, registry gui14_001-100; 272 live

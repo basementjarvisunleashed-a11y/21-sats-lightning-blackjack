@@ -9224,6 +9224,21 @@ FEATURE_REGISTRY = [
     ("gui14_099_loading_coin_spinner", "gui-v14", "Coin spinner loading", "arcade layer"),
     ("gui14_100_footer_credit_plate", "gui-v14", "HGX Arcade credit plate", "arcade layer"),
     # --- end v14 GUI-100 ---
+    # --- v14.1 simple lobby + widgets (plain words, user-friendly) ---
+    ("lobby_simple_hero", "lobby-v14.1", "Simple lobby front door: one hero, PLAY SOLO / PLAY TABLE", "lobby"),
+    ("lobby_next_step", "lobby-v14.1", "One clear next step, always shown", "lobby"),
+    ("lobby_first_time_guide", "lobby-v14.1", "First-time plain-words guidance, dismissible", "lobby"),
+    ("lobby_widget_grid", "lobby-v14.1", "Advanced features as a widget dashboard grid", "lobby"),
+    ("lobby_widget_drag_order", "lobby-v14.1", "Drag or move widgets up/down to reorder", "lobby"),
+    ("lobby_widget_hide_show", "lobby-v14.1", "Hide widgets and bring them back from the tray", "lobby"),
+    ("lobby_widget_sizes", "lobby-v14.1", "Widget sizes: normal / wide / full", "lobby"),
+    ("lobby_widget_collapse", "lobby-v14.1", "Collapse widgets with labeled Show/Hide details", "lobby"),
+    ("lobby_widget_layout_persist", "lobby-v14.1", "Widget layout persisted on device (localStorage)", "lobby"),
+    ("lobby_widget_live_data", "lobby-v14.1", "Widgets show live data from existing APIs", "lobby"),
+    ("lobby_widget_plain_words", "lobby-v14.1", "Plain-words widget titles, jargon explained", "lobby"),
+    ("lobby_widget_labeled_buttons", "lobby-v14.1", "Every control labeled, no mystery icons", "lobby"),
+    ("lobby_widget_thumb_targets", "lobby-v14.1", "Big thumb targets on every lobby control", "lobby"),
+    ("lobby_widget_responsive", "lobby-v14.1", "Mobile stack, iPad 2-col, desktop 3-col dashboard", "lobby"),
 ]
 assert len(FEATURE_REGISTRY) >= 100, len(FEATURE_REGISTRY)
 assert len({f[0] for f in FEATURE_REGISTRY}) == len(FEATURE_REGISTRY)

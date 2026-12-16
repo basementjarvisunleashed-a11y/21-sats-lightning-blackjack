@@ -12,7 +12,7 @@ version accessible.
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
-![features](https://img.shields.io/badge/features-272%20live-f7931a)
+![features](https://img.shields.io/badge/features-286%20live-f7931a)
 
 ## Contents
 
@@ -78,8 +78,10 @@ attract mode, VS DEALER splash, hi-score table, chiptune bleeps (**muted by
 default**), combo popups — fused with a modern smooth app: 60fps transforms,
 spring easing, one-thumb dock, plain words, reduced-motion/contrast respect.
 **100 GUI improvements**, each registered in `GET /api/features`
-(`gui14_001`–`gui14_100`, 272 live features total) and documented in
+(`gui14_001`–`gui14_100`, 286 live features total) and documented in
 [docs/GUI-100.md](docs/GUI-100.md). Lobby + table + iPhone/iPad + website.
+
+**v14.1 Steam-style library lobby + widgets:** top nav, games sidebar (favorites/search/categories), hero banner, giant green PLAY, last played/play time, Activity/Friends/Notes/Achievements panels, plus simple lobby + widgets: one hero, one next step, big PLAY SOLO / PLAY AT THE TABLE buttons, and every advanced feature as a plain-words widget card you can drag, resize, hide, and collapse — layout saved on your device. See [docs/PLATFORM.md](docs/PLATFORM.md#lobby-widgets-v141--simple-front-door-advanced-dashboard).
 
 ### Subsections
 - **Start:** insert-coin screen once per session, skippable, never blocks `?solo=1`
@@ -191,8 +193,8 @@ honest gates, local/world).
     timer, dealer-funded promo pool with a hash-chained public ledger
     (claims pay only while the pool covers them — no fake money).
 
-Registry: **172 live features** (`GET /api/features`). Tests: **151**
-(103 + 19). Health version **11**.
+Registry then: 172 live features. Current registry: **286 live features**
+(`GET /api/features`), health version **14** (v14.1 lobby).
 
 ## Money rails
 

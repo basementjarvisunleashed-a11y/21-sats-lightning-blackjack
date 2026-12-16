@@ -74,3 +74,29 @@ Everything under **HGX Engineering**; games division **HGX Arcade**.
 Lobby/catalog: "HGX Arcade (by HGX Engineering)". Game header/footer:
 `HGX Arcade · HGX Engineering · Jarvis`, keep `@basementjarvisu ·
 basementjarvisunleashed@gmail.com`.
+
+## Lobby widgets (v14.1 — simple front door, advanced dashboard)
+
+The lobby (`/` and `/lobby`) opens simple: one hero ("Play blackjack.
+That's it."), one always-visible **next step**, two big labeled buttons
+(**PLAY SOLO** / **PLAY AT THE TABLE**), first-time plain-words guidance,
+and a simple games list. User-friendly above all: plain words, jargon
+explained, every button labeled (no mystery icons), big thumb targets,
+readable type/contrast, forgiving back/hide/show controls.
+
+All advanced features live below as **widgets** (cards) with live data
+from the existing APIs: Who you are (identity/Nostr), Your money
+(balance/wallet), The Bitcoin computer (node/block), High scores,
+Tables you can join (hosted tables), Games list (catalog), Fair-play
+proof, Your level & rewards (VIP/XP), Stay in control (responsible
+play), Nostr network (registry/relays), Have an invite?, Page settings.
+
+**Customize this page** turns on labeled edit tools per widget:
+drag to move (or Move up / Move down), Size: normal/wide/full,
+Hide this card (bring it back from the hidden-cards tray — nothing is
+deleted), plus Show/Hide details collapse and Reset layout to default.
+Layout (order/hidden/sizes/collapsed) persists on-device in
+`localStorage` key `hgx_lobby_widgets_v1`. Mobile stacks, iPad is a
+2-column grid, desktop a 3-column dashboard. The classic lobby sections
+remain below, labeled as optional detail. Health version stays integer
+14; registry grows by 14 `lobby_*` features (286 live).

@@ -11,6 +11,7 @@ Start at the [README hub](../README.md), then:
 | [SDK.md](SDK.md) | Game SDK: manifest, identity, rails, proof, registry |
 | [FEATURES-100.md](FEATURES-100.md) | The original 100 live features, where to find each |
 | [GUI-100.md](GUI-100.md) | v14: 100 GUI improvements, 90s arcade × modern app |
+| [QA-CHECKLIST.md](QA-CHECKLIST.md) | v14.1 final QA: foolproof, maxi-first, every-button proof |
 | [NOSTR.md](NOSTR.md) | v12 Nostr: signers, relays, zaps, 36-NIP matrix |
 | [IOS.md](IOS.md) | v13 iPhone/iPad: PWA, Capacitor, App Store gates |
 | [../DISCUSSIONS.md](../DISCUSSIONS.md) | GitHub Discussions categories + seed posts |
@@ -19,7 +20,7 @@ Start at the [README hub](../README.md), then:
 | [DEPLOY.md](DEPLOY.md) | Host your own table: Docker, VPS+Caddy, Tor onion, funnel |
 | [TESTING.md](TESTING.md) | Test report: suites, coverage, fresh-clone verification |
 | [TRANSPARENCY.md](TRANSPARENCY.md) | Open-source, Bitcoin-only, version-access principles |
-| [VERSIONS.md](VERSIONS.md) | Every version v1-v14, commit + zip |
+| [VERSIONS.md](VERSIONS.md) | Every version v1-v14.1, commit + zip |
 
 Repo root: [CHANGELOG](../CHANGELOG.md) ·
 [CONTRIBUTING](../CONTRIBUTING.md) · [SECURITY](../SECURITY.md) ·

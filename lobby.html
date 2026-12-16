@@ -548,6 +548,515 @@ background:rgba(127,212,255,.07);border:1px solid rgba(127,212,255,.3)}
 <body>
 <canvas id="hashRain" aria-hidden="true"></canvas><div class="vignette" aria-hidden="true"></div>
 <div class="wrap">
+<!-- v14.1 simple lobby + widgets: plain words, big labeled buttons, one clear next step -->
+<style id="v141-lobby-css">
+/* ===== v14.1 lobby: simple front door + widget dashboard =====
+   User-friendly above all: plain words, labels on every button, big
+   thumb targets (>=52px), readable type, one obvious next step. */
+.simple-hero [hidden],.widgets-head [hidden]{display:none!important}
+.simple-hero{margin:16px 0 14px;padding:clamp(22px,4vw,38px);border-radius:28px;position:relative;overflow:hidden;
+ border:2px solid rgba(247,147,26,.55);
+ background:radial-gradient(640px 320px at 88% -30%,rgba(247,147,26,.40),transparent 62%),
+ linear-gradient(150deg,#221503,#14100a 46%,#0a0a0e);box-shadow:0 18px 44px rgba(0,0,0,.6)}
+.simple-hero .kick{font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#ffb54d}
+.simple-hero h2{margin:8px 0 6px;font-size:clamp(34px,6vw,58px);line-height:1.02}
+.simple-hero h2 i{font-style:normal;color:#f7931a}
+.simple-hero p.lead{font-size:clamp(17px,2.4vw,20px);line-height:1.5;color:#e8dfca;max-width:620px;margin:0 0 8px}
+.next-step{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0;padding:16px 18px;border-radius:18px;
+ background:rgba(61,220,132,.10);border:1.5px solid rgba(61,220,132,.55);font-size:17px;line-height:1.45}
+.next-step b{color:#3ddc84}
+.play-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 6px}
+.play-big{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-decoration:none;border-radius:22px;
+ padding:22px;min-height:118px;transition:transform .15s,box-shadow .2s}
+.play-big:active{transform:scale(.98)}
+.play-big .t{font-size:clamp(24px,4vw,34px);font-weight:900;letter-spacing:-.02em}
+.play-big .d{font-size:16px;line-height:1.45}
+.play-solo{background:linear-gradient(180deg,#ffb54d,#f7931a 58%,#e07f06);color:#211304;border:1px solid #ffd9a0;
+ box-shadow:0 14px 34px rgba(247,147,26,.42)}
+.play-table{background:rgba(255,255,255,.06);color:#f7f3ea;border:1.5px solid rgba(247,147,26,.55)}
+.play-table .d{color:#cfc8b8}
+.games-simple{margin:14px 0 4px}
+.games-simple h3{margin:0 0 10px;font-size:20px}
+.game-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px 18px;margin-bottom:10px;border-radius:18px;
+ background:rgba(22,22,29,.72);border:1px solid rgba(255,255,255,.10)}
+.game-row .gn{font-size:19px;font-weight:800}
+.game-row .gd{color:#b8b0a0;font-size:15.5px;line-height:1.45;flex:1 1 220px}
+.game-row .go{margin-left:auto}
+.btn-plain{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:13px 22px;
+ border-radius:16px;font-size:16.5px;font-weight:800;font-family:inherit;cursor:pointer;text-decoration:none;
+ background:rgba(255,255,255,.06);color:#f7f3ea;border:1.5px solid rgba(247,147,26,.5)}
+.btn-plain:hover{border-color:#f7931a;color:#ffb54d}
+.btn-plain.primary{background:linear-gradient(180deg,#ffb54d,#f7931a);color:#211304;border-color:#ffd9a0}
+.btn-plain.small{min-height:46px;padding:9px 16px;font-size:15px;border-radius:13px}
+.widgets-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:30px 2px 6px}
+.widgets-head h2{margin:0;font-size:clamp(24px,3.6vw,32px)}
+.widgets-head p{flex:1 1 260px;margin:0;color:#b8b0a0;font-size:16px;line-height:1.5}
+.widget-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:14px 0 8px;align-items:start}
+.widget{background:linear-gradient(180deg,rgba(30,30,40,.66),rgba(20,20,27,.78));border:1.5px solid rgba(255,255,255,.11);
+ border-radius:22px;padding:18px;box-shadow:0 14px 34px rgba(0,0,0,.5);min-width:0}
+.widget.wide{grid-column:span 2}
+.widget.full{grid-column:1/-1}
+.widget.dragging{opacity:.55;border-color:#f7931a}
+.widget.dragover{outline:3px dashed #f7931a;outline-offset:3px}
+.widget-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.widget-head h3{margin:0;font-size:20px;flex:1 1 auto}
+.widget .what{color:#b8b0a0;font-size:15.5px;line-height:1.55;margin:0 0 12px}
+.widget .live{font-size:16.5px;line-height:1.65}
+.widget .live b{color:#ffb54d}
+.widget .live .big{font-size:30px;font-weight:900;color:#ffb54d;font-variant-numeric:tabular-nums}
+.widget .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.widget table{width:100%;border-collapse:collapse;font-size:15.5px}
+.widget td,.widget th{padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left}
+.widget .edit-tools{display:none;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:12px;border-radius:14px;
+ background:rgba(247,147,26,.10);border:1.5px dashed rgba(247,147,26,.6)}
+body.widgets-editing .widget .edit-tools{display:flex}
+.edit-tools .drag-handle{cursor:grab;touch-action:none}
+.hidden-tray{display:none;margin:14px 0;padding:16px 18px;border-radius:18px;border:1.5px dashed rgba(247,147,26,.6);
+ background:rgba(247,147,26,.07);font-size:16px;line-height:1.6}
+body.widgets-editing .hidden-tray{display:block}
+.hidden-tray .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.classic-divider{margin:36px 0 4px;padding:18px;border-radius:18px;text-align:center;color:#b8b0a0;
+ border:1px solid rgba(255,255,255,.10);font-size:16.5px;line-height:1.6}
+.classic-divider b{color:#f7f3ea;font-size:19px}
+.first-time{margin:14px 0;padding:16px 18px;border-radius:18px;background:rgba(143,216,255,.08);
+ border:1.5px solid rgba(143,216,255,.45);font-size:16.5px;line-height:1.6}
+@media(max-width:1023px){.widget-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:680px){.widget-grid{grid-template-columns:1fr}.widget.wide{grid-column:span 1}
+ .play-row{grid-template-columns:1fr}.play-big{min-height:104px}
+ .game-row .go{margin-left:0;width:100%}.game-row .go .btn-plain{width:100%}}
+@media(prefers-reduced-motion:reduce){.play-big,.btn-plain{transition:none}}
+</style>
+<!-- v14.1 Steam-style lobby (own branding/art, no Valve assets) -->
+<style id="v141-steam-css">
+.simple-hero{display:none!important}
+.steam{margin:14px 0 6px;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.12);
+ background:linear-gradient(180deg,#1b2838 0%,#171a21 340px,#101216 100%);color:#c7d5e0;
+ box-shadow:0 24px 60px rgba(0,0,0,.65);font-family:Arial,Helvetica,sans-serif}
+.steam-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px 18px;background:#171d25}
+.steam-top .logo{font-weight:900;color:#fff;font-size:19px;margin-right:18px;letter-spacing:-.02em}
+.steam-top .logo i{font-style:normal;color:#f7931a}
+.steam-top a{color:#b8b6b4;text-decoration:none;font-weight:700;font-size:15px;letter-spacing:.06em;
+ padding:10px 14px;border-radius:6px;min-height:44px;display:inline-flex;align-items:center}
+.steam-top a:hover,.steam-top a.on{color:#fff;background:rgba(255,255,255,.08)}
+.steam-top .sp{flex:1}
+.steam-top .who{color:#8f98a0;font-size:14px}
+.steam-body{display:grid;grid-template-columns:250px 1fr;min-height:640px}
+.steam-side{background:rgba(0,0,0,.28);padding:14px 10px;border-right:1px solid rgba(255,255,255,.07)}
+.steam-side input{width:100%;background:#316282;border:1px solid #000;color:#fff;border-radius:4px;
+ padding:10px 12px;font-size:15px;margin-bottom:12px}
+.steam-side input::placeholder{color:#c7d5e0}
+.steam-cat{font-size:12px;letter-spacing:.12em;color:#8f98a0;font-weight:800;margin:14px 8px 6px;text-transform:uppercase}
+.steam-game{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:0;
+ color:#c7d5e0;font-size:15.5px;padding:9px 10px;border-radius:5px;cursor:pointer;min-height:44px;font-family:inherit}
+.steam-game:hover{background:rgba(255,255,255,.08);color:#fff}
+.steam-game.on{background:linear-gradient(90deg,#3d6c8d,transparent);color:#fff;font-weight:700}
+.steam-game .thumb{width:26px;height:26px;border-radius:5px;flex:0 0 auto;display:grid;place-items:center;
+ background:radial-gradient(circle at 35% 30%,#ffd9a0,#f7931a 60%,#a85f06);color:#fff;font-weight:900;font-size:14px}
+.steam-game.soon{opacity:.55}
+.steam-game .fav{margin-left:auto;color:#8f98a0;font-size:16px;padding:4px}
+.steam-game .fav.on{color:#ffb54d}
+.steam-main{padding:0 0 22px;min-width:0}
+.steam-hero{position:relative;min-height:300px;padding:34px clamp(20px,4vw,44px);overflow:hidden;
+ background:radial-gradient(620px 300px at 82% 0%,rgba(247,147,26,.5),transparent 62%),
+ radial-gradient(500px 320px at 8% 110%,rgba(27,90,130,.75),transparent 62%),
+ linear-gradient(150deg,#123a2a,#0b2c42 55%,#071521)}
+.steam-hero .kick{color:#a4d007;font-weight:800;letter-spacing:.18em;font-size:12px;text-transform:uppercase}
+.steam-hero h2{margin:8px 0 6px;color:#fff;font-size:clamp(38px,6vw,68px);line-height:1;letter-spacing:-.03em;max-width:560px}
+.steam-hero p{color:#d6e4ef;font-size:17px;line-height:1.55;max-width:520px;margin:0}
+.steam-art{position:absolute;right:clamp(8px,4vw,54px);top:34px;display:flex;align-items:flex-start;pointer-events:none}
+.pcard{width:118px;height:166px;border-radius:13px;background:linear-gradient(165deg,#fff,#f6efe0);
+ color:#111;box-shadow:0 22px 44px rgba(0,0,0,.6);padding:12px;font-weight:900;font-size:34px;line-height:1}
+.pcard small{display:block;font-size:44px;text-align:center;margin-top:26px}
+.pcard.red{color:#c0392b}
+.pcard.a{transform:rotate(-9deg)}
+.pcard.j{transform:rotate(8deg) translate(-26px,16px)}
+.steam-chip{position:absolute;right:120px;bottom:-18px;width:92px;height:92px;border-radius:50%;
+ border:9px dashed #fff;background:radial-gradient(circle,#ffb54d,#f7931a 62%,#a85f06);
+ display:grid;place-items:center;color:#211304;font-weight:900;font-size:24px;
+ box-shadow:0 18px 36px rgba(0,0,0,.55)}
+.steam-playbar{display:flex;flex-wrap:wrap;align-items:center;gap:22px;margin:-34px clamp(16px,3vw,36px) 0;
+ position:relative;z-index:2;padding:18px 22px;border-radius:8px;
+ background:linear-gradient(180deg,rgba(40,58,74,.96),rgba(23,32,42,.96));
+ box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.steam-play{background:linear-gradient(180deg,#a4d007,#5c7e10);color:#fff;border:0;border-radius:5px;
+ font-size:24px;font-weight:800;letter-spacing:.08em;padding:16px 58px;min-height:64px;cursor:pointer;
+ text-decoration:none;display:inline-flex;align-items:center;box-shadow:0 8px 22px rgba(92,126,16,.5)}
+.steam-play:hover{background:linear-gradient(180deg,#b6e610,#6b9413)}
+.steam-stat .l{font-size:12px;letter-spacing:.1em;color:#8f98a0;text-transform:uppercase;font-weight:700}
+.steam-stat .v{color:#fff;font-size:18px;font-weight:700;margin-top:3px}
+.steam-solo{color:#a4d007;font-weight:800;text-decoration:none;font-size:16px;padding:12px 6px}
+.steam-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:20px clamp(16px,3vw,36px) 0;
+ border-bottom:1px solid rgba(255,255,255,.12)}
+.steam-tabs a{color:#b8b6b4;text-decoration:none;font-weight:700;font-size:15.5px;
+ padding:12px 16px;min-height:48px;display:inline-flex;align-items:center;border-radius:6px 6px 0 0}
+.steam-tabs a:hover,.steam-tabs a.on{color:#fff;background:rgba(255,255,255,.08)}
+.steam-panels{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;
+ margin:18px clamp(16px,3vw,36px) 0;align-items:start}
+.steam-panel{background:rgba(0,0,0,.30);border-radius:8px;padding:18px}
+.steam-panel h3{margin:0 0 12px;color:#fff;font-size:18px}
+.steam-panel p,.steam-panel li{color:#c7d5e0;font-size:15.5px;line-height:1.6}
+.steam-panel ul{margin:0;padding-left:20px}
+.steam-panel textarea{width:100%;min-height:110px;background:#10161d;color:#fff;
+ border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:12px;font-size:15.5px;font-family:inherit}
+.steam-ach{display:flex;flex-wrap:wrap;gap:10px}
+.steam-ach span{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+ border-radius:8px;padding:10px 13px;font-size:14.5px;color:#e8dfca}
+.steam-next{margin:16px clamp(16px,3vw,36px) 0;padding:15px 18px;border-radius:8px;
+ background:rgba(164,208,7,.13);border:1px solid rgba(164,208,7,.55);color:#eaf5d0;
+ font-size:16.5px;line-height:1.55}
+@media(max-width:1150px){.steam-art{opacity:.45;transform:scale(.82);transform-origin:top right}}
+@media(max-width:900px){.steam-body{grid-template-columns:1fr}
+ .steam-side{order:2}.steam-art{opacity:.4;right:-30px}
+ .steam-panels{grid-template-columns:1fr}.steam-play{width:100%;justify-content:center}}
+</style>
+<section class="steam" aria-label="HGX Arcade library">
+  <nav class="steam-top" aria-label="Main">
+    <span class="logo">&#8383; HGX <i>ARCADE</i></span>
+    <a href="/" class="on">GAMES</a><a href="/">LOBBY</a>
+    <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions">COMMUNITY</a>
+    <a href="/blackjack#cashier">PROFILE</a>
+    <span class="sp"></span><span class="who" id="steamWho">Guest &middot; sats only &middot; no KYC</span>
+  </nav>
+  <div class="steam-body">
+    <aside class="steam-side" aria-label="Your games">
+      <input id="steamSearch" type="search" placeholder="Search your games" aria-label="Search your games">
+      <div class="steam-cat">&#9733; Favorites</div>
+      <div id="steamFavs"><p style="color:#8f98a0;font-size:14.5px;margin:4px 8px">
+        Tap the star on a game to pin it here.</p></div>
+      <div class="steam-cat">Bitcoin games (live)</div>
+      <div id="steamLive"></div>
+      <div class="steam-cat">Coming soon</div>
+      <div id="steamSoon"></div>
+      <div class="steam-cat">Categories</div>
+      <button type="button" class="steam-game" data-cat="all"><span class="thumb">&#8383;</span>All games</button>
+      <button type="button" class="steam-game" data-cat="live"><span class="thumb">&#9654;</span>Live now</button>
+      <button type="button" class="steam-game" data-cat="soon"><span class="thumb">&#9203;</span>Coming soon</button>
+    </aside>
+    <div class="steam-main">
+      <div class="steam-hero">
+        <div class="kick">21 Sats &middot; Lightning &middot; Nostr &middot; your node</div>
+        <h2>Lightning Blackjack</h2>
+        <p>Play blackjack. That&rsquo;s it. Free play sats to start, real Bitcoin
+        optional. Your keys, your node, proof you can verify. No fiat, no KYC, no accounts.</p>
+        <div class="steam-art" aria-hidden="true">
+          <div class="pcard a">A<small>&#9824;</small></div>
+          <div class="pcard j red">J<small>&#9829;</small></div>
+          <div class="steam-chip">21</div>
+        </div>
+      </div>
+      <div class="steam-playbar">
+        <a class="steam-play" href="/blackjack?solo=1">&#9654; PLAY</a>
+        <div class="steam-stat"><div class="l">Last played</div><div class="v" id="steamLast">Never yet</div></div>
+        <div class="steam-stat"><div class="l">Play time</div><div class="v" id="steamTime">0 minutes</div></div>
+        <div class="steam-stat"><div class="l">Your record</div><div class="v" id="steamRecord">0-0-0</div></div>
+        <a class="steam-solo" href="/blackjack">Play at the table with other people &rarr;</a>
+      </div>
+      <div class="steam-next" id="steamNext"><b>Your next step:</b>
+        tap the green <b>PLAY</b> button. Solo game, just you vs the dealer, starts right away.
+        First time? Chip = bet, Deal = start, Hit = one more card, Stand = dealer&rsquo;s turn.</div>
+      <nav class="steam-tabs" aria-label="Game pages">
+        <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack" class="on">Store Page (GitHub)</a>
+        <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions">Community</a>
+        <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions">Discussions</a>
+        <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/PLATFORM.md">Guides</a>
+        <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/SUPPORT.md">Support</a>
+      </nav>
+      <div class="steam-panels">
+        <div>
+          <section class="steam-panel" aria-label="Activity">
+            <h3>Activity</h3><div id="steamActivity"><p>Loading recent activity&hellip;</p></div>
+          </section>
+          <section class="steam-panel" aria-label="Achievements" style="margin-top:16px">
+            <h3>Achievements</h3><div class="steam-ach" id="steamAch"><span>Loading&hellip;</span></div>
+          </section>
+        </div>
+        <div>
+          <section class="steam-panel" aria-label="Friends who play">
+            <h3>Friends who play</h3><div id="steamFriends">
+            <p>Sign in with Nostr and people you follow will show here.
+            No account, no friends list sold to anyone — it is your Nostr graph.</p></div>
+          </section>
+          <section class="steam-panel" aria-label="Notes" style="margin-top:16px">
+            <h3>Notes</h3>
+            <textarea id="steamNotes" placeholder="Your notes — saved on this device only. Strategy, bankroll plan, anything."></textarea>
+            <p id="steamNotesSaved" aria-live="polite"></p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="simple-hero" aria-label="Start playing">
+  <div class="kick">HGX Arcade &middot; Bitcoin games &middot; free to try</div>
+  <h2>Play blackjack. <i>That&rsquo;s it.</i></h2>
+  <p class="lead">No account needed. You get free play sats (practice money) to start.
+  Real Bitcoin is optional, later, only if you want it.</p>
+  <div class="maxi-strip" aria-label="Bitcoin maxi rules" style="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 2px">
+      <span class="pill">Your node</span><span class="pill">Your keys</span>
+      <span class="pill">Sats only</span><span class="pill">No fiat</span>
+      <span class="pill">No KYC</span><span class="pill">No accounts</span>
+      <span class="pill">Proof you can verify</span><span class="pill">Nostr identity</span>
+      <span class="pill">Open source (MIT)</span><span class="pill">Run your own</span>
+    </div>
+    <p class="lead" style="font-size:16px">Built for Bitcoin maxis: the dealer runs their own
+    Bitcoin Core + LND, you keep your keys, every deck is proof you can verify,
+    and anyone can run their own table from GitHub.</p>
+    <div class="next-step" id="nextStep" aria-live="polite"><b>Your next step:</b>
+    <span id="nextStepText">Pick how you want to play below &mdash; solo is the easiest start.</span></div>
+  <div class="play-row">
+    <a class="play-big play-solo" href="/blackjack?solo=1">
+      <span class="t">&#9654; PLAY SOLO</span>
+      <span class="d">Just you against the dealer. Starts right away, no waiting. Best first game.</span></a>
+    <a class="play-big play-table" href="/blackjack">
+      <span class="t">&#9824; PLAY AT THE TABLE</span>
+      <span class="d">Sit with other people at the shared table. Rounds start when players are ready.</span></a>
+  </div>
+  <div class="first-time" id="firstTime" hidden>
+    <b>First time here?</b> Tap <b>PLAY SOLO</b>. Tap a chip to bet, tap <b>Deal</b>,
+    then <b>Hit</b> means &ldquo;one more card&rdquo; and <b>Stand</b> means &ldquo;I&rsquo;m happy, dealer&rsquo;s turn&rdquo;.
+    Get closer to 21 than the dealer without going over. That is the whole game.
+    <div class="row" style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+      <a class="btn-plain primary" href="/blackjack?solo=1">Start my first game</a>
+      <button class="btn-plain" type="button" id="firstTimeDone">Got it, hide this</button>
+    </div>
+  </div>
+  <div class="games-simple">
+    <h3>All games</h3>
+    <div id="gamesSimple"><div class="game-row"><span class="gn">Blackjack</span>
+      <span class="gd">The live game. Solo or at the table.</span>
+      <span class="go"><a class="btn-plain primary" href="/blackjack?solo=1">Play blackjack</a></span></div></div>
+  </div>
+</section>
+
+<!-- v14.1 Championship modes + player bar (own art, sats only) -->
+<style id="v141-champ-css">
+.champ{display:grid;grid-template-columns:270px 1fr;gap:16px;margin:18px 0 6px;align-items:start}
+.champ-rail,.mode-card{background:linear-gradient(180deg,rgba(30,30,40,.78),rgba(16,16,22,.86));
+ border:1.5px solid rgba(247,147,26,.35);border-radius:20px;padding:18px;color:#f7f3ea}
+.champ-rail h3,.mode-card h3{margin:0 0 8px}
+.champ-rail .count{font-size:30px;font-weight:900;color:#ffb54d;font-variant-numeric:tabular-nums}
+.champ-tabs{display:flex;gap:8px;margin:14px 0}
+.champ-tabs button{flex:1;min-height:48px;border-radius:12px;font-weight:800;font-family:inherit;
+ background:rgba(255,255,255,.06);color:#f7f3ea;border:1.5px solid rgba(247,147,26,.4);cursor:pointer}
+.champ-tabs button.on{background:linear-gradient(180deg,#ffb54d,#f7931a);color:#211304}
+.champ-rail ol{margin:8px 0;padding-left:22px;line-height:1.7;font-size:15.5px}
+.mission{padding:11px 13px;border-radius:13px;background:rgba(255,255,255,.05);
+ border:1px solid rgba(255,255,255,.1);margin-bottom:9px;font-size:15px;line-height:1.5}
+.mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.mode-card{position:relative;overflow:hidden;min-height:330px;display:flex;flex-direction:column}
+.mode-card:before{content:"";position:absolute;inset:0 0 auto;height:120px;pointer-events:none;
+ background:radial-gradient(320px 150px at 80% -20%,rgba(247,147,26,.55),transparent 62%),
+ linear-gradient(150deg,#123a2a,#0b2c42)}
+.mode-card>*{position:relative}
+.mode-card .art{font-size:54px;line-height:1;margin:8px 0 26px;color:#fff;text-shadow:0 12px 30px rgba(0,0,0,.6)}
+.mode-card h3{font-size:27px;letter-spacing:.02em}
+.mode-card p{color:#cfc8b8;font-size:16px;line-height:1.55;flex:1}
+.mode-card .limits{font-weight:800;color:#ffb54d;font-size:16px;margin:8px 0}
+.mode-card .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.mode-card.soon{opacity:.78;border-style:dashed}
+.player-bar{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:65;
+ display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:18px 0 8px;padding:14px 18px;
+ border-radius:20px;background:linear-gradient(180deg,rgba(38,38,50,.94),rgba(14,14,20,.96));
+ border:1.5px solid rgba(247,147,26,.5);box-shadow:0 18px 44px rgba(0,0,0,.65);color:#f7f3ea}
+.player-bar .ava{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
+ background:linear-gradient(145deg,#ffd9a0,#f7931a);color:#211304;font-weight:900;font-size:22px}
+.player-bar .who b{font-size:18px}
+.xpbar{width:170px;height:12px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:5px}
+.xpbar i{display:block;height:100%;background:linear-gradient(90deg,#a4d007,#ffb54d)}
+.player-bar .bal{font-size:16px;line-height:1.5}.player-bar .bal b{color:#ffb54d}
+.player-bar .sp{flex:1}
+@media(max-width:1023px){.champ{grid-template-columns:1fr}.mode-grid{grid-template-columns:1fr}
+ .mode-card{min-height:0}}
+</style>
+<section class="champ" aria-label="Choose how to play">
+  <aside class="champ-rail" aria-label="Weekly rankings and missions">
+    <h3>Weekly rankings</h3>
+    <p style="color:#b8b0a0;margin:0">New week starts in</p>
+    <div class="count" id="weekCount">--:--:--</div>
+    <div class="champ-tabs" role="tablist" aria-label="Ranking type">
+      <button type="button" id="rankClassic" class="on">CLASSIC</button>
+      <button type="button" id="rankTourney">TOURNAMENT</button>
+    </div>
+    <ol id="rankList"><li>Loading rankings&hellip;</li></ol>
+    <h3 style="margin-top:20px">Missions</h3>
+    <div id="missionList">
+      <div class="mission"><b>First hand</b> — play one solo hand.</div>
+      <div class="mission"><b>First win</b> — beat the dealer once.</div>
+      <div class="mission"><b>Blackjack!</b> — get dealt 21.</div>
+    </div>
+    <p style="color:#b8b0a0;font-size:14.5px;line-height:1.55">Missions are just for fun and
+    level XP. No shop, no gems, no dollars — sats only.</p>
+  </aside>
+  <div class="mode-grid">
+    <article class="mode-card" aria-label="Classic mode">
+      <div class="art">&#9824;&#9829;</div>
+      <h3>CLASSIC</h3>
+      <p>The real game. Play solo against the dealer, or sit at the shared
+      table with other people. Your keys, your node, proof you can verify.</p>
+      <div class="limits">Bets 21 &ndash; 21,000 sats</div>
+      <div class="row">
+        <a class="btn-plain primary" href="/blackjack?solo=1">&#9654; PLAY NOW (solo)</a>
+        <a class="btn-plain" href="/blackjack">Play at table</a>
+        <button type="button" class="btn-plain" id="privateCreateBtn">Private Table: CREATE</button>
+      </div>
+      <p id="privateNote" aria-live="polite" style="flex:none"></p>
+    </article>
+    <article class="mode-card" aria-label="Sit and go tournament">
+      <div class="art">&#127942;</div>
+      <h3>SIT-N-GO</h3>
+      <p>Timed tournament leaderboard. Find a match, take a seat, and climb
+      the rankings before the clock runs out.</p>
+      <div class="limits" id="tourneyInfo">Checking tournament&hellip;</div>
+      <div class="row">
+        <a class="btn-plain primary" href="/blackjack">FIND MATCH</a>
+        <button type="button" class="btn-plain" id="queueBtn">Check waiting queue</button>
+      </div>
+      <p id="queueNote" aria-live="polite" style="flex:none"></p>
+    </article>
+    <article class="mode-card soon" aria-label="World tour coming soon">
+      <div class="art">&#127758;</div>
+      <h3>WORLD TOUR</h3>
+      <p>Tables hosted by dealers around the world, each running their own
+      Bitcoin node. Travel the lobby, keep your Nostr identity.</p>
+      <div class="limits">Coming soon — not playable yet</div>
+      <div class="row"><span class="btn-plain" aria-disabled="true">Coming soon</span>
+      <a class="btn-plain" href="#widget-tables">See hosted tables</a></div>
+    </article>
+  </div>
+</section>
+<div class="player-bar" aria-label="Your player bar">
+  <div class="ava" id="pbAvatar" aria-hidden="true">G</div>
+  <div class="who"><b id="pbName">Guest</b>
+    <div id="pbLevel">Level 1 &middot; VIP</div>
+    <div class="xpbar" aria-label="Experience progress"><i id="pbXp" style="width:8%"></i></div>
+  </div>
+  <div class="bal">Play sats <b id="pbPlay">21,000</b><br>Real sats <b id="pbReal">0</b></div>
+  <div class="sp"></div>
+  <div class="bal">Free play sats refill<br><b id="nextSats">ready when you are low</b></div>
+  <button type="button" class="btn-plain primary" id="faucetBtn">Get free play sats</button>
+  <a class="btn-plain" href="/blackjack#cashier">Cashier</a>
+</div>
+<script>
+(function(){
+'use strict';
+function el(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function headers(){return {'Content-Type':'application/json',
+ 'X-Session-Token':localStorage.getItem('bj_session')||'',
+ 'X-Guest-Token':localStorage.getItem('bj_guest_token')||''};}
+function get(p){return fetch(p,{headers:headers()}).then(function(r){
+ if(!r.ok)throw 0;return r.json();});}
+/* weekly countdown to Monday 00:00 local */
+function tickWeek(){
+ var now=new Date(),end=new Date(now);
+ end.setDate(now.getDate()+((8-now.getDay())%7||7));end.setHours(0,0,0,0);
+ var s=Math.max(0,Math.floor((end-now)/1000));
+ var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),ss=s%60;
+ el('weekCount').textContent=d+'d '+String(h).padStart(2,'0')+':'+
+  String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');}
+tickWeek();setInterval(tickWeek,1000);
+function rankings(kind){
+ el('rankClassic').classList.toggle('on',kind==='classic');
+ el('rankTourney').classList.toggle('on',kind!=='classic');
+ var path=kind==='classic'?'/api/standings?window=week':'/api/tournament';
+ get(path).then(function(d){
+  var rows=(d.standings||d.rows||[]).slice(0,8);
+  el('rankList').innerHTML=rows.length?rows.map(function(r){
+   return '<li><b>'+esc(r.label||r.player||'player')+'</b> — '+
+    esc(r.points||0)+' pts</li>';}).join('')
+   :'<li>No rankings yet this week. Play a hand to get on the board.</li>';
+  if(kind!=='classic'){
+   var t=d.tournament||{};
+   el('tourneyInfo').textContent=t.active||t.name
+    ?('Tournament: '+(t.name||'running')):'No tournament running right now — classic still open.';}
+ }).catch(function(){el('rankList').innerHTML=
+  '<li>Rankings could not load. <button type="button" class="btn-plain small" '+
+  'onclick="location.reload()">Try again</button></li>';});}
+el('rankClassic').onclick=function(){rankings('classic');};
+el('rankTourney').onclick=function(){rankings('tourney');};
+rankings('classic');
+get('/api/tournament').then(function(d){
+ var t=d.tournament||{};
+ el('tourneyInfo').textContent=(t.active||t.name)
+  ?('Tournament: '+(t.name||'running now'))
+  :'No tournament running right now — FIND MATCH seats you at the table.';
+}).catch(function(){el('tourneyInfo').textContent=
+ 'Tournament info unavailable — classic is always open.';});
+el('queueBtn').onclick=function(){
+ get('/api/state').then(function(s){
+  var wl=s.waitlist||s.waiting||[];
+  el('queueNote').textContent=Array.isArray(wl)&&wl.length
+   ?wl.length+' player(s) waiting for a seat.'
+   :'Nobody is waiting. FIND MATCH will seat you right away.';
+ }).catch(function(){el('queueNote').textContent=
+  'Queue check failed — FIND MATCH still works.';});};
+el('privateCreateBtn').onclick=function(){
+ el('privateNote').innerHTML='Private tables are invite-only. '+
+  'Open the table, sign in as dealer, and create invites there — '+
+  '<a href="/blackjack" style="color:#ffb54d;font-weight:800">go to the table</a>. '+
+  'Guests with a code use the “Have an invite?” card below.';};
+/* missions from achievements */
+get('/api/achievements').then(function(d){
+ var list=(d.achievements||d.items||[]).slice(0,5);
+ if(list.length)el('missionList').innerHTML=list.map(function(a){
+  return '<div class="mission"><b>'+esc(a.name||a.title||a.id)+'</b>'+
+   (a.description?' — '+esc(a.description):'')+
+   (a.unlocked?' &#10003; done':'')+'</div>';}).join('');
+}).catch(function(){});
+/* player bar + faucet refill countdown */
+function playerBar(){
+ if(!(localStorage.getItem('bj_session')||localStorage.getItem('bj_guest_token')))return;
+ get('/api/state').then(function(s){
+  var b=s.balances||{},who=(s.player&&s.player.label)||'Guest';
+  el('pbName').textContent=who;
+  el('pbAvatar').textContent=who.slice(0,1).toUpperCase();
+  el('pbPlay').textContent=Number(b.play||0).toLocaleString('en-CA');
+  el('pbReal').textContent=Number(b.real||0).toLocaleString('en-CA');
+ }).catch(function(){});
+ get('/api/vip').then(function(d){
+  var v=d.vip||d;
+  el('pbLevel').textContent='Level '+(v.level||1)+' · VIP '+(v.title||'');
+  var pct=v.next_level_xp?Math.min(100,100*(v.xp||0)/v.next_level_xp):8;
+  el('pbXp').style.width=pct+'%';
+ }).catch(function(){});}
+playerBar();setInterval(playerBar,20000);
+function tickFaucet(){
+ var until=+(localStorage.getItem('hgx_next_sats')||0),now=Date.now();
+ if(until>now){var s=Math.ceil((until-now)/1000);
+  el('nextSats').textContent='NEXT SATS IN '+Math.floor(s/60)+':'+
+   String(s%60).padStart(2,'0');}
+ else el('nextSats').textContent='ready when you are low';}
+tickFaucet();setInterval(tickFaucet,1000);
+el('faucetBtn').onclick=function(){
+ if(!(localStorage.getItem('bj_session')||localStorage.getItem('bj_guest_token'))){
+  el('nextSats').textContent='start as guest first (card below), then tap again';
+  return;}
+ fetch('/api/faucet',{method:'POST',headers:headers(),body:'{}'})
+  .then(function(r){return r.json().then(function(j){
+   if(!r.ok)throw new Error(j.error||'refill not ready');
+   localStorage.setItem('hgx_next_sats',String(Date.now()+3600*1000));
+   el('nextSats').textContent='refilled — good luck';
+   playerBar();});})
+  .catch(function(e){el('nextSats').textContent=e.message+
+   ' — play sats are free, real sats are never forced.';});};
+})();
+</script>
+
+<div class="widgets-head">
+  <h2>Your arcade dashboard</h2>
+  <p>Everything advanced lives here as simple cards (widgets). Read only what you care about.
+  You can move, resize, or hide any card &mdash; your layout is saved on this device.</p>
+  <button class="btn-plain" type="button" id="customizeBtn" aria-pressed="false">Customize this page</button>
+  <button class="btn-plain" type="button" id="resetWidgetsBtn" hidden>Reset layout to default</button>
+</div>
+<div class="hidden-tray" id="hiddenTray" aria-label="Hidden widgets">
+  <b>Hidden cards</b> &mdash; tap Show to bring one back. Nothing is deleted, ever.
+  <div class="row" id="hiddenTrayRow"><span>No cards are hidden right now.</span></div>
+</div>
+<div class="widget-grid" id="widgetGrid" aria-label="Arcade widgets"></div>
+
 <header>
   <div class="brand"><div class="coin">&#8383;</div>
     <div><h1>HGX <span>Arcade</span></h1>
@@ -1982,5 +2491,504 @@ var idle;function arm(){clearTimeout(idle);idle=setTimeout(function(){pop('INSER
 }catch(e){}})();
 </script>
 <!-- v14-arcade-end -->
+<!-- v14.1 widget engine: order/hide/size/collapse persisted; live data; plain words -->
+<script>
+(function(){
+'use strict';
+var LSKEY='hgx_lobby_widgets_v1';
+function el(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fmt(n){return n==null||isNaN(Number(n))?'—':Number(n).toLocaleString('en-CA');}
+function headers(){return {'Content-Type':'application/json',
+ 'X-Session-Token':localStorage.getItem('bj_session')||'',
+ 'X-Guest-Token':localStorage.getItem('bj_guest_token')||'',
+ 'X-Table-Code':localStorage.getItem('bj_table_code')||''};}
+function get(path){return fetch(path,{headers:headers()}).then(function(r){
+ if(!r.ok)throw new Error(path+' '+r.status);return r.json();});}
+function post(path,body){return fetch(path,{method:'POST',headers:headers(),
+ body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){
+ if(!r.ok)throw new Error(j.error||('Error '+r.status));return j;});});}
+function hasIdentity(){return !!(localStorage.getItem('bj_session')||
+ localStorage.getItem('bj_guest_token'));}
+
+/* Widget definitions. title/what are plain words; jargon is explained. */
+var DEFS=[
+ {id:'identity',title:'Who you are',size:'normal',
+  what:'Play as a guest (no sign-up), or sign in with Nostr — a free internet identity you own, so your balance and record follow you.'},
+ {id:'wallet',title:'Your money',size:'normal',
+  what:'Play sats are free practice money. Real sats are real Bitcoin — optional, and only through the cashier at the table.'},
+ {id:'node',title:'The Bitcoin computer',size:'normal',
+  what:'This arcade runs on the dealer\u2019s own laptop with its own Bitcoin node (a full copy of Bitcoin) and Lightning (fast Bitcoin payments). This card proves it is awake.'},
+ {id:'hiscore',title:'High scores',size:'wide',
+  what:'The best players so far, like an arcade cabinet. Points come from winning hands.'},
+ {id:'tables',title:'Tables you can join',size:'wide',
+  what:'Every hosted table, public (anyone can join) and private (invite needed). The Genesis Table is the first one, pinned first.'},
+ {id:'catalog',title:'Games list',size:'normal',
+  what:'Every game in the arcade. Blackjack is live now; the rest are coming soon and cannot be played yet.'},
+ {id:'proof',title:'Fair-play proof',size:'normal',
+  what:'The cards are locked in with a fingerprint (a SHA-256 hash) before dealing, then revealed after — so nobody can change the deck mid-game. You can check it yourself.'},
+ {id:'vip',title:'Your level & rewards',size:'normal',
+  what:'Playing earns experience points (XP) and levels. Higher levels earn a small share back (rakeback) when the dealer funds the reward pool.'},
+ {id:'responsible',title:'Stay in control',size:'normal',
+  what:'Set your own limits, take a break, or pause deposits. These always work, even in private games, and cashing out is never blocked.'},
+ {id:'relays',title:'Nostr network',size:'normal',
+  what:'Nostr is the open network behind your identity, chat, and scores. Relays are the servers that carry those messages — this arcade uses its own.'},
+ {id:'invite',title:'Have an invite?',size:'normal',
+  what:'Private games need an invite code from the dealer. Paste it here once and it carries to the table with you.'},
+ {id:'settings',title:'Page settings',size:'normal',
+  what:'Sound, the old-TV (CRT) effect, and your dashboard layout. Saved on this device only.'}
+];
+var DEFAULT_ORDER=DEFS.map(function(d){return d.id;});
+function loadLayout(){
+ try{var raw=localStorage.getItem(LSKEY);if(!raw)return null;
+  var o=JSON.parse(raw);if(!o||!Array.isArray(o.order))return null;return o;}
+ catch(e){return null;}}
+var layout=loadLayout()||{order:DEFAULT_ORDER.slice(),hidden:{},sizes:{},collapsed:{}};
+DEFS.forEach(function(d){if(layout.order.indexOf(d.id)<0)layout.order.push(d.id);});
+layout.order=layout.order.filter(function(id){return DEFAULT_ORDER.indexOf(id)>=0;});
+layout.hidden=layout.hidden||{};layout.sizes=layout.sizes||{};layout.collapsed=layout.collapsed||{};
+function saveLayout(){try{localStorage.setItem(LSKEY,JSON.stringify(layout));}catch(e){}}
+function sizeOf(d){return layout.sizes[d.id]||d.size;}
+
+function render(){
+ var grid=el('widgetGrid');grid.innerHTML='';
+ layout.order.forEach(function(id){
+  var d=DEFS.filter(function(x){return x.id===id;})[0];if(!d)return;
+  if(layout.hidden[id])return;
+  var w=document.createElement('section');
+  w.className='widget'+(sizeOf(d)==='wide'?' wide':sizeOf(d)==='full'?' full':'');
+  w.id='widget-'+id;w.setAttribute('aria-label',d.title);
+  var collapsed=!!layout.collapsed[id];
+  w.innerHTML=
+   '<div class="edit-tools" aria-label="Move or change this card">'+
+    '<button type="button" class="btn-plain small drag-handle" draggable="true" '+
+     'aria-label="Drag to move '+esc(d.title)+'">&#8597; Drag to move</button>'+
+    '<button type="button" class="btn-plain small" data-act="up">Move up</button>'+
+    '<button type="button" class="btn-plain small" data-act="down">Move down</button>'+
+    '<button type="button" class="btn-plain small" data-act="size">Size: '+esc(sizeOf(d))+' (tap to change)</button>'+
+    '<button type="button" class="btn-plain small" data-act="hide">Hide this card</button>'+
+   '</div>'+
+   '<div class="widget-head"><h3>'+esc(d.title)+'</h3>'+
+    '<button type="button" class="btn-plain small" data-act="collapse" aria-expanded="'+(!collapsed)+'">'+
+     (collapsed?'Show details':'Hide details')+'</button></div>'+
+   (collapsed?'':'<p class="what">'+esc(d.what)+'</p><div class="live" id="live-'+id+'">Loading&hellip;</div>');
+  grid.appendChild(w);
+  wireWidget(w,d);
+ });
+ renderTray();refreshAll();
+}
+function renderTray(){
+ var row=el('hiddenTrayRow');var hidden=DEFS.filter(function(d){return layout.hidden[d.id];});
+ if(!hidden.length){row.innerHTML='<span>No cards are hidden right now.</span>';return;}
+ row.innerHTML='';
+ hidden.forEach(function(d){
+  var b=document.createElement('button');b.type='button';b.className='btn-plain small';
+  b.textContent='Show: '+d.title;
+  b.onclick=function(){delete layout.hidden[d.id];saveLayout();render();};
+  row.appendChild(b);});
+}
+function move(id,dir){
+ var i=layout.order.indexOf(id),j=i+dir;
+ if(i<0||j<0||j>=layout.order.length)return;
+ var t=layout.order[i];layout.order[i]=layout.order[j];layout.order[j]=t;
+ saveLayout();render();
+ var w=el('widget-'+id);if(w)w.scrollIntoView({block:'nearest'});
+}
+function wireWidget(w,d){
+ w.querySelectorAll('[data-act]').forEach(function(b){
+  b.onclick=function(){
+   var act=b.getAttribute('data-act');
+   if(act==='up')move(d.id,-1);
+   else if(act==='down')move(d.id,1);
+   else if(act==='hide'){layout.hidden[d.id]=true;saveLayout();render();}
+   else if(act==='collapse'){layout.collapsed[d.id]=!layout.collapsed[d.id];
+    saveLayout();render();}
+   else if(act==='size'){
+    var order=['normal','wide','full'];
+    layout.sizes[d.id]=order[(order.indexOf(sizeOf(d))+1)%3];
+    saveLayout();render();}
+  };});
+ var handle=w.querySelector('.drag-handle');
+ if(handle){
+  handle.addEventListener('dragstart',function(e){
+   w.classList.add('dragging');
+   e.dataTransfer.setData('text/plain',d.id);
+   e.dataTransfer.effectAllowed='move';});
+  handle.addEventListener('dragend',function(){w.classList.remove('dragging');
+   document.querySelectorAll('.widget.dragover').forEach(function(x){
+    x.classList.remove('dragover');});});
+ }
+ w.addEventListener('dragover',function(e){e.preventDefault();w.classList.add('dragover');});
+ w.addEventListener('dragleave',function(){w.classList.remove('dragover');});
+ w.addEventListener('drop',function(e){
+  e.preventDefault();w.classList.remove('dragover');
+  var from=e.dataTransfer.getData('text/plain');
+  if(!from||from===d.id)return;
+  layout.order=layout.order.filter(function(x){return x!==from;});
+  layout.order.splice(layout.order.indexOf(d.id),0,from);
+  saveLayout();render();});
+}
+function setLive(id,html){var n=el('live-'+id);if(n)n.innerHTML=html;}
+function fail(id,msg){setLive(id,'<p>'+esc(msg||'Could not load this right now.')+
+ '</p><div class="row"><button type="button" class="btn-plain small" '+
+ 'onclick="window.__hgxRefreshWidgets()">Try again</button></div>');}
+
+/* ---- live data, one loader per widget ---- */
+function loadIdentity(){
+ if(!hasIdentity()){
+  setLive('identity','<p>You are not signed in yet. That is fine — pick one:</p>'+
+   '<div class="row"><button type="button" class="btn-plain primary" id="wGuestBtn">Play as guest (easiest)</button>'+
+   '<button type="button" class="btn-plain" id="wNostrBtn">Sign in with Nostr</button></div>'+
+   '<p>Guest keeps your balance in this browser. Nostr keeps it with your identity everywhere.</p>');
+  var g=el('wGuestBtn'),n=el('wNostrBtn');
+  if(g)g.onclick=function(){var b=el('guestBtn');if(b)b.click();
+   setTimeout(refreshAll,600);};
+  if(n)n.onclick=function(){var b=el('nipLoginBtn');
+   if(b){b.scrollIntoView({behavior:'smooth',block:'center'});b.focus();}};
+  return;}
+ get('/api/state').then(function(s){
+  var who=(s.player&&s.player.label)||s.player_label||'Signed in';
+  var st=s.stats||{};
+  setLive('identity','<p>Signed in as <b>'+esc(who)+'</b>.</p>'+
+   '<p>Your record: <b>'+fmt(st.wins)+'-'+fmt(st.losses)+'-'+fmt(st.pushes)+
+   '</b> (won-lost-tied) over <b>'+fmt(st.hands)+'</b> hands.</p>'+
+   '<div class="row"><a class="btn-plain primary" href="/blackjack?solo=1">Play solo now</a>'+
+   '<button type="button" class="btn-plain" id="wLogoutBtn">Sign out</button></div>');
+  var lo=el('wLogoutBtn');
+  if(lo)lo.onclick=function(){var b=el('logoutBtn');if(b)b.click();
+   setTimeout(refreshAll,600);};
+ }).catch(function(){fail('identity','Could not check who you are signed in as.');});
+}
+function loadWallet(){
+ if(!hasIdentity()){
+  setLive('wallet','<p>Start as a guest or sign in above, and your free '+
+   '<b>21,000 play sats</b> will show here.</p>');return;}
+ get('/api/state').then(function(s){
+  var b=s.balances||{};
+  setLive('wallet','<p>Free practice money<br><span class="big">'+fmt(b.play)+
+   '</span> play sats</p><p>Real Bitcoin<br><span class="big">'+fmt(b.real)+
+   '</span> real sats</p>'+
+   '<div class="row"><a class="btn-plain" href="/blackjack#cashier">Open the cashier (add or take out real sats)</a></div>');
+ }).catch(function(){fail('wallet','Could not load your balance.');});
+}
+function loadNode(){
+ Promise.all([get('/api/health').catch(function(){return null;}),
+              get('/api/dealer/node-check').catch(function(){return null;})])
+ .then(function(p){
+  var h=p[0]||{},nc=p[1]||{};
+  var height=(h.game&&h.game.block_height)||nc.block_height||h.block_height;
+  var pass=nc.pass!=null?nc.pass:(h.dealer_node&&h.dealer_node.pass);
+  setLive('node','<p>Bitcoin block (the newest page in Bitcoin\u2019s ledger)<br>'+
+   '<span class="big">'+fmt(height)+'</span></p>'+
+   '<p>Dealer computer check: <b>'+(pass?'PASS — Core + Lightning awake':'not passing right now')+
+   '</b></p><p>Arcade version <b>v'+esc(h.version||14)+'</b> &middot; '+
+   fmt(h.feature_registry_count)+' features live.</p>');
+ }).catch(function(){fail('node','Could not reach the dealer computer.');});
+}
+function loadHiscore(){
+ get('/api/standings').then(function(d){
+  var rows=(d.standings||d.rows||[]).slice(0,8);
+  if(!rows.length){setLive('hiscore','<p>No scores yet. Be the first name on the cabinet.</p>'+
+   '<div class="row"><a class="btn-plain primary" href="/blackjack?solo=1">Play and get on the board</a></div>');return;}
+  var html='<table><tr><th>#</th><th>Player</th><th>Points</th><th>Won-Lost-Tied</th></tr>';
+  rows.forEach(function(r,i){
+   html+='<tr><td>'+(i+1)+'</td><td>'+esc(r.label||r.player||'player')+'</td><td><b>'+
+    fmt(r.points)+'</b></td><td>'+fmt(r.wins)+'-'+fmt(r.losses)+'-'+fmt(r.pushes)+'</td></tr>';});
+  setLive('hiscore',html+'</table>');
+ }).catch(function(){fail('hiscore','Could not load high scores.');});
+}
+function loadTables(){
+ get('/api/registry/games').then(function(d){
+  var games=d.games||d.tables||[];
+  if(!games.length){setLive('tables','<p>No tables are announcing right now. '+
+   'The Genesis Table below still works.</p>');return;}
+  var html='';
+  games.slice(0,6).forEach(function(g){
+   html+='<p><b>'+esc(g.name||'Table')+'</b> — '+(g.private?'private, invite needed':'public, anyone can join')+
+    ' &middot; seats '+fmt(g.seats_taken)+'/'+fmt(g.seats_total)+
+    (g.block_height?' &middot; block '+fmt(g.block_height):'')+'</p>';});
+  html+='<div class="row"><a class="btn-plain primary" href="/blackjack">Go to the Genesis Table</a></div>';
+  setLive('tables',html);
+ }).catch(function(){fail('tables','Could not load the table list.');});
+}
+function loadCatalog(){
+ get('/api/games').then(function(d){
+  var games=d.games||[];
+  var html='';
+  games.forEach(function(g){
+   var live=g.status==='live'||g.playable;
+   html+='<p><b>'+esc(g.name||g.id)+'</b> — '+(live?'live now':'coming soon')+
+    (g.description?'<br>'+esc(g.description):'')+'</p>';});
+  setLive('catalog',html||'<p>Blackjack is live now.</p>');
+  renderGamesSimple(games);
+ }).catch(function(){fail('catalog','Could not load the games list.');});
+}
+function renderGamesSimple(games){
+ var box=el('gamesSimple');if(!box||!games.length)return;
+ box.innerHTML='';
+ games.forEach(function(g){
+  var live=g.status==='live'||g.playable;
+  var row=document.createElement('div');row.className='game-row';
+  row.innerHTML='<span class="gn">'+esc(g.name||g.id)+'</span>'+
+   '<span class="gd">'+esc(g.description||(live?'Live now.':'Coming soon — not playable yet.'))+'</span>'+
+   '<span class="go">'+(live
+     ?'<a class="btn-plain primary" href="/blackjack?solo=1">Play '+
+       esc((g.name||'now').toLowerCase())+'</a>'
+     :'<span class="btn-plain" aria-disabled="true">Coming soon</span>')+'</span>';
+  box.appendChild(row);});
+}
+function loadProof(){
+ get('/api/proof').then(function(d){
+  var hands=(d.hands&&d.hands.count)||d.hands_count;
+  var pays=(d.payments&&d.payments.count)||d.payments_count;
+  setLive('proof','<p>Hands locked into the proof chain: <b>'+fmt(hands)+'</b><br>'+
+   'Payments locked in: <b>'+fmt(pays)+'</b></p>'+
+   '<p>Every deck is fingerprinted before dealing and revealed after, so the game can be checked by anyone.</p>'+
+   '<div class="row"><a class="btn-plain" href="/blackjack#proof">Check the proof yourself</a></div>');
+ }).catch(function(){fail('proof','Could not load the fair-play proof.');});
+}
+function loadVip(){
+ if(!hasIdentity()){setLive('vip','<p>Start playing and your level will grow here.</p>');return;}
+ get('/api/vip').then(function(d){
+  var v=d.vip||d;
+  setLive('vip','<p>Level <span class="big">'+fmt(v.level)+'</span> '+
+   esc(v.title||'')+'</p><p>Experience: <b>'+fmt(v.xp)+'</b> XP'+
+   (v.rakeback_rate!=null?' &middot; reward share <b>'+esc(v.rakeback_rate)+'</b>':'')+'</p>'+
+   '<div class="row"><a class="btn-plain" href="/blackjack">Play to earn more</a></div>');
+ }).catch(function(){fail('vip','Could not load your level.');});
+}
+function loadResponsible(){
+ if(!hasIdentity()){
+  setLive('responsible','<p>Limits and breaks are ready when you start. '+
+   'Play sats are free, so there is nothing to lose while learning.</p>');return;}
+ get('/api/responsible').then(function(d){
+  var dash=d.dashboard||d;
+  var paused=dash.paused||dash.timeout_until||dash.self_excluded_until;
+  setLive('responsible','<p>'+(paused
+    ?'You are on a break right now. Cashing out still works.'
+    :'No break is active. You are in control.')+'</p>'+
+   '<div class="row"><a class="btn-plain" href="/blackjack">Open limits &amp; breaks at the table</a></div>');
+ }).catch(function(){fail('responsible','Could not load your limits.');});
+}
+function loadRelays(){
+ get('/api/nostr').then(function(d){
+  var relays=d.relays||[];
+  var up=relays.filter(function(r){return r.reachable;}).length;
+  setLive('relays','<p>Relays answering: <b>'+fmt(up)+' of '+fmt(relays.length)+'</b></p>'+
+   '<p>Sign-in ways ready: <b>'+esc((d.signers||[]).join(', ')||'guest')+'</b></p>'+
+   '<p>Table identity: <b>'+esc(String(d.table_npub||'').slice(0,24))+'&hellip;</b></p>');
+ }).catch(function(){fail('relays','Could not reach the Nostr network info.');});
+}
+function loadInvite(){
+ setLive('invite','<p><label for="wInviteCode"><b>Invite code</b></label></p>'+
+  '<p><input id="wInviteCode" type="text" placeholder="Paste your invite code here" '+
+  'autocomplete="off" style="width:100%"></p>'+
+  '<div class="row"><button type="button" class="btn-plain primary" id="wRedeemBtn">Use this invite</button></div>'+
+  '<p id="wInviteNote" aria-live="polite"></p>');
+ var b=el('wRedeemBtn');
+ if(b)b.onclick=function(){
+  var code=(el('wInviteCode').value||'').trim();
+  var note=el('wInviteNote');
+  if(!code){note.textContent='Paste a code first — it looks like 21sats-…';return;}
+  var classic=el('inviteCode'),redeem=el('redeemBtn');
+  if(classic&&redeem){classic.value=code;redeem.click();
+   note.textContent='Checking your invite… watch the message below, then go to the table.';}
+  else note.textContent='Invite box is loading — try again in a second.';};
+}
+function loadSettings(){
+ var crt=localStorage.getItem('arc-crt')==='1';
+ var snd=localStorage.getItem('arc-sound')==='1';
+ setLive('settings',
+  '<div class="row">'+
+  '<button type="button" class="btn-plain" id="wCrtBtn">Old-TV effect: '+(crt?'ON':'OFF')+' (tap to change)</button>'+
+  '<button type="button" class="btn-plain" id="wSndBtn">Arcade sounds: '+(snd?'ON':'OFF')+' (tap to change)</button>'+
+  '<button type="button" class="btn-plain" id="wLayoutBtn">Customize this page</button>'+
+  '</div><p>Layout, sound, and TV effect are saved on this device only.</p>');
+ var c=el('wCrtBtn'),s=el('wSndBtn'),l=el('wLayoutBtn');
+ if(c)c.onclick=function(){var b=el('arc-b-crt');if(b)b.click();setTimeout(loadSettings,100);};
+ if(s)s.onclick=function(){var b=el('arc-b-snd');if(b)b.click();setTimeout(loadSettings,100);};
+ if(l)l.onclick=function(){el('customizeBtn').click();
+  el('customizeBtn').scrollIntoView({behavior:'smooth'});};
+}
+var LOADERS={identity:loadIdentity,wallet:loadWallet,node:loadNode,
+ hiscore:loadHiscore,tables:loadTables,catalog:loadCatalog,proof:loadProof,
+ vip:loadVip,responsible:loadResponsible,relays:loadRelays,
+ invite:loadInvite,settings:loadSettings};
+function refreshAll(){
+ DEFS.forEach(function(d){
+  if(layout.hidden[d.id]||layout.collapsed[d.id])return;
+  try{LOADERS[d.id]();}catch(e){fail(d.id);}});
+ updateNextStep();
+}
+window.__hgxRefreshWidgets=refreshAll;
+function updateNextStep(){
+ var t=el('nextStepText');if(!t)return;
+ t.textContent=hasIdentity()
+  ?'You are ready. Tap PLAY SOLO — the dealer is waiting.'
+  :'Tap PLAY SOLO to start as a guest, or sign in with Nostr in the “Who you are” card below.';
+}
+
+/* customize mode */
+var editing=false;
+el('customizeBtn').onclick=function(){
+ editing=!editing;
+ document.body.classList.toggle('widgets-editing',editing);
+ this.textContent=editing?'Done customizing':'Customize this page';
+ this.setAttribute('aria-pressed',editing?'true':'false');
+ el('resetWidgetsBtn').hidden=!editing;
+ if(editing)this.scrollIntoView({behavior:'smooth',block:'start'});};
+el('resetWidgetsBtn').onclick=function(){
+ layout={order:DEFAULT_ORDER.slice(),hidden:{},sizes:{},collapsed:{}};
+ saveLayout();render();};
+
+/* first-time guidance, shown once, always dismissible */
+if(!localStorage.getItem('hgx_seen_intro')){
+ var ft=el('firstTime');if(ft)ft.hidden=false;}
+var ftd=el('firstTimeDone');
+if(ftd)ftd.onclick=function(){localStorage.setItem('hgx_seen_intro','1');
+ el('firstTime').hidden=true;};
+
+/* label the classic sections below as optional detail */
+var steps=document.querySelector('.steps');
+if(steps&&!el('classicDivider')){
+ var div=document.createElement('div');div.className='classic-divider';div.id='classicDivider';
+ div.innerHTML='<b>Everything else is below — you do not need it to play.</b><br>'+
+  'Full identity tools, hosted-table search, proof, and hosting guides. '+
+  'The simple dashboard above covers the same things in plain words.';
+ steps.parentNode.insertBefore(div,steps);}
+
+var off=document.createElement('div');
+off.id='offlineBanner';off.hidden=true;off.setAttribute('role','alert');
+off.style.cssText='position:fixed;left:12px;right:12px;bottom:96px;z-index:300;max-width:560px;'+
+ 'margin:0 auto;padding:16px 18px;border-radius:18px;background:#241604;'+
+ 'border:1.5px solid #f7931a;font-size:16.5px;line-height:1.55';
+off.innerHTML='<b>You seem to be offline.</b> Nothing is lost — your balance and '+
+ 'record live on the dealer computer. Check your connection, then '+
+ '<button type="button" class="btn-plain small" id="offlineRetry">Try again</button> '+
+ '<a class="btn-plain small" href="/blackjack?solo=1">Go to solo game</a>';
+document.body.appendChild(off);
+function netState(){off.hidden=navigator.onLine;}
+window.addEventListener('offline',netState);
+window.addEventListener('online',function(){netState();refreshAll();});
+off.querySelector('#offlineRetry').onclick=function(){netState();refreshAll();};
+netState();
+render();
+setInterval(function(){if(!document.hidden)refreshAll();},20000);
+})();
+</script>
+
+<!-- v14.1 Steam-style lobby logic -->
+<script>
+(function(){
+'use strict';
+function el(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function headers(){return {'X-Session-Token':localStorage.getItem('bj_session')||'',
+ 'X-Guest-Token':localStorage.getItem('bj_guest_token')||''};}
+function get(p){return fetch(p,{headers:headers()}).then(function(r){
+ if(!r.ok)throw 0;return r.json();});}
+var favs=[];try{favs=JSON.parse(localStorage.getItem('hgx_fav_games')||'[]');}catch(e){}
+var GAMES=[
+ {id:'blackjack',name:'21 Sats Lightning Blackjack',live:true},
+ {id:'poker',name:'21 Sats Poker',live:false},
+ {id:'roulette',name:'21 Sats Roulette',live:false},
+ {id:'dice',name:'21 Sats Dice',live:false}];
+var filter='all',query='';
+function gameBtn(g){
+ var fav=favs.indexOf(g.id)>=0;
+ return '<button type="button" class="steam-game'+(g.live?' on':' soon')+
+  '" data-game="'+g.id+'"><span class="thumb">&#8383;</span>'+esc(g.name)+
+  '<span class="fav'+(fav?' on':'')+'" data-fav="'+g.id+'" role="button" '+
+  'aria-label="'+(fav?'Remove from':'Add to')+' favorites: '+esc(g.name)+'">'+
+  (fav?'&#9733;':'&#9734;')+'</span></button>';}
+function renderGames(){
+ var vis=GAMES.filter(function(g){
+  if(filter==='live'&&!g.live)return false;
+  if(filter==='soon'&&g.live)return false;
+  if(query&&g.name.toLowerCase().indexOf(query)<0)return false;
+  return true;});
+ el('steamLive').innerHTML=vis.filter(function(g){return g.live;}).map(gameBtn).join('')||
+  '<p style="color:#8f98a0;font-size:14.5px;margin:4px 8px">No live games match.</p>';
+ el('steamSoon').innerHTML=vis.filter(function(g){return !g.live;}).map(gameBtn).join('')||
+  '<p style="color:#8f98a0;font-size:14.5px;margin:4px 8px">Nothing here matches.</p>';
+ var favGames=GAMES.filter(function(g){return favs.indexOf(g.id)>=0;});
+ el('steamFavs').innerHTML=favGames.length?favGames.map(gameBtn).join(''):
+  '<p style="color:#8f98a0;font-size:14.5px;margin:4px 8px">Tap the star on a game to pin it here.</p>';
+ document.querySelectorAll('[data-fav]').forEach(function(s){
+  s.onclick=function(e){e.stopPropagation();
+   var id=s.getAttribute('data-fav'),i=favs.indexOf(id);
+   if(i>=0)favs.splice(i,1);else favs.push(id);
+   localStorage.setItem('hgx_fav_games',JSON.stringify(favs));renderGames();};});
+ document.querySelectorAll('[data-game]').forEach(function(b){
+  b.onclick=function(){
+   if(b.getAttribute('data-game')==='blackjack')location.href='/blackjack?solo=1';
+   else el('steamNext').innerHTML='<b>Coming soon.</b> That game is not playable yet — '+
+    'tap the green <b>PLAY</b> button for Blackjack, the live game.';};});
+}
+el('steamSearch').addEventListener('input',function(){
+ query=this.value.trim().toLowerCase();renderGames();});
+document.querySelectorAll('[data-cat]').forEach(function(b){
+ b.onclick=function(){filter=b.getAttribute('data-cat');renderGames();};});
+get('/api/games').then(function(d){
+ if(d.games&&d.games.length){
+  GAMES=d.games.map(function(g){return {id:g.id||g.game_id||g.name,
+   name:g.name||g.id,live:!!(g.status==='live'||g.playable)};});
+  renderGames();}}).catch(function(){});
+renderGames();
+/* last played + play time (this device) */
+var last=localStorage.getItem('hgx_last_played');
+if(last)el('steamLast').textContent=new Date(+last).toLocaleDateString('en-CA',
+ {month:'short',day:'numeric'});
+var secs=+(localStorage.getItem('hgx_play_seconds')||0);
+function showTime(){el('steamTime').textContent=
+ secs<3600?Math.max(0,Math.round(secs/60))+' minutes'
+ :(secs/3600).toFixed(1)+' hours';}
+showTime();
+setInterval(function(){if(!document.hidden){secs+=15;
+ localStorage.setItem('hgx_play_seconds',String(secs));showTime();}},15000);
+document.querySelector('.steam-play').addEventListener('click',function(){
+ localStorage.setItem('hgx_last_played',String(Date.now()));});
+/* record + identity + activity + achievements + friends */
+if(localStorage.getItem('bj_session')||localStorage.getItem('bj_guest_token')){
+ get('/api/state').then(function(s){
+  var st=s.stats||{};
+  el('steamRecord').textContent=(st.wins||0)+'-'+(st.losses||0)+'-'+(st.pushes||0);
+  var who=(s.player&&s.player.label)||'Guest';
+  el('steamWho').textContent=who+' · sats only · no KYC';
+ }).catch(function(){});}
+get('/api/standings').then(function(d){
+ var rows=(d.standings||d.rows||[]).slice(0,5);
+ el('steamActivity').innerHTML=rows.length
+  ?'<ul>'+rows.map(function(r){return '<li><b>'+esc(r.label||r.player||'player')+
+    '</b> — '+esc(r.points||0)+' points, '+(r.wins||0)+' wins</li>';}).join('')+'</ul>'
+  :'<p>No activity yet. Be the first name on the board — tap PLAY.</p>';
+}).catch(function(){el('steamActivity').innerHTML=
+ '<p>Activity could not load. <button type="button" class="btn-plain small" '+
+ 'onclick="location.reload()">Try again</button></p>';});
+get('/api/achievements').then(function(d){
+ var list=d.achievements||d.unlocked||d.items||[];
+ el('steamAch').innerHTML=list.length
+  ?list.slice(0,8).map(function(a){return '<span>'+esc(a.name||a.title||a.id||a)+'</span>';}).join('')
+  :'<span>First hand</span><span>First win</span><span>Blackjack!</span>'+
+   '<p style="flex:1 1 100%">Play a hand to start unlocking achievements.</p>';
+}).catch(function(){el('steamAch').innerHTML=
+ '<span>First hand</span><span>First win</span><span>Blackjack!</span>';});
+if(localStorage.getItem('bj_session')){
+ get('/api/nostr/profile').then(function(d){
+  var follows=d.follows||d.following||[];
+  if(follows.length)el('steamFriends').innerHTML='<ul>'+follows.slice(0,8)
+   .map(function(f){return '<li>'+esc(f.name||f.npub||f)+'</li>';}).join('')+'</ul>';
+ }).catch(function(){});}
+/* notes widget, saved on device */
+var notes=el('steamNotes');
+notes.value=localStorage.getItem('hgx_notes')||'';
+notes.addEventListener('input',function(){
+ localStorage.setItem('hgx_notes',notes.value);
+ el('steamNotesSaved').textContent='Saved on this device.';});
+})();
+</script>
+
 </body>
 </html>

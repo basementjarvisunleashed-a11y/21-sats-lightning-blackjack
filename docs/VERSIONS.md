@@ -6,7 +6,7 @@ rewritten. Download any version as a zip, or check it out by commit.
 
 | Version | What landed | Commit | Download |
 |---|---|---|---|
-| v12.0.0 | NOSTR release: relay layer + NIP-44, all-signer login, profiles/follows, registry over relays, badges, DM invites, live chat, zaps/nutzaps honest gates (152 features) | pending push | — |
+| v12.0.0 | NOSTR release: relay layer + NIP-44, all-signer login, profiles/follows, registry over relays, badges, DM invites, live chat, zaps/nutzaps honest gates (152 features) | [`1b7899d`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/1b7899d8600ece90a93ea66102a34bd0dff328fd) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/1b7899d8600ece90a93ea66102a34bd0dff328fd.zip) |
 | v11.0.0 | Tier-1 table pack: multi-hand solo, speed/autopilot, infinite shared hand, tiers/variants, side-bet pack + RTP, stats/history, PF drawer, autoplay, responsible play, VIP rakeback (128 features) | pending push | — |
 | v10.0.0 | HGX Arcade platform: lobby-first catalog, feature parity, 100 live features | [`0b17f31`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/0b17f311e4e661a91196c8900a8872c873cf0d3d) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/0b17f311e4e661a91196c8900a8872c873cf0d3d.zip) |
 | v9.0.0 | World lobby, hosted-games registry, Genesis Table worldwide | [`a2a18a0`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/a2a18a0c3c2f6baeccaba253c39e1ecf5f046717) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/a2a18a0c3c2f6baeccaba253c39e1ecf5f046717.zip) |

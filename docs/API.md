@@ -104,7 +104,7 @@ required), or 500. Amounts are integer sats throughout.
 | `GET /` `/lobby` | HGX Arcade games lobby |
 | `GET /blackjack` `/table` | blackjack table |
 | `GET /api/games` | games catalog (live + coming soon, hosted counts) |
-| `GET /api/features` | feature-parity matrix + 128-feature registry |
+| `GET /api/features` | feature-parity matrix + 152-feature registry |
 | `GET /api/strategy?cards=A,7&dealer=9` | basic-strategy hint, dealer bust %, insurance EV |
 | `GET /api/achievements` | badges for the current identity |
 | `GET /api/elo` | ELO ratings + player titles |

@@ -7,12 +7,12 @@ the dealer's own laptop / local setup, next to their own Bitcoin Core
 + LND. Bitcoin only, sats only, MIT, transparent website + git, every
 version accessible.
 
-![status](https://img.shields.io/badge/status-v11%20tier-1-brightgreen)
+![status](https://img.shields.io/badge/status-v12%20nostr-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
-![nostr](https://img.shields.io/badge/nostr-NIP--07-purple)
-![features](https://img.shields.io/badge/features-128%20live-f7931a)
+![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
+![features](https://img.shields.io/badge/features-152%20live-f7931a)
 
 ## Contents
 
@@ -79,7 +79,7 @@ Stable URL scheme — adding a game is data, not redesign:
 | `/blackjack` (alias `/table`) | 21 Sats Lightning Blackjack |
 | `/<game>` | future games (Poker, Roulette, Dice are catalogued coming-soon) |
 | `/api/games` | games catalog (catalog-driven lobby) |
-| `/api/features` | feature-parity matrix + 128-feature registry |
+| `/api/features` | feature-parity matrix + 152-feature registry |
 | `/api/registry/games` | hosted tables, public + private |
 | `/api/health`, `/status`, `/api/metrics` | health + metrics |
 | `/offline`, `/manifest.webmanifest`, `/sw.js` | PWA + offline play |
@@ -90,7 +90,7 @@ Stable URL scheme — adding a game is data, not redesign:
   feature-parity requirement, run on your own laptop/node/LND).
 - **Game SDK:** [docs/SDK.md](docs/SDK.md) ·
   plugin manifest schema at `GET /api/plugins/schema`.
-- **128 features, all live:** [docs/FEATURES-100.md](docs/FEATURES-100.md)
+- **152 features, all live:** [docs/FEATURES-100.md](docs/FEATURES-100.md)
   — the v10 hundred plus the v11 Tier-1 pack below.
 - **Feature parity:** every feature works in ALL settings —
   anyone + invite (invited), guest + NIP-07, play + real sats,
@@ -102,6 +102,16 @@ Stable URL scheme — adding a game is data, not redesign:
   coverage areas, fresh-clone boot verification. CI runs the suites
   on every push (`.github/workflows/ci.yml`).
 
+
+### v12 NOSTR release
+
+Relay layer + NIP-44 v2 (stdlib), all-signer login (NIP-07 / NIP-46
+bunker / NIP-55 Android / read-only npub), kind-0 profiles + follows,
+registry over relays (kind-30078 + NIP-89 handler), NIP-58 badges,
+standings/proof events, NIP-17/59 gift-wrapped DM invites, NIP-53
+live table chat, NIP-57 zaps + NIP-61 nutzaps with honest gates,
+NIP-38 presence, NIP-98 HTTP auth, live compliance matrix at
+`GET /api/nostr`. Full spec: [docs/NOSTR.md](docs/NOSTR.md).
 
 ### v11 Tier-1 table pack
 
@@ -145,7 +155,7 @@ honest gates, local/world).
     timer, dealer-funded promo pool with a hash-chained public ledger
     (claims pay only while the pool covers them — no fake money).
 
-Registry: **128 live features** (`GET /api/features`). Tests: **122**
+Registry: **152 live features** (`GET /api/features`). Tests: **142**
 (103 + 19). Health version **11**.
 
 ## Money rails
@@ -198,7 +208,7 @@ guardians, 3-of-4) are built in.
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Support](SUPPORT.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
-Every version v1–v11 stays accessible by commit/zip — see
+Every version v1–v12 stays accessible by commit/zip — see
 [docs/VERSIONS.md](docs/VERSIONS.md). History is append-only.
 
 ## License

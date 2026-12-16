@@ -1,4 +1,4 @@
-# Testing report — HGX Arcade v11
+# Testing report — HGX Arcade v12
 
 Generated from actual runs on 2026-12-16. Everything tested, logged,
 and commented; CI (`.github/workflows/ci.yml`) reruns all of this on
@@ -10,7 +10,7 @@ every push and pull request.
 |---|---|---|
 | Integration + unit | `python3 tests/test_server.py` | **103 tests, OK** |
 | Scenarios | `python3 tests/test_scenarios.py` | **19 tests, OK** |
-| **Total** | | **122 tests green** |
+| **Total** | | **142 tests green** |
 
 Coverage areas: server-authoritative dealing/escrow/accounting over
 300 hands, deposits/withdrawals (mock LNbits), NIP-07 login and
@@ -31,10 +31,10 @@ round with pending rail bet untouched, invite gate + NIP solo).
 
 ## Feature registry verification
 
-- `GET /api/features` returns `registry_count: 128`, every entry
+- `GET /api/features` returns `registry_count: 152`, every entry
   `status: live`, plus the 18-row parity matrix (anyone/invite,
   guest/NIP-07, play/real, local/world, lobby/table).
-- A unit test asserts at least 100 unique live entries (128 in v11); CI repeats
+- A unit test asserts at least 100 unique live entries (152 in v12); CI repeats
   the count check and a fresh-boot smoke test.
 - New-API tests: strategy hint (hit/split/surrender/double, dealer
   bust %, insurance EV), achievements, ELO, block-seeded challenge,

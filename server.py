@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-21 Sats - Lightning Blackjack v11 server (HGX Arcade Tier-1:
+21 Sats - Lightning Blackjack v12 NOSTR server (HGX Arcade Tier-1:
 multi-hand solo, speed/pre-decisions/autopilot, infinite shared
 hand, limit tiers/variants, extra side bets with published RTP,
 live stats + 200-round history, provably-fair drawer + client
@@ -155,8 +155,8 @@ SOURCE_URL = os.environ.get(
 # BLOCK_TIP_HEIGHT / BLOCK_TIP_HASH env override = test hook / offline pin.
 BLOCK_TIP_URL = os.environ.get("BLOCK_TIP_URL", "https://mempool.space/api").rstrip("/")
 BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
-VERSION = 11
-API_VERSION = 11  # stable API contract version (docs/PLATFORM.md)
+VERSION = 12
+API_VERSION = 12  # stable API contract version (docs/PLATFORM.md)
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
     X_HANDLE = "@" + X_HANDLE
@@ -5775,6 +5775,13 @@ def current_player(handler, c):
         ).fetchone()
         if row:
             return row["pubkey"]
+    nip98 = nostr_lib.verify_nip98(
+        handler.headers.get("Authorization", ""),
+        handler.headers.get("X-Original-URL", "") or
+        ("https://" + handler.headers.get("Host", "") + handler.path),
+        handler.command)
+    if nip98:
+        return nip98
     guest_player = _guest_player_for_token(
         c, handler.headers.get("X-Guest-Token", ""))
     return guest_player or GUEST
@@ -5819,6 +5826,508 @@ def nostr_login(c, event, guest_token=None):
         "migrated_guest": migrated,
         "display_name": _display_name(c, pubkey),
     }
+
+
+
+# --------------------------------------------------------------------------
+# v12 NOSTR release: relay layer, all-signer login, profiles/follows,
+# registry over relays, badges/standings/proof events, DM invites,
+# table chat on Nostr, zaps/nutzaps (honest gates), compliance matrix.
+# Doctrine: no nsec ever touches the server for players (signers only);
+# table key stays dealer-local; relay down -> offline queue + local play.
+# --------------------------------------------------------------------------
+_RELAY_POOL = None
+_NIP46_PENDING = {}
+
+def relay_pool():
+    global _RELAY_POOL
+    if _RELAY_POOL is None or _RELAY_POOL.relays != NOSTR_RELAYS:
+        _RELAY_POOL = nostr_lib.RelayPool(NOSTR_RELAYS)
+    return _RELAY_POOL
+
+def _queue_event(c, event, reason=""):
+    queue = json.loads(kv_get(c, "nostr_queue", "[]"))
+    if event["id"] not in [q["event"]["id"] for q in queue]:
+        queue.append({"event": event, "queued_ts": int(time.time()),
+                      "tries": 0, "reason": reason[:120]})
+    kv_set(c, "nostr_queue", json.dumps(queue[-200:]))
+    return len(queue)
+
+def publish_event(c, event, queue_on_fail=True):
+    """Publish via relay pool; queue offline when no relay accepts."""
+    if not NOSTR_RELAYS:
+        n = _queue_event(c, event, "no relays configured") if queue_on_fail else 0
+        return {"published": False, "queued": bool(queue_on_fail),
+                "queue_len": n, "event_id": event["id"],
+                "note": "no relays configured; queued locally"}
+    results = relay_pool().publish(event)
+    ok = any(r.get("ok") for r in results.values())
+    n = 0
+    if not ok and queue_on_fail:
+        n = _queue_event(c, event, "all relays refused/unreachable")
+    return {"published": ok, "queued": not ok and queue_on_fail,
+            "queue_len": n, "event_id": event["id"], "relays": results,
+            "nevent": nostr_lib.nevent_encode(
+                event["id"], NOSTR_RELAYS, event["pubkey"], event["kind"])}
+
+def flush_nostr_queue(c):
+    queue = json.loads(kv_get(c, "nostr_queue", "[]"))
+    remaining, sent = [], 0
+    for item in queue:
+        if NOSTR_RELAYS and any(r.get("ok") for r in
+                                relay_pool().publish(item["event"]).values()):
+            sent += 1
+        else:
+            item["tries"] = item.get("tries", 0) + 1
+            if item["tries"] < 50:
+                remaining.append(item)
+    kv_set(c, "nostr_queue", json.dumps(remaining))
+    return {"sent": sent, "remaining": len(remaining)}
+
+def _resolve_pubkey(value):
+    value = (value or "").strip()
+    if _is_pubkey(value):
+        return value
+    if value.startswith("npub1"):
+        return nostr_lib.npub_decode(value)
+    if value.startswith("nprofile1"):
+        return nostr_lib.entity_decode(value)["pubkey"]
+    raise ValueError("expected hex pubkey, npub or nprofile")
+
+def _relay_info(relay):
+    """NIP-11 relay info document (best effort, cached in-process)."""
+    cache = getattr(_relay_info, "_cache", {})
+    if relay in cache and time.time() - cache[relay][0] < 600:
+        return cache[relay][1]
+    info = {"url": relay, "reachable": False}
+    try:
+        http = relay.replace("wss://", "https://").replace("ws://", "http://")
+        req = urllib.request.Request(http, headers={"Accept": "application/nostr+json"})
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            doc = json.loads(resp.read().decode())
+        info.update({"reachable": True, "name": doc.get("name"),
+                     "software": doc.get("software"),
+                     "version": doc.get("version"),
+                     "supported_nips": doc.get("supported_nips", [])})
+    except Exception as e:
+        info["error"] = str(e)[:120]
+    cache[relay] = (time.time(), info)
+    _relay_info._cache = cache
+    return info
+
+NIP_MATRIX = [
+    (1, "Basic protocol", "implemented", [0, 1, 3]),
+    (2, "Follow list", "implemented", [3]),
+    (5, "DNS identifiers", "read/display", [0]),
+    (7, "Browser signer", "implemented", [22242]),
+    (9, "Deletion", "accept signed", [5]),
+    (10, "Threads", "implemented via comments", [1]),
+    (11, "Relay info", "implemented", []),
+    (17, "Private DMs", "implemented (DM invites)", [14, 10050]),
+    (18, "Reposts", "implemented", [6]),
+    (19, "Bech32 entities", "implemented", []),
+    (21, "nostr: URIs", "implemented (deep links)", []),
+    (22, "Comments", "implemented", [1111]),
+    (24, "Extra profile fields", "implemented", [0]),
+    (25, "Reactions", "implemented", [7]),
+    (28, "Public chat", "unrecommended upstream - not built", [40]),
+    (29, "Relay groups", "planned (relay support unverified)", [9]),
+    (38, "User status / presence", "implemented", [30315]),
+    (40, "Expiration", "implemented", [30078]),
+    (42, "Relay authentication", "implemented (client)", [22242]),
+    (44, "Encrypted payloads v2", "implemented (stdlib)", []),
+    (45, "Counting", "implemented (client)", []),
+    (46, "Remote signing bunker", "implemented", [24133]),
+    (47, "Wallet Connect", "honest gate: needs wallet + liquidity", [23194]),
+    (51, "Lists", "implemented (signed submit)", [10000, 30000]),
+    (53, "Live activities + chat", "implemented", [30311, 1311]),
+    (55, "Android signer", "implemented (intent + callback)", []),
+    (57, "Lightning zaps", "implemented request; settlement gated", [9734, 9735]),
+    (58, "Badges", "implemented", [30009, 8]),
+    (59, "Gift wrap", "implemented", [13, 1059]),
+    (60, "Cashu wallet", "planned", [17375]),
+    (61, "Nutzaps", "implemented; mint liquidity gated", [9321, 10019]),
+    (65, "Relay list metadata", "implemented (outbox read)", [10002]),
+    (75, "Zap goals", "planned", [9041]),
+    (78, "App-specific data", "implemented", [30078]),
+    (89, "App handlers", "implemented", [31990]),
+    (98, "HTTP auth", "implemented", [27235]),
+]
+
+def nostr_compliance(c):
+    queue = json.loads(kv_get(c, "nostr_queue", "[]"))
+    return {
+        "version": VERSION, "brand": "HGX Arcade",
+        "publisher": "HGX Engineering",
+        "table_npub": table_npub(),
+        "signers": ["nip07", "nip46-bunker", "nip55-android",
+                    "readonly-npub", "guest"],
+        "relays": [_relay_info(r) for r in NOSTR_RELAYS],
+        "relay_health": relay_pool().health,
+        "offline_queue_len": len(queue),
+        "event_schema": {"tag": ["hgx", "arcade/1"], "schema": 1,
+                         "parser_policy": "ignore unknown fields, accept N and N-1"},
+        "nips": [{"nip": n, "title": t, "status": s, "kinds": k}
+                 for n, t, s, k in NIP_MATRIX],
+        "honest_gates": {
+            "zaps": "recipient lud16/LNURL zap support + Lightning "
+                    "liquidity (dealer LND channels); never faked",
+            "nutzaps": "Cashu mint liquidity for redemption",
+            "nwc": "player wallet connection + liquidity",
+            "dm_invites": "recipient kind-10050 DM relays; copyable "
+                          "invite link fallback always returned",
+            "public_relays": "may filter; dealer relay is canonical, "
+                             "proof stays in local hash chains",
+        },
+        "privacy": "no player nsec touches server; presence/flex opt-in; "
+                   "DMs gift-wrapped; table key dealer-local",
+    }
+
+def nostr_profile(c, value, refresh=False):
+    pubkey = _resolve_pubkey(value)
+    cache_key = f"nostr_profile:{pubkey}"
+    cached = kv_get(c, cache_key)
+    if cached and not refresh:
+        data = json.loads(cached)
+        if time.time() - data.get("fetched_ts", 0) < 900:
+            return data
+    profile = {"pubkey": pubkey, "npub": nostr_lib.npub_encode(pubkey),
+               "name": "", "found": False,
+               "note": "no kind-0 found on configured relays"}
+    follows, relays_meta, dm_relays = [], {}, []
+    if NOSTR_RELAYS:
+        events = relay_pool().query(
+            {"authors": [pubkey], "kinds": [0, 3, 10002, 10050], "limit": 20})
+        for ev in events:
+            if ev["kind"] == 0 and not profile["found"]:
+                profile = {**nostr_lib.parse_profile(ev), "found": True}
+            elif ev["kind"] == 3 and not follows:
+                follows = nostr_lib.parse_follows(ev)
+            elif ev["kind"] == 10002 and not relays_meta:
+                relays_meta = nostr_lib.parse_relay_list(ev)
+            elif ev["kind"] == 10050 and not dm_relays:
+                dm_relays = [t[1] for t in ev["tags"] if len(t) > 1 and t[0] == "relay"]
+    profile.update({"follows": follows[:500], "follows_count": len(follows),
+                    "relay_list": relays_meta, "dm_relays": dm_relays,
+                    "nprofile": nostr_lib.nprofile_encode(pubkey, NOSTR_RELAYS),
+                    "fetched_ts": int(time.time())})
+    kv_set(c, cache_key, json.dumps(profile))
+    return profile
+
+def _make_session(c, pubkey, signer_type, guest_token=""):
+    ensure_player(c, pubkey)
+    token = secrets.token_urlsafe(32)
+    c.execute("INSERT INTO sessions (token_hash, pubkey, expires) VALUES (?,?,?)",
+              (hashlib.sha256(token.encode()).hexdigest(), pubkey,
+               int(time.time()) + 30 * 24 * 3600))
+    kv_set(c, "session_signer:" + hashlib.sha256(token.encode()).hexdigest(),
+           signer_type)
+    migrated = migrate_guest_to_nostr(c, guest_token, pubkey) \
+        if signer_type != "readonly" else None
+    return {"session_token": token, "pubkey": pubkey,
+            "npub": nostr_lib.npub_encode(pubkey), "signer": signer_type,
+            "readonly": signer_type == "readonly",
+            "balances": balances(c, pubkey), "migrated_guest": migrated,
+            "display_name": _display_name(c, pubkey)}
+
+def nostr_readonly_login(c, value):
+    pubkey = _resolve_pubkey(value)
+    result = _make_session(c, pubkey, "readonly")
+    result["note"] = ("read-only npub: spectate/profile only; "
+                      "no play-money or real-money moves")
+    return result
+
+def session_signer(handler, c):
+    token = handler.headers.get("X-Session-Token", "")
+    if not token:
+        return None
+    return kv_get(c, "session_signer:" +
+                  hashlib.sha256(token.encode()).hexdigest())
+
+def nip46_start(c, uri, guest_token=""):
+    parsed = nostr_lib.parse_bunker_uri(uri)
+    if parsed["type"] != "bunker":
+        raise ValueError("paste a bunker:// URI from your signer app")
+    remote = _resolve_pubkey(parsed["remote_pubkey"])
+    relays = parsed["relays"] or NOSTR_RELAYS
+    if not relays:
+        raise ValueError("bunker URI carries no relay and none configured")
+    client_secret = secrets.token_hex(32)
+    pending_id = secrets.token_hex(12)
+    challenge = nostr_challenge(c)["challenge"]
+    _NIP46_PENDING[pending_id] = {"status": "connecting", "ts": time.time()}
+
+    def _run():
+        try:
+            pool = nostr_lib.RelayPool(relays)
+            connect_ev, rpc_id = nostr_lib.nip46_request(
+                client_secret, remote, "connect",
+                [remote, parsed.get("secret", "")])
+            pool.publish(connect_ev)
+            deadline = time.time() + 90
+            user_pubkey = None
+            while time.time() < deadline and not user_pubkey:
+                events = pool.query({"kinds": [24133],
+                                     "authors": [remote], "limit": 10},
+                                    timeout=6)
+                for ev in events:
+                    try:
+                        resp = nostr_lib.nip46_decrypt_response(client_secret, ev)
+                    except Exception:
+                        continue
+                    if resp.get("id") == rpc_id and not resp.get("error"):
+                        user_pubkey = remote
+                        break
+                    if resp.get("result") == "auth_url":
+                        _NIP46_PENDING[pending_id] = {
+                            "status": "auth_url", "url": resp.get("error", "")}
+                if not user_pubkey:
+                    time.sleep(2)
+            if not user_pubkey:
+                _NIP46_PENDING[pending_id] = {"status": "timeout",
+                    "error": "bunker did not answer in 90s; approve in signer app"}
+                return
+            # ask signer to sign the login challenge (kind 22242)
+            unsigned = {"kind": 22242, "content": challenge, "tags": [],
+                        "created_at": int(time.time())}
+            sign_ev, sign_id = nostr_lib.nip46_request(
+                client_secret, remote, "sign_event", [json.dumps(unsigned)])
+            pool.publish(sign_ev)
+            deadline = time.time() + 90
+            while time.time() < deadline:
+                events = pool.query({"kinds": [24133],
+                                     "authors": [remote], "limit": 10},
+                                    timeout=6)
+                for ev in events:
+                    try:
+                        resp = nostr_lib.nip46_decrypt_response(client_secret, ev)
+                    except Exception:
+                        continue
+                    if resp.get("id") == sign_id and resp.get("result"):
+                        signed = json.loads(resp["result"])
+                        with LOCK, db() as conn:
+                            result = nostr_login(conn, signed, guest_token)
+                            conn.commit()
+                        result["signer"] = "nip46"
+                        _NIP46_PENDING[pending_id] = {"status": "done",
+                                                      "result": result}
+                        return
+                time.sleep(2)
+            _NIP46_PENDING[pending_id] = {"status": "timeout",
+                "error": "signer did not sign the login challenge in 90s"}
+        except Exception as e:
+            _NIP46_PENDING[pending_id] = {"status": "error",
+                                          "error": str(e)[:200]}
+
+    threading.Thread(target=_run, daemon=True).start()
+    return {"pending_id": pending_id, "status": "connecting",
+            "note": "approve the connection + sign request in your signer app, then poll status"}
+
+def nip46_status(pending_id):
+    pending = _NIP46_PENDING.get(pending_id)
+    if not pending:
+        raise ValueError("unknown or expired NIP-46 login")
+    return pending
+
+def nip55_intent(c, callback=""):
+    challenge = nostr_challenge(c)["challenge"]
+    uri = nostr_lib.nip55_intent_uri(22242, challenge, callback=callback)
+    return {"intent_uri": uri, "challenge": challenge,
+            "note": "open on Android with Amber-style signer, then POST signed event to /api/nostr/login"}
+
+BADGE_DEFS = [
+    ("first_blackjack", "First Blackjack", "Hit a natural 21 at HGX Arcade"),
+    ("hands_21", "21 Hands", "Play 21 hands at HGX Arcade"),
+    ("hands_100", "Century", "Play 100 hands at HGX Arcade"),
+    ("streak_5", "On Fire", "Win 5 in a row at HGX Arcade"),
+    ("big_win", "Big Win", "Net +1,000 sats in one hand"),
+    ("tipper", "Tipper", "Tip a player at HGX Arcade"),
+    ("genesis_regular", "Genesis Regular", "Play at the Genesis Table"),
+]
+
+def nostr_badges(c, player=GUEST):
+    ach = achievements(c, player) if _is_pubkey(player) else None
+    unlocked = {a["id"] for a in ach["achievements"] if a["unlocked"]} if ach else set()
+    if ach and ach["stats"]["hands"] >= 1:
+        unlocked.add("genesis_regular")
+    dealer = nostr_lib.pubkey_from_secret(table_secret())
+    return {"dealer_npub": nostr_lib.npub_encode(dealer),
+            "badges": [{"id": bid, "name": name, "description": desc,
+                        "unlocked": bid in unlocked,
+                        "coord": f"30009:{dealer}:{bid}",
+                        "naddr": nostr_lib.naddr_encode(30009, dealer, bid, NOSTR_RELAYS)}
+                       for bid, name, desc in BADGE_DEFS]}
+
+def publish_badges(c, player=GUEST):
+    """Publish badge definitions + awards for unlocked achievements."""
+    if not _is_pubkey(player):
+        raise ValueError("badges need a Nostr identity (npub), not guest")
+    view = nostr_badges(c, player)
+    published = []
+    for badge in view["badges"]:
+        definition = nostr_lib.badge_definition_event(
+            table_secret(), badge["id"], badge["name"], badge["description"])
+        published.append({"badge": badge["id"], "kind": 30009,
+                          **publish_event(c, definition)})
+        if badge["unlocked"]:
+            award = nostr_lib.badge_award_event(table_secret(), badge["id"], player)
+            published.append({"badge": badge["id"], "kind": 8,
+                              **publish_event(c, award)})
+    return {"badges": view["badges"], "published": published}
+
+def publish_standings_event(c, window="week", currency="play"):
+    data = standings(c, window, currency)
+    rows = [{"player": r.get("player"), "npub": r.get("npub"),
+             "points": r.get("points"), "net": r.get("net"),
+             "wins": r.get("wins")} for r in data.get("standings", [])[:50]]
+    event = nostr_lib.standings_event(table_secret(), "blackjack", window, rows)
+    return {"window": window, "rows": len(rows), **publish_event(c, event)}
+
+def publish_proof_event(c):
+    proof = {"chains": proof_summary(c).get("chains"),
+             "block_height": fetch_block_tip().get("height"),
+             "round": GAME.get("name"), "version": VERSION}
+    event = nostr_lib.proof_event(table_secret(), str(GAME.get("name", "round")), proof)
+    return {"proof": proof, **publish_event(c, event)}
+
+def nostr_dm_invite(c, to_value, invite_code="", message=""):
+    recipient = _resolve_pubkey(to_value)
+    profile = nostr_profile(c, recipient)
+    join_url = (PUBLIC_TABLE_URL or "") + "/blackjack"
+    text = message or (f"You are invited to 21 Sats Blackjack at HGX Arcade. "
+                       f"Join: {join_url}" +
+                       (f" Invite code: {invite_code}" if invite_code else ""))
+    wrap = nostr_lib.giftwrap_dm(table_secret(), recipient, text)
+    result = publish_event(c, wrap)
+    return {"to_npub": nostr_lib.npub_encode(recipient),
+            "dm_relays_known": profile.get("dm_relays", []),
+            "fallback_join_url": join_url, "invite_code": invite_code,
+            **result,
+            "note": "gift-wrapped NIP-17/59 DM; if recipient published no "
+                    "kind-10050 DM relays it may land nowhere - share the "
+                    "fallback link too"}
+
+def nostr_chat_publish(c, text, name=""):
+    live = nostr_lib.live_table_event(
+        table_secret(), "genesis-table", TABLE_NAME + " - 21 Sats Blackjack",
+        (PUBLIC_TABLE_URL or "") + "/blackjack")
+    coord = f"30311:{live['pubkey']}:hgx-arcade:table:genesis-table"
+    chat_ev = nostr_lib.live_chat_event(table_secret(), coord, text, name)
+    return {"live_event_id": live["id"], "coord": coord,
+            **publish_event(c, chat_ev)}
+
+def nostr_registry_publish(c):
+    payload = {"table_id": "genesis-table", "name": TABLE_NAME,
+               "game": "blackjack", "join_url": (PUBLIC_TABLE_URL or "") + "/blackjack",
+               "lobby_url": (PUBLIC_TABLE_URL or "") + "/",
+               "table_npub": table_npub(), "version": VERSION,
+               "tiers": [21, 210, 2100, 21000],
+               "variants": list(TABLE_VARIANTS), "genesis": GENESIS_TABLE}
+    events = [
+        nostr_lib.registry_table_event(table_secret(), "genesis-table", payload),
+        nostr_lib.game_catalog_event(table_secret(), "blackjack",
+            {"name": "21 Sats Blackjack", "join_url": payload["join_url"],
+             "rails": ["Lightning", "Cashu", "Fedimint"],
+             "identity": "NIP-07/46/55", "proof": "SHA-256"}),
+        nostr_lib.handler_event(table_secret(), PUBLIC_TABLE_URL or ""),
+        nostr_lib.live_table_event(table_secret(), "genesis-table",
+            TABLE_NAME + " - 21 Sats Blackjack", payload["join_url"]),
+    ]
+    if CASHU_MINT_URL:
+        events.append(nostr_lib.mint_recommendation_event(
+            table_secret(), CASHU_MINT_URL))
+    return {"published": [{"kind": ev["kind"], **publish_event(c, ev)}
+                          for ev in events]}
+
+def nostr_registry_discover(c):
+    found = []
+    if NOSTR_RELAYS:
+        events = relay_pool().query(
+            {"kinds": [30078], "limit": 50})
+        now = int(time.time())
+        for ev in events:
+            tags = {t[0]: t[1] for t in ev["tags"] if len(t) > 1}
+            if ["hgx", "arcade/1"] not in ev["tags"]:
+                continue
+            if tags.get("expiration") and int(tags["expiration"]) < now:
+                continue
+            try:
+                payload = json.loads(ev["content"])
+            except Exception:
+                continue
+            found.append({"d": tags.get("d"), "author_npub":
+                          nostr_lib.npub_encode(ev["pubkey"]),
+                          "created_at": ev["created_at"], "payload": payload})
+    return {"discovered": found, "relays": NOSTR_RELAYS,
+            "note": "signature-verified kind-30078 announcements; "
+                    "Genesis pinned by canonical npub+onion in lobby"}
+
+def nostr_zap(c, to_value, amount_sats, lud16="", comment="", player=GUEST):
+    recipient = _resolve_pubkey(to_value)
+    amount = int(amount_sats or 0)
+    if not 1 <= amount <= MAX_TIP:
+        raise ValueError(f"zap amount 1..{MAX_TIP} sats")
+    if not lud16:
+        profile = nostr_profile(c, recipient)
+        lud16 = profile.get("lud16", "")
+    request = nostr_lib.zap_request_event(
+        table_secret(), recipient, amount * 1000, NOSTR_RELAYS, comment=comment)
+    if not lud16 or "@" not in lud16:
+        return {"zap_request_event_id": request["id"], "settled": False,
+                "gate": "recipient has no lud16 Lightning address on relays; "
+                        "zap cannot settle - use tip/nutzap instead"}
+    name, domain = lud16.split("@", 1)
+    try:
+        with urllib.request.urlopen(
+                f"https://{domain}/.well-known/lnurlp/{name}", timeout=6) as resp:
+            lnurl = json.loads(resp.read().decode())
+    except Exception as e:
+        return {"zap_request_event_id": request["id"], "settled": False,
+                "gate": f"LNURL lookup failed: {str(e)[:120]}"}
+    if not lnurl.get("allowsNostr"):
+        return {"zap_request_event_id": request["id"], "settled": False,
+                "gate": "recipient LNURL server does not allow Nostr zaps"}
+    callback = lnurl.get("callback", "")
+    sep = "&" if "?" in callback else "?"
+    url = (f"{callback}{sep}amount={amount*1000}&nostr=" +
+           urllib.request.quote(json.dumps(request)))
+    try:
+        with urllib.request.urlopen(url, timeout=8) as resp:
+            invoice = json.loads(resp.read().decode())
+    except Exception as e:
+        return {"zap_request_event_id": request["id"], "settled": False,
+                "gate": f"zap invoice fetch failed: {str(e)[:120]}"}
+    bolt11 = invoice.get("pr", "")
+    return {"zap_request_event_id": request["id"], "settled": False,
+            "invoice": bolt11, "amount_sats": amount,
+            "gate": "pay this invoice from a Lightning wallet; settlement "
+                    "needs Lightning liquidity - receipt kind-9735 is "
+                    "published by recipient LNURL server, never faked here"}
+
+def nostr_nutzap(c, to_value, proofs, mint_url="", comment=""):
+    recipient = _resolve_pubkey(to_value)
+    mint_url = mint_url or CASHU_MINT_URL
+    if not proofs or not isinstance(proofs, list):
+        return {"settled": False,
+                "gate": "nutzap needs Cashu proofs; mint liquidity gates "
+                        "redemption - no proofs supplied, nothing sent"}
+    if not mint_url:
+        return {"settled": False, "gate": "no Cashu mint configured"}
+    event = nostr_lib.nutzap_event(table_secret(), recipient, proofs,
+                                   mint_url, comment)
+    return {"mint": mint_url, **publish_event(c, event),
+            "note": "kind-9321 nutzap published; recipient redeems at mint"}
+
+def nostr_submit_signed(c, event, allowed_kinds=(3, 5, 6, 7, 1111, 30315,
+                                                   30078, 10000, 30000)):
+    if not isinstance(event, dict) or event.get("kind") not in allowed_kinds:
+        raise ValueError(f"signed event kind must be one of {allowed_kinds}")
+    if not nostr_lib.verify_event(event):
+        raise ValueError("invalid Nostr signature")
+    return publish_event(c, event)
+
+def nostr_presence(c, event):
+    return nostr_submit_signed(c, event, allowed_kinds=(30315,))
 
 
 # --------------------------------------------------------------------------
@@ -6196,6 +6705,8 @@ def metrics(c):
 
 
 CHANGELOG = [
+    {"version": 12, "name": "NOSTR release",
+     "notes": "relay layer + NIP-44, all-signer login NIP-07/46/55/read-only, profiles/follows, registry over relays, badges/standings/proof events, gift-wrapped DM invites, NIP-53 live table chat, zaps/nutzaps honest gates, /api/nostr compliance matrix"},
     {"version": 11, "name": "Tier-1 table pack",
      "notes": "multi-hand solo 1-5 + REBET/2xREBET, speed "
               "pre-decisions/autopilot/honest timeout/DEAL NOW, "
@@ -8141,6 +8652,30 @@ FEATURE_REGISTRY = [
     ("vip_xp_levels", "platform", "VIP/XP levels and titles (edge-weighted)", "/api/vip + table"),
     ("rakeback_claim", "platform", "Rakeback (% of theoretical edge) + claim timer", "/api/vip/claim + table"),
     ("promo_pool_ledger", "platform", "Dealer promo pool, hash-chained ledger", "/api/vip + /api/dealer/promo/fund"),
+    ("nostr_relay_pool", "platform", "Relay pool: health, NIP-11/42/65, offline queue", "/api/nostr + lobby"),
+    ("nostr_nip44", "platform", "NIP-44 v2 encryption (stdlib ChaCha20/HKDF)", "server/nostr.py"),
+    ("nostr_signer_abstraction", "platform", "Signer abstraction NIP-07/46/55/read-only/guest", "lobby identity"),
+    ("nostr_bunker_login", "lobby", "NIP-46 bunker remote-signer login (mobile)", "lobby + /api/nostr/login/nip46"),
+    ("nostr_android_login", "lobby", "NIP-55 Android signer login", "lobby + /api/nostr/login/nip55"),
+    ("nostr_readonly", "lobby", "Read-only npub spectate/profile", "lobby + /api/nostr/login/readonly"),
+    ("nostr_profiles", "table", "Kind-0 profiles, NIP-05/lud16, follows at table", "/api/nostr/profile + table"),
+    ("nostr_registry_relays", "platform", "Registry over relays kind-30078 + expiry", "/api/nostr/registry/*"),
+    ("nostr_catalog_discovery", "platform", "Game catalog discovery + NIP-89 handler", "/api/nostr/registry/discover"),
+    ("nostr_badges", "table", "NIP-58 achievement badges (portable)", "/api/nostr/badges + table"),
+    ("nostr_standings_events", "platform", "Standings snapshots as signed events", "/api/nostr/standings/publish"),
+    ("nostr_proof_events", "platform", "Proof events linked nevent", "/api/nostr/proof/publish"),
+    ("nostr_dm_invites", "table", "NIP-17/59 gift-wrapped DM invites", "/api/nostr/dm-invite + dealer"),
+    ("nostr_live_chat", "table", "NIP-53 live table event + chat dual-write", "table chat + /api/nostr/chat"),
+    ("nostr_zaps", "table", "NIP-57 zap requests, honest settlement gate", "/api/nostr/zap + table"),
+    ("nostr_nutzaps", "table", "NIP-61 nutzap Cashu tips + mint recommendation", "/api/nostr/nutzap"),
+    ("nostr_presence", "lobby", "NIP-38 presence status opt-in", "/api/nostr/presence"),
+    ("nostr_social_graph", "table", "Flex comments/reactions/reposts on relays", "/api/nostr/event"),
+    ("nostr_prefs_lists", "platform", "NIP-78 prefs + NIP-51 lists sync (signed)", "/api/nostr/event"),
+    ("nostr_http_auth", "platform", "NIP-98 signed HTTP auth", "Authorization: Nostr header"),
+    ("nostr_compliance", "platform", "NIP compliance matrix live", "/api/nostr + docs/NOSTR.md"),
+    ("nostr_entities", "platform", "NIP-19 nprofile/nevent/naddr + nostr: links", "lobby + table"),
+    ("nostr_offline_queue", "platform", "Offline publish queue with retry/dedupe", "/api/nostr/queue/flush"),
+    ("nostr_cross_game_rep", "platform", "Cross-game identity/reputation/badges by npub", "lobby profile"),
 ]
 assert len(FEATURE_REGISTRY) >= 100, len(FEATURE_REGISTRY)
 assert len({f[0] for f in FEATURE_REGISTRY}) == len(FEATURE_REGISTRY)
@@ -8218,7 +8753,7 @@ class Handler(BaseHTTPRequestHandler):
                              "/api/i18n/en", "/api/plugins/schema",
                              "/api/tournament", "/api/odds",
                              "/api/stats/history",
-                             "/api/stats/replay") and \
+                             "/api/stats/replay", "/api/nostr") and \
                 not access_ok(self):
             return self.send_json({"error": "table access code required", "code_required": True}, 401)
         try:
@@ -8347,7 +8882,7 @@ class Handler(BaseHTTPRequestHandler):
                              "url": "/blackjack#cashier"}]})
                 elif path == "/sw.js":
                     self.send_bytes(
-                        b"const C='hgx-arcade-v11';"
+                        b"const C='hgx-arcade-v12';"
                         b"self.addEventListener('install',e=>{"
                         b"e.waitUntil(caches.open(C).then(c=>c.addAll("
                         b"['/','/blackjack','/offline','/favicon.svg'])))});"
@@ -8577,6 +9112,26 @@ class Handler(BaseHTTPRequestHandler):
                     spectator_touch(self.client_address[0])
                     with db() as c:
                         self.send_json(public_state(c, current_player(self, c)))
+                elif path == "/api/nostr":
+                    with db() as c:
+                        self.send_json(nostr_compliance(c))
+                elif path == "/api/nostr/profile":
+                    q = parse_qs(urlparse(self.path).query)
+                    with db() as c:
+                        result = nostr_profile(c, q.get("pubkey", q.get("npub", [""]))[0],
+                                               refresh=q.get("refresh", [""])[0] == "1")
+                        c.commit()
+                    self.send_json(result)
+                elif path == "/api/nostr/badges":
+                    with db() as c:
+                        self.send_json(nostr_badges(c, current_player(self, c)))
+                elif path == "/api/nostr/registry/discover":
+                    with db() as c:
+                        result = nostr_registry_discover(c); c.commit()
+                    self.send_json(result)
+                elif path == "/api/nostr/login/nip46/status":
+                    q = parse_qs(urlparse(self.path).query)
+                    self.send_json(nip46_status(q.get("pending_id", [""])[0]))
                 elif path == "/api/nostr/challenge":
                     with db() as c:
                         result = nostr_challenge(c)
@@ -8658,6 +9213,11 @@ class Handler(BaseHTTPRequestHandler):
             body = self.read_json()
             with LOCK, db() as c:
                 player = current_player(self, c)
+                if session_signer(self, c) == "readonly" and path not in (
+                        "/api/nostr/logout", "/api/nostr/profile"):
+                    raise PermissionError(
+                        "read-only npub cannot move money or play; "
+                        "log in with a signer (NIP-07/46/55)")
                 if path == "/api/proof/verify":
                     server_seed = body.get("server_seed") or ""
                     shoe_id = body.get("shoe_id") or ""
@@ -8843,6 +9403,11 @@ class Handler(BaseHTTPRequestHandler):
                     result = public_state(c, player)
                 elif path == "/api/chat":
                     result = post_chat(c, body.get("text"), player)
+                    try:
+                        result["nostr"] = nostr_chat_publish(
+                            c, body.get("text", ""), _short_label(player, c))
+                    except Exception as e:
+                        result["nostr"] = {"published": False, "error": str(e)[:120]}
                 elif path == "/api/flex":
                     result = create_flex(c, player, body.get("hand_id"),
                                          body.get("text"))
@@ -8936,6 +9501,44 @@ class Handler(BaseHTTPRequestHandler):
                     result = autoplay_start(c, body, player)
                 elif path == "/api/solo/autoplay/stop":
                     result = autoplay_stop(c, player)
+                elif path == "/api/nostr/login/readonly":
+                    result = nostr_readonly_login(c, body.get("npub") or body.get("pubkey"))
+                elif path == "/api/nostr/login/nip46":
+                    result = nip46_start(c, body.get("bunker_uri") or body.get("uri"),
+                                         body.get("guest_token", ""))
+                elif path == "/api/nostr/login/nip55":
+                    result = nip55_intent(c, body.get("callback", ""))
+                elif path == "/api/nostr/dm-invite":
+                    result = nostr_dm_invite(c, body.get("to") or body.get("npub"),
+                                             body.get("invite_code", ""),
+                                             body.get("message", ""))
+                elif path == "/api/nostr/badges/publish":
+                    result = publish_badges(c, player)
+                elif path == "/api/nostr/standings/publish":
+                    result = publish_standings_event(c, body.get("window", "week"),
+                                                     body.get("currency", "play"))
+                elif path == "/api/nostr/proof/publish":
+                    result = publish_proof_event(c)
+                elif path == "/api/nostr/registry/publish":
+                    require_dealer(self)
+                    result = nostr_registry_publish(c)
+                elif path == "/api/nostr/queue/flush":
+                    result = flush_nostr_queue(c)
+                elif path == "/api/nostr/chat":
+                    result = nostr_chat_publish(c, body.get("text", ""),
+                                                _short_label(player, c))
+                elif path == "/api/nostr/zap":
+                    result = nostr_zap(c, body.get("to") or body.get("npub"),
+                                       body.get("amount"), body.get("lud16", ""),
+                                       body.get("comment", ""), player)
+                elif path == "/api/nostr/nutzap":
+                    result = nostr_nutzap(c, body.get("to") or body.get("npub"),
+                                          body.get("proofs"), body.get("mint_url", ""),
+                                          body.get("comment", ""))
+                elif path == "/api/nostr/presence":
+                    result = nostr_presence(c, body.get("event"))
+                elif path == "/api/nostr/event":
+                    result = nostr_submit_signed(c, body.get("event"))
                 elif path == "/api/faucet":
                     bal = balances(c, player)["play"]
                     if GAME["phase"] in ("player", "insurance"):
@@ -9010,7 +9613,7 @@ def main():
     load_game()
     server = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
     start_registry_heartbeat()
-    print(f"21 Sats v11 listening on {PORT} (mock_lnbits={MOCK_LNBITS}, lobby=/ table=/blackjack)", flush=True)
+    print(f"21 Sats v12 listening on {PORT} (mock_lnbits={MOCK_LNBITS}, lobby=/ table=/blackjack)", flush=True)
     server.serve_forever()
 
 

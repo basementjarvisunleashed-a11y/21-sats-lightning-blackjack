@@ -1,9 +1,9 @@
-# HGX Arcade - v11 features (128 live)
+# HGX Arcade - v12 features (152 live)
 
 Every entry below is **live** and implemented - server API and/or
 client UI, stdlib only, Bitcoin/sats only. The same registry is
 served at `GET /api/features` (`registry`, `registry_count`); a test
-asserts the count is at least 100 (128 in v11) and every entry is marked live.
+asserts the count is at least 100 (152 in v12) and every entry is marked live.
 Feature parity (anyone/invite, guest/NIP-07, play/real, local/world,
 lobby/table) is in the same response as the parity matrix.
 
@@ -198,3 +198,7 @@ Honest gates: real sats need dealer Core+LND PASS +
 liquidity; fee estimate is n/a when the dealer mempool does not
 answer; fedi guardians are trusted NIP-07 npubs; maintenance mode
 keeps viewing, proof and withdrawals open.
+
+## v12 NOSTR (129-152)
+
+Relay pool + offline queue, NIP-44, signer abstraction, bunker/Android/read-only login, profiles/follows, registry over relays, catalog discovery, badges, standings/proof events, DM invites, live chat, zaps, nutzaps, presence, social graph, prefs/lists, NIP-98, compliance matrix, entities, cross-game reputation — enumerated live at `GET /api/features` and `GET /api/nostr`; spec in [NOSTR.md](NOSTR.md).

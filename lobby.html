@@ -149,7 +149,7 @@ border-radius:999px;padding:12px 16px;font-size:15px;font-family:inherit}
 @media(prefers-reduced-motion:reduce){#hashRain{display:none}*{transition:none!important}}
 </style>
 <!--APP-SHELL-CSS--><style>
-/* ===== HGX Arcade app shell — premium design system (v11 GUI pass) =====
+/* ===== HGX Arcade app shell — premium design system (v12 GUI pass) =====
    Tokens first: one palette, one radius scale, one shadow scale, used by
    lobby + table so both feel like one app, not two web pages. */
 :root{
@@ -520,7 +520,7 @@ button.primary{border-radius:16px!important;background:linear-gradient(180deg,#f
 
 <section class="panel" aria-label="Feature parity">
   <h2>&#9989; Every feature, in ALL settings</h2>
-  <p>v11: multi-hand solo, speed pre-decisions/autopilot, infinite shared hand, limit tiers + variants,
+  <p>v12: multi-hand solo, speed pre-decisions/autopilot, infinite shared hand, limit tiers + variants,
   any pair/hot 3/bust it/dealer pair with published RTP, live stats + 200-round history, provably-fair drawer,
   solo autoplay, responsible-play suite, VIP rakeback &mdash; plus multiplayer, side bets, rail, tips, waitlist,
   Lightning/Cashu/Fedimint cashier, flex/X/Nostr,
@@ -970,7 +970,7 @@ window.hgxBeep=function(freq){
 function settingsBar(){
   var bar=document.createElement('div');bar.className='hgx-bar';
   bar.setAttribute('aria-label','Arcade settings');
-  bar.innerHTML='<span>v11</span>'+
+  bar.innerHTML='<span>v12</span>'+
    '<label>Theme <select id="hgxTheme"><option>orange</option><option>blue</option>'+
    '<option>green</option></select></label>'+
    '<label>Density <select id="hgxDensity"><option>comfortable</option><option>compact</option></select></label>'+
@@ -1472,7 +1472,7 @@ var ICONS={
  lobby:'<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>',
  games:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="5.5"/><path d="M8 11v4M6 13h4"/><circle cx="16" cy="11.5" r=".6" fill="currentColor"/><circle cx="18.2" cy="14" r=".6" fill="currentColor"/></svg>',
  table:'<svg viewBox="0 0 24 24"><rect x="4" y="3" width="13" height="18" rx="2.5" transform="rotate(-8 10 12)"/><path d="M17 6l3 1-2 12"/></svg>',
- wallet:'<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2"/><path d="M3 7v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H6a3 3 0 0 1-3-3z"/><circle cx="16.5" cy="15" r="1.1" fill="currentColor"/></svg>',
+ wallet:'<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2"/><path d="M3 7v12a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H6a3 3 0 0 1-3-3z"/><circle cx="16.5" cy="15" r="1.1" fill="currentColor"/></svg>',
  profile:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/></svg>'};
 function el(id){return document.getElementById(id);}
 function txt(id){var e=el(id);return e?e.textContent.replace(/\s+/g,' ').trim():'';}
@@ -1558,5 +1558,66 @@ sync();setInterval(sync,1500);
 })();
 
 </script><!--/APP-SHELL-JS-->
+<!-- v12 NOSTR panel -->
+<style>
+#nostr12{max-width:1180px;margin:18px auto;padding:0 16px 110px}
+#nostr12 .ncard{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid rgba(247,147,26,.35);border-radius:24px;padding:22px;backdrop-filter:blur(16px);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+#nostr12 h2{margin:0 0 6px;font-size:24px}#nostr12 p{opacity:.82;line-height:1.55}
+#nostr12 .doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:16px 0}
+#nostr12 .door{border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:16px;background:rgba(0,0,0,.28)}
+#nostr12 .door b{display:block;margin-bottom:6px}#nostr12 input{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:#0b0b0e;color:#fff;margin:8px 0}
+#nostr12 button{cursor:pointer;border:0;border-radius:999px;padding:12px 18px;font-weight:800;background:linear-gradient(180deg,#ffc46b,#f7931a);color:#201304}
+#nostr12 .ghost{background:transparent;color:#ffb54d;border:1px solid rgba(247,147,26,.6)}
+#nostr12 .meta{font-family:ui-monospace,monospace;font-size:12.5px;word-break:break-all;opacity:.85;line-height:1.6}
+#nostr12 .badge{display:inline-block;padding:6px 10px;border-radius:999px;border:1px solid rgba(247,147,26,.5);margin:3px;font-size:13px}
+#nostr12 .badge.on{background:rgba(247,147,26,.22)}
+</style>
+<section id="nostr12" aria-label="Nostr v12">
+ <div class="ncard">
+  <div style="letter-spacing:.18em;text-transform:uppercase;color:#ffb54d;font-size:12px;font-weight:800">v12 · Nostr release</div>
+  <h2>Your npub is your arcade pass</h2>
+  <p>Every signer door, profiles and follows at the table, badges that travel to every future game, gift-wrapped DM invites, live table chat on relays, zaps and nutzaps with honest gates. No nsec ever touches this server.</p>
+  <div class="doors">
+   <div class="door"><b>NIP-07 browser signer</b><span>Alby / nos2x extension.</span><br><br><button type="button" onclick="document.getElementById('nipLoginBtn')&&document.getElementById('nipLoginBtn').click()">Log in NIP-07</button></div>
+   <div class="door"><b>NIP-46 bunker (mobile)</b><span>Paste bunker:// from your signer app.</span><input id="n12bunker" placeholder="bunker://..."><button type="button" id="n12bunkerBtn">Connect bunker</button></div>
+   <div class="door"><b>NIP-55 Android signer</b><span>Amber-style intent signing.</span><br><br><button type="button" id="n12androidBtn">Open Android signer</button></div>
+   <div class="door"><b>Read-only npub</b><span>Spectate and profile only, no money moves.</span><input id="n12npub" placeholder="npub1..."><button type="button" id="n12roBtn">View as npub</button></div>
+  </div>
+  <div id="n12status" class="meta">Loading relay + compliance status…</div>
+  <div id="n12badges" style="margin-top:12px"></div>
+  <p><button type="button" class="ghost" id="n12badgeBtn">Publish my badges to relays</button>
+     <button type="button" class="ghost" id="n12registryBtn">Discover games on relays</button>
+     <a href="/api/nostr" style="color:#ffb54d;font-weight:700">NIP compliance matrix</a></p>
+  <div id="n12out" class="meta"></div>
+ </div>
+</section>
+<script>
+(function(){
+ var out=document.getElementById('n12out'),st=document.getElementById('n12status');
+ function headers(){return {'Content-Type':'application/json','X-Session-Token':localStorage.getItem('bj_session')||'','X-Guest-Token':localStorage.getItem('bj_guest_token')||''};}
+ function api(path,body){return fetch(path,{method:body?'POST':'GET',headers:headers(),body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j;});});}
+ function show(x){out.textContent=typeof x==='string'?x:JSON.stringify(x,null,1).slice(0,1800);}
+ api('/api/nostr').then(function(d){
+   st.textContent='Table '+d.table_npub+' · relays '+(d.relays.map(function(r){return r.url+(r.reachable?' ✓':' (queued offline)');}).join(', ')||'none configured')+' · offline queue '+d.offline_queue_len+' · signers '+d.signers.join(', ');
+ }).catch(function(e){st.textContent='Nostr status: '+e.message;});
+ api('/api/nostr/badges').then(function(d){
+   document.getElementById('n12badges').innerHTML=d.badges.map(function(b){return '<span class="badge'+(b.unlocked?' on':'')+'">'+b.name+(b.unlocked?' ✓':'')+'</span>';}).join('');
+ }).catch(function(){});
+ document.getElementById('n12roBtn').onclick=function(){api('/api/nostr/login/readonly',{npub:document.getElementById('n12npub').value}).then(function(r){localStorage.setItem('bj_session',r.session_token);show(r.note+' '+r.npub);}).catch(function(e){show(e.message);});};
+ document.getElementById('n12androidBtn').onclick=function(){api('/api/nostr/login/nip55',{}).then(function(r){show(r.note);location.href=r.intent_uri;}).catch(function(e){show(e.message);});};
+ document.getElementById('n12bunkerBtn').onclick=function(){
+   api('/api/nostr/login/nip46',{bunker_uri:document.getElementById('n12bunker').value,guest_token:localStorage.getItem('bj_guest_token')||''}).then(function(r){
+     show(r.note);var id=r.pending_id;
+     var timer=setInterval(function(){api('/api/nostr/login/nip46/status?pending_id='+id).then(function(s){
+       show(s.status+(s.error?': '+s.error:''));
+       if(s.status==='done'){clearInterval(timer);localStorage.setItem('bj_session',s.result.session_token);show('Bunker login complete: '+s.result.npub);}
+       if(s.status==='timeout'||s.status==='error')clearInterval(timer);
+     }).catch(function(){clearInterval(timer);});},3000);
+   }).catch(function(e){show(e.message);});
+ };
+ document.getElementById('n12badgeBtn').onclick=function(){api('/api/nostr/badges/publish',{}).then(show).catch(function(e){show(e.message);});};
+ document.getElementById('n12registryBtn').onclick=function(){api('/api/nostr/registry/discover').then(show).catch(function(e){show(e.message);});};
+})();
+</script>
 </body>
 </html>

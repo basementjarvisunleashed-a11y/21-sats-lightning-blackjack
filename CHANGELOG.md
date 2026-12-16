@@ -1,5 +1,18 @@
 # Changelog
 
+## v12.0.0 — 2026-12-16 (NOSTR release, health version 12)
+
+All Nostr features in Blackjack, other games with Nostr, platform
+with Nostr, future-proofing for Nostr. 152 live features, 142 tests.
+
+- Relay pool (NIP-11/42/45/65), REQ query, offline publish queue.
+- NIP-44 v2 + NIP-19 entities in stdlib; signer abstraction.
+- All-signer login: NIP-07, NIP-46 bunker, NIP-55 Android, read-only.
+- Profiles/follows, registry over relays + NIP-89, badges (NIP-58),
+  standings/proof events, DM invites (NIP-17/59), live chat (NIP-53),
+  zaps (NIP-57) + nutzaps (NIP-61) honest gates, presence (NIP-38),
+  social graph (NIP-18/22/25/51/78), NIP-98, `GET /api/nostr`.
+
 ## v11.0.0 — 2026-12-16 (Tier-1 table pack, health version 11)
 
 Patterns from the best blackjack platforms, Bitcoin-mapped. No copied

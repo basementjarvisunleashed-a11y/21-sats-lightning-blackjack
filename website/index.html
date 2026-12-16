@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<!-- HGX Arcade website - static, GitHub Pages ready.
+     Everything leads back to GitHub:
+     https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack
+     HGX Arcade · HGX Engineering · Jarvis -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HGX Arcade — Bitcoin games, NIP + Lightning + Nostr</title>
+<meta name="description" content="HGX Arcade by HGX Engineering: open-source Bitcoin games platform. Lobby-first catalog, 21 Sats Lightning Blackjack, 100 live features, SHA-256 proof, every game runs off the dealer's laptop.">
+<meta property="og:title" content="HGX Arcade · HGX Engineering">
+<meta property="og:description" content="NIP + Bitcoin games. Lightning, Cashu, Fedimint, Nostr, SHA-256 proof. Open source on GitHub.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230a0a0c'/><text x='32' y='46' font-size='40' text-anchor='middle' fill='%23f7931a'>₿</text></svg>">
+<style>
+:root{--accent:#f7931a;--bg:#070708;--card:#101016;--text:#f5f1e8;--muted:#b8b0a0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);
+font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.55}
+.wrap{max-width:1020px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:2.6rem;margin:.2em 0}h1 span{color:var(--accent)}
+h2{margin-top:2em}h2 span{color:var(--accent)}
+a{color:var(--accent)}code{background:#1a1a22;padding:2px 6px;border-radius:6px}
+pre{background:#101016;border:1px solid #26262f;border-radius:12px;padding:16px;overflow:auto}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0}
+.cta a{background:var(--accent);color:#140b00;font-weight:700;text-decoration:none;
+padding:14px 22px;border-radius:999px}
+.cta a.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid #26262f;border-radius:16px;padding:18px}
+.card h3{margin-top:0}.muted{color:var(--muted)}
+footer{margin-top:60px;border-top:1px solid #26262f;padding-top:18px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="muted">HGX Arcade · by HGX Engineering · Jarvis</div>
+<h1>HGX <span>Arcade</span></h1>
+<p><strong>Bitcoin games. Everything starts with NIP + Bitcoin.</strong>
+Bitcoin node + Lightning games + Nostr — every game runs off the
+dealer's own laptop / local setup, next to their own Bitcoin Core +
+LND. Open source (MIT), transparent website + git, every version
+accessible. GitHub is the star of the show: this website lives in the
+repo, and everything leads back there.</p>
+<div class="cta">
+<a href="https://hgx.tailde0a74.ts.net/">▶ Play — world lobby</a>
+<a href="https://hgx.tailde0a74.ts.net/blackjack">⚡ Genesis Table</a>
+<a class="ghost" href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">★ GitHub repo</a>
+<a class="ghost" href="play-offline.html">Play offline (from GitHub)</a>
+</div>
+<p class="muted">Genesis Table over Tor:
+<code>http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion/blackjack</code>
+· live while the dealer's laptop + node are up — no central casino, ever.</p>
+</header>
+
+<h2>Games <span>catalog</span></h2>
+<div class="grid">
+<div class="card"><h3>🂡 21 Sats Lightning Blackjack</h3>
+<p>Live. Five seats, side bets, rail betting, tips + Wall of Fame,
+history waitlist, flex to X/Nostr, SHA-256 proof, every round named
+after its block height.</p>
+<p><a href="https://hgx.tailde0a74.ts.net/blackjack">Play at the Genesis Table</a></p></div>
+<div class="card"><h3>♠ 21 Sats Poker</h3><p class="muted">Coming soon — catalogued in the platform, host it first.</p></div>
+<div class="card"><h3>◎ 21 Sats Roulette</h3><p class="muted">Coming soon — catalogued in the platform, host it first.</p></div>
+<div class="card"><h3>⚄ 21 Sats Dice</h3><p class="muted">Coming soon — catalogued in the platform, host it first.</p></div>
+</div>
+<p>The lobby is catalog-driven: adding a game is data, not redesign.
+See the <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/PLATFORM.md">platform spec</a>
+and <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/SDK.md">game SDK</a> on GitHub.</p>
+
+<h2>100 <span>features</span>, all live</h2>
+<p>Lobby search/sort/favorites/ping/QR/themes, basic-strategy hint
+engine, achievements, ELO, tournaments, block-seeded challenges,
+exports, audit log, backups, PWA + offline play, security headers,
+request IDs, structured logs — enumerated with where to find each in
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/FEATURES-100.md">docs/FEATURES-100.md</a>,
+served live at <code>GET /api/features</code> on any table.</p>
+<p><strong>Feature parity:</strong> every feature in ALL settings —
+anyone + invite (invited), guest + NIP-07, play + real sats,
+local + world (funnel/onion), lobby + table. Honest gates only.</p>
+
+<h2>Proof, <span>not promises</span></h2>
+<p>Decks SHA-256-committed before the first card, shuffled with
+multi-party entropy (server + players/guests + Bitcoin block hash),
+revealed at reshuffle. Hand and payment histories hash-chained.
+Verify on any table at <code>/api/proof</code> — public even in
+private games. Read
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/TRANSPARENCY.md">transparency</a>
+and <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/TESTING.md">testing</a> on GitHub.</p>
+
+<h2>Run it <span>yourself</span> (60 seconds)</h2>
+<pre>git clone https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack.git
+cd 21-sats-lightning-blackjack
+docker compose up -d --build
+# open http://localhost:2121          &lt;- games lobby
+# blackjack: http://localhost:2121/blackjack
+
+# no Docker? pure Python stdlib, zero dependencies:
+python3 server.py</pre>
+<p>Anyone can play, run, and load it straight off GitHub. Host your
+own public or private table on your laptop and announce it to the
+world lobby — see
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/DEPLOY.md">deploy guide</a>.</p>
+
+<h2>Docs <span>index</span></h2>
+<ul>
+<li><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack#readme">README — the hub</a></li>
+<li><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/README.md">Docs index</a></li>
+<li><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/PLATFORM.md">Platform spec</a> ·
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/SDK.md">SDK</a> ·
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/API.md">API</a> ·
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/ARCHITECTURE.md">Architecture</a></li>
+<li><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/FEATURES-100.md">100 features</a> ·
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/TESTING.md">Testing</a> ·
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/TRANSPARENCY.md">Transparency</a> ·
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/VERSIONS.md">Versions</a></li>
+<li><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/CHANGELOG.md">Changelog</a> ·
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/CONTRIBUTING.md">Contributing</a> ·
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/SECURITY.md">Security</a> ·
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/SUPPORT.md">Support</a></li>
+</ul>
+
+<footer>
+<b>HGX Arcade · HGX Engineering · Jarvis</b><br>
+Bitcoin only · sats only · open source (MIT) ·
+<a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">GitHub</a> ·
+@basementjarvisu · basementjarvisunleashed@gmail.com
+</footer>
+</div>
+</body>
+</html>

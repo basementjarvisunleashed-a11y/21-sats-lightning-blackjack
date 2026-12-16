@@ -8,6 +8,8 @@ from pathlib import Path
 
 os.environ["DATA_DIR"] = tempfile.mkdtemp()
 os.environ["LNBITS_MOCK"] = "1"
+os.environ["BLOCK_TIP_HEIGHT"] = "980429"
+os.environ["BLOCK_TIP_HASH"] = "00000000000000000002aabbccddeeff00112233445566778899aabbccddeeff"
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE if (_HERE / "server.py").exists() else _HERE.parent))
 import server  # noqa: E402
@@ -23,6 +25,12 @@ def rig(cards_in_draw_order):
     """Shoe pops from the end, so reverse the desired draw order."""
     server.SHOE.cards = [card("2")] * 100 + [
         r if isinstance(r, dict) else card(r) for r in reversed(cards_in_draw_order)]
+    # rigged shoe = already-finalized shoe (entropy window closed)
+    server.SHOE.finalized = True
+    server.SHOE.full_deck = list(server.SHOE.cards)
+    server.SHOE.deck_commitment = server.deck_commitment_for(
+        server.SHOE.full_deck, server.SHOE.server_seed)
+    server.GAME["pending_round"] = None
     server.GAME.update(phase="betting", dealer=[], seats=[], active_seat=0,
                        message="")
     server.GAME["stats"] = {"hands": 0, "wins": 0, "losses": 0, "pushes": 0, "blackjacks": 0}

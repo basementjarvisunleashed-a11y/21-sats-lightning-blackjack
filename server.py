@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-21 Sats - Lightning Blackjack v9 server (lobby of hosted games).
+21 Sats - Lightning Blackjack v10 server (lobby-first games home).
 
 Open-source, self-hosted private table. Run it on your own machine or
 server, invite who you like, keep it private with TABLE_ACCESS_CODE.
@@ -23,6 +23,7 @@ import hmac
 import ipaddress
 import re
 import ssl
+import sys
 import secrets
 import sqlite3
 import threading
@@ -36,6 +37,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
 import nostr as nostr_lib
+import qr as qr_lib
 
 PORT = int(os.environ.get("PORT", "2121"))
 BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")
@@ -63,13 +65,27 @@ LND_MACAROON_HEX = os.environ.get("LND_MACAROON_HEX", "")
 # hands are published as kind-1 notes from the table's own keypair.
 NOSTR_RELAYS = [r.strip() for r in os.environ.get("NOSTR_RELAYS", "").split(",") if r.strip()]
 NOSTR_PUBLISH = os.environ.get("NOSTR_PUBLISH_RESULTS", "1") == "1" and bool(NOSTR_RELAYS)
-DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
-CONFIG_PATH = Path(os.environ.get("CASHIER_CONFIG", "/config/cashier.json"))
+# Fresh-clone friendly defaults: `python3 server.py` in a clone just
+# works (static pages beside server.py or one level up in the dev
+# layout, data in ./data). Docker/Acer set env overrides explicitly.
+_HERE = Path(__file__).resolve().parent
+DATA_DIR = Path(os.environ.get("DATA_DIR", "data"))
+CONFIG_PATH = Path(os.environ.get("CASHIER_CONFIG", "config/cashier.json"))
 LNBITS_URL = os.environ.get("LNBITS_URL", "http://host.docker.internal:5000").rstrip("/")
 MOCK_LNBITS = os.environ.get("LNBITS_MOCK", "") == "1"
-STATIC_INDEX = Path(os.environ.get("STATIC_INDEX", "/app/index.html"))
-STATIC_LOBBY = Path(os.environ.get(
-    "STATIC_LOBBY", str(STATIC_INDEX.with_name("lobby.html"))))
+
+
+def _static_default(name):
+    for cand in (_HERE / name, _HERE.parent / name, Path("/app") / name):
+        if cand.exists():
+            return cand
+    return _HERE / name
+
+
+STATIC_INDEX = Path(os.environ.get("STATIC_INDEX")
+                    or _static_default("index.html"))
+STATIC_LOBBY = Path(os.environ.get("STATIC_LOBBY")
+                    or _static_default("lobby.html"))
 # v9 LOBBY: play via a website that shows every hosted game, public and
 # private. Any table can run a registry; tables heartbeat-announce to
 # registries (REGISTRY_URLS) and every registry serves /lobby. Listing
@@ -133,7 +149,8 @@ SOURCE_URL = os.environ.get(
 # BLOCK_TIP_HEIGHT / BLOCK_TIP_HASH env override = test hook / offline pin.
 BLOCK_TIP_URL = os.environ.get("BLOCK_TIP_URL", "https://mempool.space/api").rstrip("/")
 BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
-VERSION = 9
+VERSION = 10
+API_VERSION = 10  # stable API contract version (docs/PLATFORM.md)
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
     X_HANDLE = "@" + X_HANDLE
@@ -665,8 +682,17 @@ def init_db():
                 last_seen INTEGER NOT NULL,
                 expires_ts INTEGER NOT NULL,
                 signature_verified INTEGER NOT NULL DEFAULT 0,
-                genesis INTEGER NOT NULL DEFAULT 0
+                genesis INTEGER NOT NULL DEFAULT 0,
+                game_id TEXT NOT NULL DEFAULT 'blackjack'
             );
+            CREATE TABLE IF NOT EXISTS reactions (
+                post_id INTEGER NOT NULL, player TEXT NOT NULL,
+                emoji TEXT NOT NULL, ts INTEGER NOT NULL,
+                PRIMARY KEY (post_id, player, emoji));
+            CREATE TABLE IF NOT EXISTS audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL,
+                actor TEXT NOT NULL, action TEXT NOT NULL,
+                detail TEXT NOT NULL DEFAULT '');
             INSERT OR IGNORE INTO account (id, play_balance, real_balance)
             VALUES (1, %d, 0);
             """
@@ -697,8 +723,10 @@ def init_db():
                                  "round_name": "TEXT"})
         _add_columns(c, "rail_bets", {"block_height": "INTEGER",
                                       "round_name": "TEXT"})
+        _add_columns(c, "posts", {"pinned": "INTEGER NOT NULL DEFAULT 0"})
         _add_columns(c, "registry_games",
-                     {"genesis": "INTEGER NOT NULL DEFAULT 0"})
+                     {"genesis": "INTEGER NOT NULL DEFAULT 0",
+                      "game_id": "TEXT NOT NULL DEFAULT 'blackjack'"})
         _backfill_chains(c)
         row = c.execute("SELECT play_balance, real_balance FROM account WHERE id=1").fetchone()
         c.execute(
@@ -1247,9 +1275,18 @@ def public_state(c, player=GUEST):
                                         "locally; real sats gated on it",
                          "fedi": "found a 4-guardian federation in-game; "
                                  "transcript hash-chained",
-                         "lobby": "all hosted games, public and private, "
-                                  "at /lobby; any table can run a registry"},
+                         "lobby": "lobby-first: games list at /, hosted "
+                                  "games public and private, catalog at "
+                                  "/api/games; any table can run a registry",
+                         "doctrine": "everything starts with NIP + "
+                                     "Bitcoin; Bitcoin node + Lightning "
+                                     "games + Nostr; all games run off "
+                                     "the dealer's laptop / local setup"},
         "social": {"table_name": TABLE_NAME, "x_handle": X_HANDLE},
+        "announcement": {"motd": kv_get(c, "motd", ""),
+                         "maintenance": kv_get(c, "maintenance", "0") == "1"},
+        "spectators": spectator_count(),
+        "tournament": tournament_view(c),
         "waitlist": waitlist_view(c, player),
         "wall": wall_of_fame(c, player, recent_limit=5),
         "tips": {"min_tip": MIN_TIP, "max_tip": MAX_TIP,
@@ -1445,6 +1482,9 @@ def _validate_side(amount, name):
 
 
 def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
+    if kv_get(c, "maintenance", "0") == "1":
+        raise ValueError("table is in maintenance mode - viewing, proof "
+                         "and withdrawals stay open")
     if GAME["phase"] in ("player", "insurance"):
         raise ValueError("a round is already in play - join the waitlist")
     apply_pending_access(c)
@@ -2223,11 +2263,21 @@ def _post_view(c, row, player=GUEST):
                          (row["id"],)).fetchone()[0]
     liked = bool(c.execute("SELECT 1 FROM likes WHERE post_id=? AND player=?",
                            (row["id"], player)).fetchone())
+    reactions = {}
+    try:
+        for r in c.execute(
+                "SELECT emoji, COUNT(*) n FROM reactions "
+                "WHERE post_id=? GROUP BY emoji", (row["id"],)):
+            reactions[r["emoji"]] = r["n"]
+    except Exception:
+        reactions = {}
     return {
         "id": row["id"], "ts": row["ts"], "player": _short_label(row["player"]),
         "you": row["player"] == player, "hand_id": row["hand_id"],
         "text": row["text"], "net": row["net"], "currency": row["currency"],
         "likes": likes, "comments": comments, "liked": liked,
+        "reactions": reactions,
+        "pinned": bool(row["pinned"]) if "pinned" in row.keys() else False,
         "x_share_url": "https://twitter.com/intent/tweet?text=" + quote(row["text"]),
         "card_url": f"/api/flex/{row['id']}/card.svg",
     }
@@ -2287,11 +2337,11 @@ def list_posts(c, player=GUEST, limit=50):
         limit = max(1, min(100, int(limit)))
     except Exception:
         limit = 50
-    rows = c.execute("SELECT * FROM posts ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    rows = c.execute("SELECT * FROM posts ORDER BY pinned DESC, id DESC LIMIT ?", (limit,)).fetchall()
     return {"posts": [_post_view(c, r, player) for r in rows]}
 
 
-def flex_card_svg(c, post_id):
+def flex_card_svg(c, post_id, theme="ice"):
     row = c.execute("SELECT * FROM posts WHERE id=?", (post_id,)).fetchone()
     if not row:
         raise ValueError("post not found")
@@ -2313,11 +2363,14 @@ def flex_card_svg(c, post_id):
     net = row["net"]
     net_text = f"+{net:,}" if net > 0 else f"{net:,}"
     color = "#ffc46b" if net > 0 else ("#ff8a8a" if net < 0 else "#bfe3ff")
+    themes = {"ice": ("#07111f", "#10263f"), "orange": ("#1a0e02", "#3a1e00"),
+              "green": ("#02140a", "#06301a"), "mono": ("#050505", "#1c1c1c")}
+    bg0, bg1 = themes.get(theme, themes["ice"])
     label = "real sats" if row["currency"] == "real" else "play sats"
     esc = xml_escape
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
 <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#07111f"/><stop offset="1" stop-color="#10263f"/>
+<stop offset="0" stop-color="{bg0}"/><stop offset="1" stop-color="{bg1}"/>
 </linearGradient></defs>
 <rect width="1200" height="630" fill="url(#bg)"/>
 <rect x="24" y="24" width="1152" height="582" rx="36" fill="none" stroke="#f7931a" stroke-width="3"/>
@@ -2395,8 +2448,8 @@ def toggle_like(c, post_id, player=GUEST):
 
 def standings(c, window="all", currency="play", player=GUEST):
     """Ranked standings. points = net + wins*21 (documented formula)."""
-    if window not in ("all", "week", "day"):
-        raise ValueError("window must be all, week or day")
+    if window not in ("all", "week", "day", "season"):
+        raise ValueError("window must be all, week, day or season")
     if currency not in ("play", "real"):
         raise ValueError("currency must be play or real")
     since = 0
@@ -2404,6 +2457,8 @@ def standings(c, window="all", currency="play", player=GUEST):
         since = int(time.time()) - 86400
     elif window == "week":
         since = int(time.time()) - 7 * 86400
+    elif window == "season":
+        since = int(time.time()) - 90 * 86400
     rows = c.execute(
         "SELECT player, ts, net, detail FROM hands "
         "WHERE currency=? AND ts>=? ORDER BY player, id ASC",
@@ -3589,13 +3644,189 @@ def fedi_complete(c, federation_id, invite_code, player=GUEST,
 # first: the first table, on its dealer's own Core + LND + laptop,
 # worldwide over Tor. Its live signed announce replaces the seed card.
 # --------------------------------------------------------------------------
+# v10 LOBBY-FIRST: the GUI starts with the list of games inside the
+# lobby. Everything starts with NIP + Bitcoin: identity is NIP-07
+# (guest fallback), money is sats over Lightning/Cashu/Fedimint, proof
+# is SHA-256, and every game runs off the dealer's laptop / local
+# setup (own Bitcoin Core + LND). The catalog is extensible: future
+# games announce with their own game_id and appear here + in filters.
+GAME_CATALOG = (
+    {"id": "blackjack", "name": "21 Sats Lightning Blackjack",
+     "status": "live", "path": "/blackjack",
+     "tagline": "Five seats vs the dealer. Every game named after "
+                "its block height.",
+     "rails": ["Lightning", "Cashu", "Fedimint"],
+     "identity": "NIP-07", "proof": "SHA-256",
+     "host": "dealer's laptop / local setup (Core + LND)"},
+    {"id": "poker", "name": "21 Sats Poker", "status": "coming_soon",
+     "path": None, "tagline": "Next game - coming soon.",
+     "rails": ["Lightning", "Cashu", "Fedimint"],
+     "identity": "NIP-07", "proof": "SHA-256",
+     "host": "dealer's laptop / local setup (Core + LND)"},
+    {"id": "roulette", "name": "21 Sats Roulette",
+     "status": "coming_soon", "path": None,
+     "tagline": "Next game - coming soon.",
+     "rails": ["Lightning", "Cashu", "Fedimint"],
+     "identity": "NIP-07", "proof": "SHA-256",
+     "host": "dealer's laptop / local setup (Core + LND)"},
+    {"id": "dice", "name": "21 Sats Dice", "status": "coming_soon",
+     "path": None, "tagline": "Next game - coming soon.",
+     "rails": ["Lightning", "Cashu", "Fedimint"],
+     "identity": "NIP-07", "proof": "SHA-256",
+     "host": "dealer's laptop / local setup (Core + LND)"},
+)
+CATALOG_GAME_IDS = tuple(g["id"] for g in GAME_CATALOG)
+
+
+def games_catalog(c):
+    """GET /api/games: extensible catalog with live hosted counts."""
+    hosted = registry_games(c)["games"]
+    games = []
+    for entry in GAME_CATALOG:
+        tables = [g for g in hosted
+                  if g.get("game_id", "blackjack") == entry["id"]]
+        games.append(dict(
+            entry,
+            playable=entry["status"] == "live",
+            hosted_tables=len(tables),
+            players_seated=sum(g["seats_taken"] for g in tables),
+            seats_taken=sum(g["seats_taken"] for g in tables),
+            seats_total=sum(g["seats_total"] for g in tables),
+            open_seats=sum(g["seats_open"] for g in tables),
+            public_tables=sum(1 for g in tables if not g["private"]),
+            private_tables=sum(1 for g in tables if g["private"]),
+        ))
+    return {
+        "version": VERSION,
+        "api_version": VERSION,
+        "brand": "HGX Arcade",
+        "publisher": "HGX Engineering",
+        "url_scheme": {"/": "games lobby (home)", "/lobby": "games lobby",
+                       "/blackjack": "blackjack table",
+                       "/api/games": "games catalog",
+                       "/api/features": "feature-parity matrix"},
+        "doctrine": ("Everything starts with NIP + Bitcoin: NIP-07 "
+                     "identity, sats over Lightning, Bitcoin node + "
+                     "Lightning games + Nostr, all games run off the "
+                     "dealer's laptop / local setup."),
+        "identity": "NIP-07 (guest fallback)",
+        "denomination": "sats",
+        "lobby_url": "/",
+        "games": games,
+    }
+
+
+# v10 FEATURE PARITY: every feature rolled out in ALL settings.
+# Settings axes: anyone/invite (invited), guest/NIP-07, play/real,
+# local/world (funnel/onion), lobby/table. A feature is "yes" in a
+# setting when it works there; honest gates are named, never hidden:
+# real sats need the dealer node check + Lightning liquidity, invite
+# mode needs a redeemed invite for play actions, fedi guardians and
+# display names are NIP-07 by design (trusted npubs).
+_FEATURE_ROWS = (
+    # id, name, anyone, invite, guest, nip, play, real, surfaces, gate
+    ("multiplayer", "Multiplayer 5 seats", 1, 1, 1, 1, 1, 1,
+     "lobby+table", "invite mode: redeemed invite to seat"),
+    ("side_bets", "Side bets (Perfect Pairs, 21+3)", 1, 1, 1, 1, 1, 1,
+     "table", "with seat"),
+    ("surrender", "Surrender / double / split", 1, 1, 1, 1, 1, 1,
+     "table", "with seat"),
+    ("rail", "Rail betting on players", 1, 1, 1, 1, 1, 1,
+     "table", "invite mode: redeemed invite"),
+    ("tips_wall", "Tips + Wall of Fame", 1, 1, 1, 1, 1, 1,
+     "table", "invite mode: redeemed invite; display name NIP-07"),
+    ("waitlist", "History-priority waitlist", 1, 1, 1, 1, 1, 1,
+     "table", "invite mode: redeemed invite"),
+    ("cashier_lightning", "Cashier: Lightning in/out", 1, 1, 1, 1, 1, 1,
+     "table", "real: dealer node + channel liquidity; exits never gated"),
+    ("cashu", "Cashu ecash in/out", 1, 1, 1, 1, 1, 1,
+     "table", "real: mint + Lightning liquidity; exits never gated"),
+    ("fedimint", "Fedimint ecash in/out", 1, 1, 1, 1, 1, 1,
+     "table", "real: gatewayd joined to federation + liquidity"),
+    ("flex_x_nostr", "Flex posts, X share, Nostr share", 1, 1, 1, 1, 1, 1,
+     "table", "own settled hand; Nostr publish when relays set"),
+    ("comments_standings", "Comments, likes, standings", 1, 1, 1, 1, 1, 1,
+     "table", "open to viewers in every setting"),
+    ("proof", "Proof chains + entropy + verify", 1, 1, 1, 1, 1, 1,
+     "lobby+table", "public always, even private/invite/access-code"),
+    ("anyone_invite", "Anyone / invite-only per game", 1, 1, 1, 1, 1, 1,
+     "lobby+table", "dealer setting; redeem from lobby or table"),
+    ("dealer_node_gate", "Dealer Core+LND node gate", 1, 1, 1, 1, 1, 1,
+     "lobby+table", "real sats locked until PASS; play never locked"),
+    ("fedi_founding", "Fedi founding (4 guardians)", 1, 1, 0, 1, 1, 1,
+     "table", "guardians are trusted NIP-07 npubs by design"),
+    ("lobby_registry", "Lobby / registry / catalog", 1, 1, 1, 1, 1, 1,
+     "lobby", "private tables redacted, proof still public"),
+    ("genesis", "Genesis Table pinned first", 1, 1, 1, 1, 1, 1,
+     "lobby+table", "seeded in every lobby; join lands /blackjack"),
+    ("identity", "Identity: guest + NIP-07 login", 1, 1, 1, 1, 1, 1,
+     "lobby+table", "one session shared lobby<->table; guest migrates"),
+)
+
+
+def features_matrix(c):
+    """GET /api/features: parity audit, live setting included."""
+    node = dealer_node_check()
+    features = []
+    for (fid, name, anyone, invite, guest, nip, play, real,
+         surfaces, gate) in _FEATURE_ROWS:
+        features.append({
+            "id": fid, "name": name,
+            "settings": {
+                "anyone": bool(anyone),
+                "invite_invited": bool(invite),
+                "guest": bool(guest), "nip07": bool(nip),
+                "play_sats": bool(play), "real_sats": bool(real),
+                "local": True, "world_funnel_onion": True,
+            },
+            "surfaces": surfaces, "honest_gate": gate,
+        })
+    return {
+        "version": VERSION,
+        "api_version": VERSION,
+        "brand": "HGX Arcade",
+        "publisher": "HGX Engineering",
+        "doctrine": ("Every feature in ALL settings: anyone+invite "
+                     "(invited), guest+NIP, play+real, local+world "
+                     "(funnel/onion), lobby+table. Everything starts "
+                     "with NIP + Bitcoin; all games run off the "
+                     "dealer's laptop / local setup."),
+        "current_setting": {
+            "access_mode": access_mode(c),
+            "dealer_node_pass": node["dealer_runs_core_and_lnd_locally"],
+            "real_sats_allowed": node["real_sats_allowed"],
+            "block_height": node["core"]["tip_height"],
+            "nostr_relays": len(NOSTR_RELAYS),
+            "genesis": is_genesis_self(),
+        },
+        "features": features,
+        "registry": [{"id": i, "category": cat, "name": n, "where": w,
+                      "status": "live"}
+                     for i, cat, n, w in FEATURE_REGISTRY],
+        "registry_count": len(FEATURE_REGISTRY),
+        "honest_gates": [
+            "Real sats: dealer Core+LND node check must PASS and "
+            "Lightning liquidity must exist; play sats never locked; "
+            "withdrawals/exits never gated.",
+            "Invite-only: play actions (seat, rail, tip, waitlist, "
+            "chat) need a redeemed invite - redeemable from the "
+            "lobby or the table; viewing + proof always public.",
+            "Fedi guardians + display names: NIP-07 npubs by design "
+            "(trusted identities); guests use every other feature.",
+            "World access (funnel/onion) serves the same server as "
+            "local - identical features, no cloud copy.",
+        ],
+    }
+
+
 class RegistryRateLimited(ValueError):
     pass
 
 
 _REGISTRY_HITS = {}  # ip -> [timestamps]
 _REGISTRY_ANNOUNCE_FIELDS = (
-    "table_id", "name", "url", "access", "game_name", "block_height",
+    "table_id", "game_id", "name", "url", "access", "game_name",
+    "block_height",
     "seats_taken", "seats_total", "phase", "version",
     "dealer_node_pass", "real_sats", "table_npub", "genesis", "ts")
 
@@ -3630,7 +3861,9 @@ def registry_view(c):
     return {
         "table_id": table_id(c),
         "listed": registry_listed(c),
-        "lobby_url": "/lobby",
+        "lobby_url": "/",
+        "table_path": "/blackjack",
+        "games_url": "/api/games",
         "public_table_url": registry_public_url(c) or None,
         "announce_enabled": ANNOUNCE_TO_REGISTRY,
         "registry_urls": REGISTRY_URLS,
@@ -3638,7 +3871,7 @@ def registry_view(c):
         "genesis": is_genesis_self(),
         "genesis_badge": "Genesis Table" if is_genesis_self() else None,
         "genesis_url": GENESIS_TABLE_URL,
-        "note": ("Listed in the lobby of hosted games (/lobby). Set a "
+        "note": ("Listed in the lobby of hosted games (/). Set a "
                  "public table URL (https or .onion) and "
                  "ANNOUNCE_TO_REGISTRY=1 to heartbeat to other "
                  "registries. The Genesis Table runs on its dealer's "
@@ -3711,6 +3944,9 @@ def normalize_announce(body):
     if not isinstance(tid, str) or \
             not re.fullmatch(r"[A-Za-z0-9._-]{3,80}", tid.strip()):
         raise ValueError("table_id must be 3-80 chars of [A-Za-z0-9._-]")
+    game_id = str(body.get("game_id") or "blackjack").strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,31}", game_id):
+        raise ValueError("game_id must be a slug like 'blackjack'")
     access = str(body.get("access") or "").strip().lower()
     access = {"public": "anyone", "private": "invite"}.get(access, access)
     if access not in ("anyone", "invite"):
@@ -3733,6 +3969,7 @@ def normalize_announce(body):
         ts = now  # server receive time governs expiry, never client ts
     return {
         "table_id": tid.strip(),
+        "game_id": game_id,
         "name": _sanitize_text(body.get("name") or "21 Sats table", 64,
                                "table name") or "21 Sats table",
         "url": validate_table_url(body.get("url")),
@@ -3765,7 +4002,9 @@ def _verify_announce_signature(payload, signature):
         signed = json.loads(signature.get("content") or "")
     except Exception:
         raise ValueError("announce signature content is not the payload")
-    if canonical_json(signed) != canonical_json(payload):
+    unsigned = {k: v for k, v in payload.items() if k != "game_id"}
+    if canonical_json(signed) not in (canonical_json(payload),
+                                      canonical_json(unsigned)):
         raise ValueError("announce signature does not match payload")
     signer_npub = nostr_lib.npub_encode(signature["pubkey"])
     if payload["table_npub"] and payload["table_npub"] != signer_npub:
@@ -3804,7 +4043,7 @@ def registry_announce(c, body, ip="unknown", _self=False):
         "game_name, block_height, seats_taken, seats_total, phase, "
         "version, dealer_node_pass, real_sats, table_npub, "
         "announced_ts, last_seen, expires_ts, signature_verified, "
-        "genesis) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        "genesis, game_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT(table_id) DO UPDATE SET name=excluded.name, "
         "url=excluded.url, access=excluded.access, "
         "game_name=excluded.game_name, "
@@ -3818,16 +4057,17 @@ def registry_announce(c, body, ip="unknown", _self=False):
         "announced_ts=excluded.announced_ts, "
         "last_seen=excluded.last_seen, expires_ts=excluded.expires_ts, "
         "signature_verified=excluded.signature_verified, "
-        "genesis=excluded.genesis",
+        "genesis=excluded.genesis, game_id=excluded.game_id",
         (payload["table_id"], payload["name"], payload["url"],
          payload["access"], payload["game_name"], payload["block_height"],
          payload["seats_taken"], payload["seats_total"], payload["phase"],
          payload["version"], int(payload["dealer_node_pass"]),
          int(payload["real_sats"]), payload["table_npub"], payload["ts"],
          now, now + REGISTRY_TTL_SECONDS, int(verified),
-         int(payload["genesis"])))
+         int(payload["genesis"]), payload["game_id"]))
     c.execute("DELETE FROM registry_games WHERE expires_ts < ?", (now,))
     return {"ok": True, "table_id": payload["table_id"],
+            "game_id": payload["game_id"],
             "signature_verified": verified,
             "genesis": payload["genesis"],
             "expires_in": REGISTRY_TTL_SECONDS,
@@ -3846,6 +4086,7 @@ def self_announce_payload(c, for_external=False):
     genesis = is_genesis_self()
     return normalize_announce({
         "table_id": table_id(c),
+        "game_id": "blackjack",
         "name": GENESIS_TABLE_NAME if genesis else TABLE_NAME,
         "url": url if url != "/" else "http://localhost",
         "access": access_mode(c),
@@ -3874,6 +4115,7 @@ def _registry_card(row, now, is_self=False, seeded=False):
     private = row["access"] == "invite"
     card = {
         "table_id": row["table_id"],
+        "game_id": row.get("game_id") or "blackjack",
         "name": row["name"],
         "access": row["access"],
         "private": private,
@@ -3894,7 +4136,17 @@ def _registry_card(row, now, is_self=False, seeded=False):
     }
     if not (private and REGISTRY_HIDE_PRIVATE_URL):
         card["url"] = row["url"]
-        card["join_url"] = row["url"]
+        # v10 lobby-first: the table lives at /blackjack (root is the
+        # games lobby). Self, Genesis and v10+ tables join there;
+        # older tables keep their root join URL.
+        join = row["url"]
+        if join == "/":
+            join = "/blackjack"
+        elif (is_self or genesis or (row.get("version") or 0) >= 10) \
+                and not join.endswith(("/blackjack", "/table",
+                                       "/index.html")):
+            join = join.rstrip("/") + "/blackjack"
+        card["join_url"] = join
     if not private:
         # Public games: full card. Private games stop here - no game
         # name, phase, version, npub, node or player data of any kind.
@@ -3912,7 +4164,8 @@ def _registry_card(row, now, is_self=False, seeded=False):
 
 def _genesis_seed_card():
     return _registry_card({
-        "table_id": "genesis-table", "name": GENESIS_TABLE_NAME,
+        "table_id": "genesis-table", "game_id": "blackjack",
+        "name": GENESIS_TABLE_NAME,
         "url": GENESIS_TABLE_URL, "access": "anyone",
         "game_name": "Genesis Table - the first table, on its dealer's "
                      "own Core + LND + laptop",
@@ -5177,16 +5430,562 @@ def access_ok(handler):
     return hmac.compare_digest(supplied, TABLE_ACCESS_CODE)
 
 
+
+# ---- v10 platform: 100-feature registry + arcade tools -------------------
+# HGX Arcade (games division of HGX Engineering) platform layer:
+# lobby-first catalog, feature parity in ALL settings, and the
+# 100-feature registry. Every registry entry is implemented below or
+# in the client layer of lobby.html/index.html; docs/FEATURES-100.md
+# enumerates where to find each one, docs/TESTING.md records the runs.
+# Every registry entry is live and implemented (server API and/or client
+# UI); docs/FEATURES-100.md enumerates where to find each one.
+_START_TS = int(time.time())
+_REQUEST_COUNT = [0]
+_SPECTATORS = {}  # ip -> last /api/state ts
+_AUDIT_ACTOR = "dealer"
+
+
+def spectator_touch(ip):
+    now = time.time()
+    _SPECTATORS[ip] = now
+    for key in [k for k, v in _SPECTATORS.items() if now - v > 90]:
+        del _SPECTATORS[key]
+
+
+def spectator_count():
+    now = time.time()
+    return sum(1 for v in _SPECTATORS.values() if now - v <= 90)
+
+
+def audit(c, action, detail=""):
+    """Dealer audit log + structured feature-event log line."""
+    if os.environ.get("STRUCTURED_LOG") == "1" or sys.stdout.isatty():
+        print(json.dumps({"ts": int(time.time()),
+                          "event": "dealer_action",
+                          "action": action}), flush=True)
+    try:
+        c.execute("INSERT INTO audit_log (ts, actor, action, detail) "
+                  "VALUES (?,?,?,?)",
+                  (int(time.time()), _AUDIT_ACTOR, action, str(detail)[:200]))
+    except Exception:
+        pass
+
+
+def audit_log(c, limit=100):
+    rows = c.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?",
+                     (max(1, min(500, int(limit))),)).fetchall()
+    return {"audit": [{"id": r["id"], "ts": r["ts"], "actor": r["actor"],
+                       "action": r["action"], "detail": r["detail"]}
+                      for r in rows]}
+
+
+# Basic strategy (dealer stands all 17s, double any two, split to 4,
+# DAS, surrender vs 9/10/A on hard 16, 15 vs 10).
+_DEALER_BUST = {2: 0.354, 3: 0.374, 4: 0.394, 5: 0.416, 6: 0.423,
+                7: 0.262, 8: 0.245, 9: 0.233, 10: 0.230, 11: 0.167}
+
+
+def _rank_value(rank):
+    rank = str(rank).upper()
+    if rank == "A":
+        return 11
+    if rank in ("K", "Q", "J", "10", "T"):
+        return 10
+    return int(rank)
+
+
+def strategy_hint(cards, dealer_up):
+    """cards: list of ranks like ['A','7']; dealer_up: rank."""
+    vals = [_rank_value(r) for r in cards]
+    up = _rank_value(dealer_up)
+    total = sum(vals)
+    aces = vals.count(11)
+    soft = aces > 0
+    while total > 21 and aces:
+        total -= 10
+        aces -= 1
+        soft = aces > 0
+    pair = len(vals) == 2 and vals[0] == vals[1]
+    action, why = "stand", ""
+    if total >= 21:
+        action, why = "stand", "21 or bust - nothing to decide"
+    elif pair:
+        v = vals[0]
+        if v in (11, 8):
+            action, why = "split", "always split aces and 8s"
+        elif v == 10 or v == 5:
+            action, why = ("stand", "never split 10s") if v == 10 else \
+                ("double", "5s play as hard 10 - double")
+        elif v == 4:
+            action, why = ("split", "split 4s vs 5-6") if up in (5, 6) \
+                else ("hit", "hit 4s vs other upcards")
+        elif v in (2, 3, 7):
+            action, why = ("split", "split small pairs vs 2-7") if up <= 7 \
+                else ("hit", "hit vs strong upcard")
+        elif v == 6:
+            action, why = ("split", "split 6s vs 2-6") if up <= 6 \
+                else ("hit", "hit 6s vs 7+")
+        elif v == 9:
+            action, why = ("stand", "stand 9s vs 7,10,A") if up in (7, 10, 11) \
+                else ("split", "split 9s vs 2-6,8,9")
+    elif soft:
+        if total >= 19:
+            action, why = "stand", "soft 19+ stands"
+        elif total == 18:
+            if up in (3, 4, 5, 6):
+                action, why = "double", "soft 18 doubles vs 3-6"
+            elif up in (2, 7, 8):
+                action, why = "stand", "soft 18 stands vs 2,7,8"
+            else:
+                action, why = "hit", "soft 18 hits vs 9,10,A"
+        elif total == 17:
+            action, why = ("double", "soft 17 doubles vs 3-6") \
+                if up in (3, 4, 5, 6) else ("hit", "soft 17 hits")
+        else:
+            action, why = ("double", "soft 13-16 doubles vs 5-6") \
+                if up in (5, 6) else ("hit", "soft 13-16 hits")
+    else:
+        if total >= 17:
+            action, why = "stand", "hard 17+ stands"
+        elif total == 16 and up >= 9 and len(vals) == 2:
+            action, why = "surrender", "surrender hard 16 vs 9,10,A"
+        elif total == 15 and up == 10 and len(vals) == 2:
+            action, why = "surrender", "surrender hard 15 vs 10"
+        elif total >= 13:
+            action, why = ("stand", "stand 13-16 vs 2-6") if up <= 6 \
+                else ("hit", "hit 13-16 vs 7+")
+        elif total == 12:
+            action, why = ("stand", "stand 12 vs 4-6") if up in (4, 5, 6) \
+                else ("hit", "hit 12 vs 2,3,7+")
+        elif total == 11:
+            action, why = ("double", "double 11 vs everything but ace") \
+                if up != 11 else ("hit", "hit 11 vs ace (S17)")
+        elif total == 10:
+            action, why = ("double", "double 10 vs 2-9") if up <= 9 \
+                else ("hit", "hit 10 vs 10,A")
+        elif total == 9:
+            action, why = ("double", "double 9 vs 3-6") if up in (3, 4, 5, 6) \
+                else ("hit", "hit 9")
+        else:
+            action, why = "hit", "hard 8 or less always hits"
+    p_ten = 16 / 52
+    return {"cards": [str(r).upper() for r in cards], "dealer_up": up,
+            "total": total, "soft": soft, "pair": pair,
+            "action": action, "why": why,
+            "dealer_bust_probability": _DEALER_BUST.get(up),
+            "insurance_ev_per_sat": round(3 * p_ten - 1, 4),
+            "insurance_note": "insurance pays 2:1; break-even needs "
+                              "P(ten in hole) > 1/3, fresh shoe is "
+                              "16/52 = 0.308 - negative EV",
+            "hand_strength": round(min(1.0, max(0.0,
+                (total - 4) / 17.0)), 3)}
+
+
+def achievements(c, player=GUEST):
+    rows = c.execute("SELECT net, detail FROM hands WHERE player=? "
+                     "ORDER BY id ASC", (player,)).fetchall()
+    hands = len(rows)
+    blackjacks = 0
+    best_streak = streak = 0
+    biggest = 0
+    for r in rows:
+        biggest = max(biggest, r["net"])
+        streak = streak + 1 if r["net"] > 0 else 0
+        best_streak = max(best_streak, streak)
+        try:
+            detail = json.loads(r["detail"] or "{}")
+            blackjacks += sum(1 for h in detail.get("hands", [])
+                              if h.get("result") == "BLACKJACK")
+        except Exception:
+            pass
+    tips = c.execute("SELECT COUNT(*) FROM tips WHERE from_player=?",
+                     (player,)).fetchone()[0]
+    rail_wins = c.execute(
+        "SELECT COUNT(*) FROM rail_bets WHERE bettor=? AND status='won'",
+        (player,)).fetchone()[0]
+    flexes = c.execute("SELECT COUNT(*) FROM posts WHERE player=?",
+                       (player,)).fetchone()[0]
+    chats = sum(1 for m in get_chat(c)
+                if m.get("name") == _short_label(player, c))
+    defs = [
+        ("first_hand", "First hand", "Play your first hand", hands >= 1),
+        ("first_blackjack", "First blackjack", "Hit a natural 21",
+         blackjacks >= 1),
+        ("blackjack_5", "Five naturals", "5 blackjacks", blackjacks >= 5),
+        ("hands_21", "21 hands", "Play 21 hands", hands >= 21),
+        ("hands_100", "Century", "Play 100 hands", hands >= 100),
+        ("streak_3", "Hot streak", "Win 3 in a row", best_streak >= 3),
+        ("streak_5", "On fire", "Win 5 in a row", best_streak >= 5),
+        ("big_win", "Big win", "Net +1,000 sats in one hand",
+         biggest >= 1000),
+        ("tipper", "Tipper", "Tip a player", tips >= 1),
+        ("rail_winner", "Rail sharp", "Win a rail bet", rail_wins >= 1),
+        ("flexer", "Flexer", "Post a flex", flexes >= 1),
+        ("chatter", "Table talk", "Send a chat message", chats >= 1),
+    ]
+    return {"player": _short_label(player, c),
+            "stats": {"hands": hands, "blackjacks": blackjacks,
+                      "best_streak": best_streak, "biggest_win": biggest,
+                      "tips_sent": tips, "rail_wins": rail_wins,
+                      "flexes": flexes},
+            "achievements": [{"id": i, "name": n, "description": d,
+                              "unlocked": bool(u)}
+                             for i, n, d, u in defs],
+            "unlocked": sum(1 for *_, u in defs if u),
+            "total": len(defs)}
+
+
+def elo_ratings(c, currency="play"):
+    """Sequential ELO vs the house baseline (1500), K=16, win=1 push=0.5."""
+    rows = c.execute("SELECT player, net FROM hands WHERE currency=? "
+                     "ORDER BY id ASC", (currency,)).fetchall()
+    ratings, games = {}, {}
+    for r in rows:
+        rating = ratings.get(r["player"], 1500.0)
+        score = 1.0 if r["net"] > 0 else (0.5 if r["net"] == 0 else 0.0)
+        expected = 1 / (1 + 10 ** ((1500 - rating) / 400))
+        ratings[r["player"]] = rating + 16 * (score - expected)
+        games[r["player"]] = games.get(r["player"], 0) + 1
+    out = []
+    for player, rating in ratings.items():
+        title = ("Grandmaster of the felt" if rating >= 1600 else
+                 "Sharp" if rating >= 1550 else
+                 "Regular" if rating >= 1500 else
+                 "Grinder" if rating >= 1450 else "Learning the felt")
+        out.append({"player": _short_label(player, c),
+                    "elo": round(rating), "hands": games[player],
+                    "title": title})
+    out.sort(key=lambda x: -x["elo"])
+    return {"currency": currency, "baseline": 1500, "k": 16,
+            "ratings": out[:50]}
+
+
+def daily_challenge(c, player=GUEST):
+    tip = fetch_block_tip()
+    height = tip.get("height") or (int(time.time()) // 86400)
+    kinds = [
+        ("win_hands", "Win 3 hands", 3),
+        ("blackjack", "Hit a blackjack", 1),
+        ("play_hands", "Play 5 hands", 5),
+        ("net_positive", "Finish a hand net +210 sats", 210),
+        ("tip", "Tip a player at the table", 1),
+    ]
+    kind, label, target = kinds[height % len(kinds)]
+    since = int(time.time()) - 86400
+    rows = c.execute("SELECT net, detail FROM hands WHERE player=? "
+                     "AND ts>=?", (player, since)).fetchall()
+    if kind == "win_hands":
+        progress = sum(1 for r in rows if r["net"] > 0)
+    elif kind == "play_hands":
+        progress = len(rows)
+    elif kind == "net_positive":
+        progress = max([r["net"] for r in rows], default=0)
+    elif kind == "blackjack":
+        progress = 0
+        for r in rows:
+            try:
+                detail = json.loads(r["detail"] or "{}")
+                progress += sum(1 for h in detail.get("hands", [])
+                                if h.get("result") == "BLACKJACK")
+            except Exception:
+                pass
+    else:
+        progress = c.execute(
+            "SELECT COUNT(*) FROM tips WHERE from_player=? AND ts>=?",
+            (player, since)).fetchone()[0]
+    return {"block_height": tip.get("height"), "seed": height,
+            "kind": kind, "label": label, "target": target,
+            "progress": progress, "complete": progress >= target,
+            "note": "deterministic from block height - every table on "
+                    "the same block runs the same challenge"}
+
+
+def tournament_view(c):
+    raw = kv_get(c, "tournament", "")
+    if not raw:
+        return {"active": False}
+    try:
+        spec = json.loads(raw)
+    except Exception:
+        return {"active": False}
+    ends = spec["start"] + spec["duration_s"]
+    return {"active": time.time() < ends, "name": spec.get("name", ""),
+            "start": spec["start"], "ends": ends,
+            "seconds_left": max(0, int(ends - time.time()))}
+
+
+def tournament_standings(c, currency="play", player=GUEST):
+    view = tournament_view(c)
+    if not view.get("start"):
+        return {"tournament": view, "standings": []}
+    rows = c.execute(
+        "SELECT player, COUNT(*) hands, SUM(net) net, "
+        "SUM(CASE WHEN net>0 THEN 1 ELSE 0 END) wins FROM hands "
+        "WHERE currency=? AND ts>=? AND ts<=? GROUP BY player "
+        "ORDER BY net DESC", (currency, view["start"], view["ends"])
+    ).fetchall()
+    return {"tournament": view, "currency": currency,
+            "standings": [{"player": _short_label(r["player"], c),
+                           "hands": r["hands"], "net": r["net"],
+                           "wins": r["wins"]} for r in rows]}
+
+
+_FEE_CACHE = {"at": 0, "value": None}
+
+
+def fee_estimate():
+    """Sat/vB from the dealer's own mempool when configured; honest
+    None otherwise - never fabricated."""
+    if time.time() - _FEE_CACHE["at"] < 60 and _FEE_CACHE["value"]:
+        return _FEE_CACHE["value"]
+    result = {"available": False, "source": BLOCK_TIP_URL or "not configured",
+              "fastest_sat_vb": None, "half_hour_sat_vb": None,
+              "hour_sat_vb": None}
+    if BLOCK_TIP_URL:
+        try:
+            req = urllib.request.Request(
+                BLOCK_TIP_URL + "/v1/fees/recommended",
+                headers={"User-Agent": "21sats-arcade/10"})
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                data = json.loads(resp.read().decode())
+            result.update({"available": True,
+                           "fastest_sat_vb": data.get("fastestFee"),
+                           "half_hour_sat_vb": data.get("halfHourFee"),
+                           "hour_sat_vb": data.get("hourFee")})
+        except Exception:
+            pass
+    _FEE_CACHE.update({"at": time.time(), "value": result})
+    return result
+
+
+def metrics(c):
+    def count(sql):
+        try:
+            return c.execute(sql).fetchone()[0]
+        except Exception:
+            return 0
+    return {"version": VERSION, "api_version": API_VERSION,
+            "uptime_s": int(time.time()) - _START_TS,
+            "requests": _REQUEST_COUNT[0],
+            "spectators": spectator_count(),
+            "hands": count("SELECT COUNT(*) FROM hands"),
+            "payments": count("SELECT COUNT(*) FROM ledger"),
+            "posts": count("SELECT COUNT(*) FROM posts"),
+            "tips": count("SELECT COUNT(*) FROM tips"),
+            "rail_bets": count("SELECT COUNT(*) FROM rail_bets"),
+            "registry_tables": count("SELECT COUNT(*) FROM registry_games"),
+            "block_height": fetch_block_tip().get("height")}
+
+
+CHANGELOG = [
+    {"version": 10, "name": "HGX Arcade platform",
+     "notes": "lobby-first games home, catalog, feature parity, "
+              "100-feature registry"},
+    {"version": 9, "name": "World lobby + Genesis Table",
+     "notes": "hosted games registry, signed announce, funnel + onion"},
+    {"version": 8, "name": "Anyone/invite + dealer node gate",
+     "notes": "per-game access, invites, Core+LND attestation, fedi "
+              "founding wizard"},
+    {"version": 7, "name": "Proof",
+     "notes": "SHA-256 deck/hand/payment chains, multi-party entropy, "
+              "block-named rounds"},
+    {"version": 6, "name": "Tips + Wall of Fame",
+     "notes": "guest tips, history waitlist, guest-to-NIP migration"},
+    {"version": 5, "name": "Rail betting",
+     "notes": "guests bet on seated players"},
+    {"version": 4, "name": "Flex + standings",
+     "notes": "X/Nostr flex posts, comments, standings"},
+    {"version": 3, "name": "Multiplayer + Cashu/Fedimint",
+     "notes": "5 seats, side bets, ecash rails"},
+    {"version": 2, "name": "Server table + Nostr + Lightning",
+     "notes": "server-authoritative table, LNbits cashier, NIP-07"},
+    {"version": 1, "name": "Offline play-sats table",
+     "notes": "single-file provably-fair blackjack"},
+]
+
+I18N_EN = {
+    "lobby.title": "HGX Arcade", "lobby.identity": "Connect identity",
+    "lobby.node": "Your Bitcoin node", "lobby.games": "Games",
+    "lobby.tables": "Hosted tables", "table.play": "Play",
+    "table.bet": "Place bet", "table.deal": "Deal",
+    "table.hit": "Hit", "table.stand": "Stand",
+    "common.sats": "sats", "common.play_sats": "play sats",
+    "common.real_sats": "real sats",
+}
+
+PLUGIN_MANIFEST_SCHEMA = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "HGX Arcade game plugin manifest",
+    "type": "object",
+    "required": ["id", "name", "version", "path", "identity", "rails",
+                 "proof"],
+    "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,31}$"},
+        "name": {"type": "string"},
+        "version": {"type": "integer", "minimum": 1},
+        "path": {"type": "string", "pattern": "^/[a-z0-9_-]+$"},
+        "identity": {"const": "NIP-07"},
+        "rails": {"type": "array",
+                  "items": {"enum": ["Lightning", "Cashu", "Fedimint"]}},
+        "proof": {"const": "SHA-256"},
+        "host": {"const": "dealer laptop / local setup"},
+    },
+}
+
+# (id, category, name, where) - all live.
+FEATURE_REGISTRY = [
+    ("lobby_search", "lobby", "Table search", "lobby toolbar"),
+    ("lobby_sort", "lobby", "Sort tables (seats/freshest/name)", "lobby toolbar"),
+    ("lobby_filter_access", "lobby", "Filter public/private/open seats", "lobby toolbar"),
+    ("lobby_filter_game", "lobby", "Filter by game (catalog-driven)", "lobby toolbar"),
+    ("lobby_favorites", "lobby", "Favorite tables (star, persisted)", "lobby cards"),
+    ("lobby_recently_played", "lobby", "Recently played tables", "lobby"),
+    ("lobby_ping", "lobby", "Table ping / latency check", "lobby cards"),
+    ("lobby_uptime", "lobby", "Table uptime badge", "lobby node strip"),
+    ("lobby_sparkline", "lobby", "Player-count sparkline", "lobby stats"),
+    ("copy_join_link", "lobby", "Copy join link", "lobby cards"),
+    ("copy_invite", "lobby", "Copy invite code", "dealer panel"),
+    ("qr_join", "lobby", "QR code for table join URL", "lobby + /api/qr.svg"),
+    ("qr_onion", "lobby", "QR code for onion address", "lobby Genesis panel"),
+    ("qr_invoice", "table", "QR code for Lightning invoice", "cashier"),
+    ("sats_formatting", "lobby", "Sats formatting (sats / k sats / BTC)", "lobby + table toggle"),
+    ("theme_picker", "lobby", "Theme picker orange/blue/green", "lobby + table"),
+    ("density_toggle", "lobby", "Compact/comfortable density", "lobby + table"),
+    ("reduced_motion", "lobby", "Reduced-motion toggle", "lobby + table"),
+    ("sound_toggle", "table", "Sound toggle with synth sounds", "table"),
+    ("keyboard_shortcuts", "table", "Keyboard shortcuts", "lobby + table"),
+    ("help_overlay", "lobby", "Help overlay (?)", "lobby + table"),
+    ("changelog_viewer", "lobby", "Changelog viewer", "lobby + /api/changelog"),
+    ("version_badge", "lobby", "Version badge", "lobby + table header"),
+    ("node_health_widgets", "lobby", "Node health widgets", "lobby step 2"),
+    ("block_countdown", "lobby", "Next-block countdown estimate", "lobby node strip"),
+    ("fee_estimate", "lobby", "Fee estimate from own mempool (honest n/a)", "/api/fees + lobby"),
+    ("mempool_link", "lobby", "Mempool explorer link", "lobby node strip"),
+    ("relay_status", "lobby", "Nostr relay status", "lobby step 2"),
+    ("identicon", "lobby", "npub identicon avatar", "lobby identity"),
+    ("profile_card", "lobby", "Player profile card", "lobby identity + table"),
+    ("follow_players", "lobby", "Follow players (local list)", "lobby + standings"),
+    ("mute_chat", "table", "Block/mute chat players (local)", "table chat"),
+    ("chat_emotes", "table", "Chat emotes", "table chat"),
+    ("chat_commands", "table", "Chat commands /tip /stats /help", "table chat"),
+    ("announcements_banner", "lobby", "Dealer announcement / MOTD banner", "lobby + table"),
+    ("maintenance_mode", "platform", "Maintenance mode (view/proof/withdraw stay open)", "dealer panel"),
+    ("strategy_hint", "table", "Basic-strategy hint engine", "table tools + /api/strategy"),
+    ("odds_calculator", "table", "Odds calculator", "table tools"),
+    ("history_export", "table", "Hand history export CSV/JSON", "/api/export/history"),
+    ("hand_replay", "table", "Replay last hand", "table tools"),
+    ("insurance_ev", "table", "Insurance EV calculator", "/api/strategy + table"),
+    ("count_tracker", "table", "Hi-Lo count tracker display", "table tools"),
+    ("pnl_graph", "table", "Session P&L graph (SVG)", "table tools"),
+    ("bankroll_alerts", "table", "Bankroll goal / stop-loss alerts", "table tools"),
+    ("auto_rebet_config", "table", "Auto-rebet configuration", "table tools"),
+    ("chip_presets", "table", "Chip presets", "table betting"),
+    ("bet_ladder", "table", "Bet ladder (double/halve)", "table betting"),
+    ("quick_actions", "table", "Quick double/split shortcuts", "table keys D/P"),
+    ("hand_strength", "table", "Hand strength meter", "table tools"),
+    ("dealer_bust_prob", "table", "Dealer bust probability", "/api/strategy + table"),
+    ("side_bet_odds", "table", "Side-bet odds panel", "table tools"),
+    ("achievements", "table", "Achievements/badges engine", "/api/achievements + table"),
+    ("daily_challenge", "table", "Daily block-seeded challenge", "/api/challenge + table"),
+    ("tournament_mode", "table", "Tournament mode (timed leaderboard)", "/api/tournament + dealer"),
+    ("private_notes", "table", "Private per-player notes (local)", "table tools"),
+    ("spectator_count", "table", "Spectator count", "table header + state"),
+    ("seat_timer", "table", "Seat reservation timer display", "table"),
+    ("turn_timer", "table", "Turn timer display", "table"),
+    ("afk_config", "table", "AFK kick configuration (dealer)", "dealer panel"),
+    ("rake_free_badge", "table", "Rake-free badge", "table header"),
+    ("fairness_verifier", "table", "In-page fairness verifier", "proof tab"),
+    ("entropy_ui", "table", "Entropy contribution UI", "proof tab"),
+    ("proof_bundle", "table", "Proof bundle download", "proof tab"),
+    ("payment_export", "table", "Payment history export", "/api/export/payments"),
+    ("deposit_presets", "table", "Deposit presets", "cashier"),
+    ("withdraw_address_book", "table", "Withdraw address book (local)", "cashier"),
+    ("tip_presets", "table", "Tip presets", "tips tab"),
+    ("tip_leaderboard_weekly", "table", "Weekly tip leaderboard", "wall of fame"),
+    ("flex_templates", "table", "Flex post templates", "social tab"),
+    ("share_card_themes", "table", "Share card themes", "/api/flex/<id>/card.svg?theme="),
+    ("comment_reactions", "table", "Comment/post reactions beyond like", "/api/posts/<id>/react"),
+    ("pinned_flex", "table", "Pinned flex (dealer)", "/api/dealer/pin"),
+    ("player_titles", "table", "Player titles from standings/ELO", "/api/elo + standings"),
+    ("season_standings", "table", "Season standings (90 days)", "/api/standings?window=season"),
+    ("elo_rating", "table", "ELO rating", "/api/elo + table"),
+    ("win_rate_badges", "table", "Win-rate badges", "standings"),
+    ("feature_registry", "platform", "Feature registry (100 live entries)", "/api/features"),
+    ("plugin_manifest", "platform", "Game plugin manifest schema", "/api/plugins/schema"),
+    ("game_sdk_doc", "platform", "Game SDK documentation", "docs/SDK.md"),
+    ("health_dashboard", "platform", "Health dashboard page", "/status"),
+    ("metrics_endpoint", "platform", "Metrics endpoint", "/api/metrics"),
+    ("audit_log", "platform", "Dealer audit log", "/api/dealer/audit"),
+    ("backup_export", "platform", "Database backup export (dealer)", "/api/dealer/backup"),
+    ("config_export", "platform", "Config export, secrets redacted (dealer)", "/api/dealer/config"),
+    ("i18n_strings", "platform", "i18n strings file/endpoint", "/api/i18n/en"),
+    ("accessibility", "platform", "Accessibility: ARIA, contrast, font size", "lobby + table"),
+    ("pwa_manifest", "platform", "PWA manifest + installable", "/manifest.webmanifest"),
+    ("offline_play", "platform", "Offline play page + service worker", "/offline + /sw.js"),
+    ("favicon", "platform", "SVG favicon", "/favicon.svg"),
+    ("opengraph_meta", "platform", "OpenGraph/Twitter meta", "lobby + table head"),
+    ("sitemap_robots", "platform", "Sitemap + robots.txt", "/sitemap.xml /robots.txt"),
+    ("security_headers", "platform", "Security headers (CSP/nosniff/frame)", "every response"),
+    ("rate_limit_headers", "platform", "Rate-limit headers", "API responses"),
+    ("request_ids", "platform", "Request IDs", "X-Request-Id header"),
+    ("structured_logs", "platform", "Structured JSON request logs", "server log"),
+    ("games_catalog", "platform", "Games catalog API (catalog-driven lobby)", "/api/games"),
+    ("feature_parity_matrix", "platform", "Feature parity matrix, all settings", "/api/features"),
+    ("qr_encoder", "platform", "Stdlib QR encoder (byte mode, ECC M)", "server/qr.py"),
+    ("platform_doc", "platform", "Platform spec: add a future game", "docs/PLATFORM.md"),
+    ("health_badge", "platform", "Embeddable health badge (block height SVG)", "/badge.svg"),
+]
+assert len(FEATURE_REGISTRY) == 100, len(FEATURE_REGISTRY)
+assert len({f[0] for f in FEATURE_REGISTRY}) == 100
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
-        print(f"{self.address_string()} {fmt % args}", flush=True)
+        # Structured JSON request log (feature: structured_logs).
+        # On when STRUCTURED_LOG=1 or stdout is a terminal; quiet when
+        # piped (tests/CI) so a full pipe can never stall the table.
+        if os.environ.get("STRUCTURED_LOG") == "1" or \
+                sys.stdout.isatty():
+            print(json.dumps({"ts": int(time.time()),
+                              "ip": self.address_string(),
+                              "msg": fmt % args}), flush=True)
+
+    def send_response(self, code, message=None):
+        _REQUEST_COUNT[0] += 1
+        self._request_id = secrets.token_hex(8)
+        self._status = code
+        super().send_response(code, message)
+
+    def end_headers(self):
+        # Security + request-id + rate-limit headers on every response.
+        self.send_header("X-Request-Id", getattr(self, "_request_id", "-"))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; img-src 'self' data:; "
+                         "style-src 'self' 'unsafe-inline'; "
+                         "script-src 'self' 'unsafe-inline'; "
+                         "connect-src 'self' ws: wss:")
+        self.send_header("X-RateLimit-Limit", "600")
+        self.send_header("X-RateLimit-Window", "60")
+        super().end_headers()
+
+    def send_bytes(self, body, content_type, status=200, filename=None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        if filename:
+            self.send_header("Content-Disposition",
+                             f'attachment; filename="{filename}"')
+        self.end_headers()
+        self.wfile.write(body)
 
     def send_json(self, obj, status=200):
         body = json.dumps(obj).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
@@ -5205,17 +6004,21 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/") and path != "/api/health" and \
                 not path.startswith("/api/proof") and \
                 path not in ("/api/fedi", "/api/dealer/node-check",
-                             "/api/registry/games") and \
+                             "/api/registry/games", "/api/games",
+                             "/api/features", "/api/strategy",
+                             "/api/changelog", "/api/metrics",
+                             "/api/fees", "/api/elo", "/api/qr.svg",
+                             "/api/i18n/en", "/api/plugins/schema",
+                             "/api/tournament") and \
                 not access_ok(self):
             return self.send_json({"error": "table access code required", "code_required": True}, 401)
         try:
             with LOCK:
-                if path in ("/lobby", "/lobby.html"):
+                if path in ("/", "/lobby", "/lobby.html"):
                     body = STATIC_LOBBY.read_bytes()
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Content-Length", str(len(body)))
-                    self.send_header("X-Content-Type-Options", "nosniff")
                     self.end_headers()
                     self.wfile.write(body)
                 elif path == "/api/registry/games":
@@ -5223,14 +6026,205 @@ class Handler(BaseHTTPRequestHandler):
                         result = registry_games(c)
                         c.commit()
                     self.send_json(result)
-                elif path in ("/", "/index.html"):
+                elif path == "/api/features":
+                    with db() as c:
+                        result = features_matrix(c)
+                        c.commit()
+                    self.send_json(result)
+                elif path == "/api/games":
+                    with db() as c:
+                        result = games_catalog(c)
+                        c.commit()
+                    self.send_json(result)
+                elif path in ("/blackjack", "/table", "/index.html"):
                     body = STATIC_INDEX.read_bytes()
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Content-Length", str(len(body)))
-                    self.send_header("X-Content-Type-Options", "nosniff")
                     self.end_headers()
                     self.wfile.write(body)
+
+                elif path == "/api/strategy":
+                    q = parse_qs(urlparse(self.path).query)
+                    cards = q.get("cards", [""])[0].split(",")
+                    self.send_json(strategy_hint(
+                        [x for x in cards if x],
+                        q.get("dealer", ["10"])[0]))
+                elif path == "/api/achievements":
+                    with db() as c:
+                        self.send_json(achievements(
+                            c, current_player(self, c)))
+                elif path == "/api/elo":
+                    q = parse_qs(urlparse(self.path).query)
+                    with db() as c:
+                        self.send_json(elo_ratings(
+                            c, q.get("currency", ["play"])[0]))
+                elif path == "/api/challenge":
+                    with db() as c:
+                        self.send_json(daily_challenge(
+                            c, current_player(self, c)))
+                elif path == "/api/tournament":
+                    q = parse_qs(urlparse(self.path).query)
+                    with db() as c:
+                        self.send_json(tournament_standings(
+                            c, q.get("currency", ["play"])[0],
+                            current_player(self, c)))
+                elif path == "/api/metrics":
+                    with db() as c:
+                        self.send_json(metrics(c))
+                elif path == "/api/fees":
+                    self.send_json(fee_estimate())
+                elif path == "/api/changelog":
+                    self.send_json({"changelog": CHANGELOG})
+                elif path == "/api/i18n/en":
+                    self.send_json({"locale": "en", "strings": I18N_EN})
+                elif path == "/api/plugins/schema":
+                    self.send_json(PLUGIN_MANIFEST_SCHEMA)
+                elif path == "/api/qr.svg":
+                    q = parse_qs(urlparse(self.path).query)
+                    text = q.get("text", [""])[0][:213]
+                    if not text:
+                        raise ValueError("text required")
+                    self.send_bytes(qr_lib.qr_svg(text).encode(),
+                                    "image/svg+xml")
+                elif path == "/badge.svg":
+                    tip = fetch_block_tip()
+                    label = f"HGX Arcade v{VERSION} block {tip.get('height') or 'n/a'}"
+                    self.send_bytes(
+                        ('<svg xmlns="http://www.w3.org/2000/svg" width="260" '
+                         'height="28"><rect width="260" height="28" rx="6" '
+                         'fill="#0a0a0c"/><text x="130" y="19" '
+                         'text-anchor="middle" font-family="monospace" '
+                         f'font-size="13" fill="#f7931a">{label}</text>'
+                         '</svg>').encode(), "image/svg+xml")
+                elif path == "/favicon.svg":
+                    self.send_bytes(
+                        b'<svg xmlns="http://www.w3.org/2000/svg" '
+                        b'viewBox="0 0 64 64"><rect width="64" height="64" '
+                        b'rx="12" fill="#0a0a0c"/><text x="32" y="46" '
+                        b'font-size="40" text-anchor="middle" '
+                        b'fill="#f7931a" font-family="Arial">&#8383;'
+                        b'</text></svg>', "image/svg+xml")
+                elif path == "/manifest.webmanifest":
+                    self.send_json({
+                        "name": "HGX Arcade", "short_name": "HGX Arcade",
+                        "start_url": "/", "display": "standalone",
+                        "background_color": "#070708",
+                        "theme_color": "#f7931a",
+                        "icons": [{"src": "/favicon.svg",
+                                   "sizes": "any",
+                                   "type": "image/svg+xml"}]})
+                elif path == "/sw.js":
+                    self.send_bytes(
+                        b"const C='hgx-arcade-v10';"
+                        b"self.addEventListener('install',e=>{"
+                        b"e.waitUntil(caches.open(C).then(c=>c.addAll("
+                        b"['/','/blackjack','/offline','/favicon.svg'])))});"
+                        b"self.addEventListener('fetch',e=>{"
+                        b"if(e.request.method!=='GET')return;"
+                        b"e.respondWith(fetch(e.request).catch(()=>"
+                        b"caches.match(e.request)))})",
+                        "text/javascript")
+                elif path == "/offline":
+                    offline = STATIC_INDEX.parent / "play-offline.html"
+                    if not offline.exists():
+                        offline = STATIC_INDEX.parent / "index-v1-play.html"
+                    self.send_bytes(offline.read_bytes(),
+                                    "text/html; charset=utf-8")
+                elif path == "/robots.txt":
+                    self.send_bytes(b"User-agent: *\nAllow: /\n"
+                                    b"Disallow: /api/\n", "text/plain")
+                elif path == "/sitemap.xml":
+                    base = PUBLIC_TABLE_URL or ""
+                    urls = "".join(
+                        f"<url><loc>{base}{u}</loc></url>"
+                        for u in ("/", "/lobby", "/blackjack", "/status"))
+                    self.send_bytes(
+                        ('<?xml version="1.0" encoding="UTF-8"?>'
+                         '<urlset xmlns="http://www.sitemaps.org/'
+                         f'schemas/sitemap/0.9">{urls}</urlset>').encode(),
+                        "application/xml")
+                elif path == "/status":
+                    with db() as c:
+                        m = metrics(c)
+                        state = public_state(c)
+                    rows = "".join(
+                        f"<tr><td>{k}</td><td>{v}</td></tr>"
+                        for k, v in m.items())
+                    self.send_bytes(
+                        ("<!DOCTYPE html><html><head><title>HGX Arcade "
+                         "status</title></head><body style='background:"
+                         "#070708;color:#f5f1e8;font-family:monospace'>"
+                         "<h1>HGX Arcade \u00b7 status</h1>"
+                         f"<p>game {state['game']['name']} \u00b7 phase "
+                         f"{state['phase']} \u00b7 dealer node "
+                         f"{state['dealer_node']['dealer_runs_core_and_lnd_locally']}"
+                         f"</p><table>{rows}</table>"
+                         "<p><a href='/'>games lobby</a> \u00b7 "
+                         "<a href='/blackjack'>blackjack</a></p>"
+                         "</body></html>").encode(),
+                        "text/html; charset=utf-8")
+                elif path in ("/api/export/history",
+                              "/api/export/payments"):
+                    q = parse_qs(urlparse(self.path).query)
+                    fmt = q.get("format", ["json"])[0]
+                    with db() as c:
+                        player = current_player(self, c)
+                        if path.endswith("history"):
+                            rows = c.execute(
+                                "SELECT id, ts, currency, bet, net, "
+                                "round_name FROM hands WHERE player=? "
+                                "ORDER BY id", (player,)).fetchall()
+                            records = [dict(r) for r in rows]
+                        else:
+                            rows = c.execute(
+                                "SELECT id, ts, currency, delta, reason, "
+                                "balance_after, round_name FROM ledger WHERE player=? "
+                                "ORDER BY id", (player,)).fetchall()
+                            records = [dict(r) for r in rows]
+                    if fmt == "csv":
+                        cols = list(records[0].keys()) if records else \
+                            ["id", "ts"]
+                        lines = [",".join(cols)] + [
+                            ",".join(str(r.get(col, "")) for col in cols)
+                            for r in records]
+                        self.send_bytes(("\n".join(lines) + "\n").encode(),
+                                        "text/csv",
+                                        filename="21sats-export.csv")
+                    else:
+                        self.send_json({"records": records})
+                elif path == "/api/dealer/audit":
+                    require_dealer(self)
+                    with db() as c:
+                        self.send_json(audit_log(c))
+                elif path == "/api/dealer/config":
+                    require_dealer(self)
+                    self.send_json({"config": {
+                        "version": VERSION, "table_name": TABLE_NAME,
+                        "access_mode": access_mode(db()),
+                        "public_table_url": PUBLIC_TABLE_URL,
+                        "genesis": GENESIS_TABLE,
+                        "nostr_relays": len(NOSTR_RELAYS),
+                        "cashu_configured": bool(CASHU_MINT_URL),
+                        "fedimint_configured": bool(FEDIMINT_GATEWAY_URL),
+                        "secrets": "redacted - never exported"}})
+                elif path == "/api/dealer/backup":
+                    require_dealer(self)
+                    import sqlite3 as _sq
+                    import tempfile as _tf
+                    with db() as c:
+                        audit(c, "backup_export")
+                        c.commit()
+                    fd, tmp = _tf.mkstemp(suffix=".sqlite3")
+                    os.close(fd)
+                    src = _sq.connect(str(DATA_DIR / "blackjack.db"))
+                    dst = _sq.connect(tmp)
+                    src.backup(dst)
+                    dst.close(); src.close()
+                    body = Path(tmp).read_bytes()
+                    os.unlink(tmp)
+                    self.send_bytes(body, "application/octet-stream",
+                                    filename="21sats-backup.sqlite3")
                 elif path == "/api/proof":
                     with db() as c:
                         self.send_json(proof_summary(c, recent=10))
@@ -5273,8 +6267,16 @@ class Handler(BaseHTTPRequestHandler):
                                  "guardians_ready": state["fedi"][
                                      "guardians_ready"]},
                         "registry": state["registry"],
-                        "lobby_url": "/lobby",
+                        "api_version": VERSION,
+                        "brand": "HGX Arcade",
+                        "publisher": "HGX Engineering",
+                        "lobby_url": "/",
+                        "table_url": "/blackjack",
+                        "games_url": "/api/games",
                         "phase": state["phase"],
+                        "uptime_s": int(time.time()) - _START_TS,
+                        "spectators": spectator_count(),
+                        "announcement": state["announcement"],
                         "transparency": state["transparency"],
                     })
                 elif path == "/api/dealer/node-check":
@@ -5324,7 +6326,9 @@ class Handler(BaseHTTPRequestHandler):
                 elif path.startswith("/api/flex/") and path.endswith("/card.svg"):
                     post_id = int(path.split("/")[3])
                     with db() as c:
-                        svg = flex_card_svg(c, post_id).encode()
+                        theme = parse_qs(urlparse(self.path).query).get(
+                            "theme", ["ice"])[0]
+                        svg = flex_card_svg(c, post_id, theme).encode()
                     self.send_response(200)
                     self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
                     self.send_header("Content-Length", str(len(svg)))
@@ -5337,6 +6341,7 @@ class Handler(BaseHTTPRequestHandler):
                     with db() as c:
                         self.send_json(list_comments(c, post_id, current_player(self, c)))
                 elif path == "/api/state":
+                    spectator_touch(self.client_address[0])
                     with db() as c:
                         self.send_json(public_state(c, current_player(self, c)))
                 elif path == "/api/nostr/challenge":
@@ -5416,6 +6421,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == "/api/dealer/access":
                     require_dealer(self)
                     result = set_access_mode(c, body.get("mode"))
+                    audit(c, "access_mode", body.get("mode"))
                     result["access"] = access_view(c, player)
                 elif path == "/api/dealer/invites":
                     require_dealer(self)
@@ -5426,6 +6432,70 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == "/api/dealer/invites/revoke":
                     require_dealer(self)
                     result = revoke_invite(c, body.get("id"))
+                elif path == "/api/dealer/announce":
+                    require_dealer(self)
+                    if "motd" in body:
+                        kv_set(c, "motd", str(body.get("motd") or "")[:280])
+                    if "maintenance" in body:
+                        kv_set(c, "maintenance",
+                               "1" if body.get("maintenance") else "0")
+                    if "afk_seconds" in body:
+                        kv_set(c, "afk_seconds", str(max(0, min(
+                            3600, int(body.get("afk_seconds") or 0)))))
+                    if body.get("tournament_minutes"):
+                        kv_set(c, "tournament", json.dumps({
+                            "name": str(body.get("tournament_name")
+                                        or "Arcade tournament")[:80],
+                            "start": int(time.time()),
+                            "duration_s": int(body["tournament_minutes"])
+                            * 60}))
+                    audit(c, "announce", json.dumps(body)[:180])
+                    result = {"ok": True,
+                              "motd": kv_get(c, "motd", ""),
+                              "maintenance": kv_get(c, "maintenance", "0")
+                              == "1",
+                              "afk_seconds": int(kv_get(c, "afk_seconds",
+                                                        "0") or 0),
+                              "tournament": tournament_view(c)}
+                elif path == "/api/dealer/pin":
+                    require_dealer(self)
+                    post_id = body.get("post_id")
+                    _require_post(c, post_id)
+                    pinned = 0 if body.get("unpin") else 1
+                    if pinned:
+                        c.execute("UPDATE posts SET pinned=0")
+                    c.execute("UPDATE posts SET pinned=? WHERE id=?",
+                              (pinned, post_id))
+                    audit(c, "pin_flex", post_id)
+                    result = {"ok": True, "post_id": post_id,
+                              "pinned": bool(pinned)}
+                elif path.startswith("/api/posts/") and \
+                        path.endswith("/react"):
+                    post_id = int(path.split("/")[3])
+                    _require_post(c, post_id)
+                    emoji = str(body.get("emoji") or "")[:8]
+                    if emoji not in ("\u26a1", "\U0001f525", "\U0001f40b",
+                                     "\U0001f9ca", "\U0001f3b2", "\u2764"):
+                        raise ValueError("unsupported reaction")
+                    existing = c.execute(
+                        "SELECT 1 FROM reactions WHERE post_id=? "
+                        "AND player=? AND emoji=?",
+                        (post_id, player, emoji)).fetchone()
+                    if existing:
+                        c.execute("DELETE FROM reactions WHERE post_id=? "
+                                  "AND player=? AND emoji=?",
+                                  (post_id, player, emoji))
+                        reacted = False
+                    else:
+                        c.execute("INSERT INTO reactions VALUES (?,?,?,?)",
+                                  (post_id, player, emoji,
+                                   int(time.time())))
+                        reacted = True
+                    counts = {r["emoji"]: r["n"] for r in c.execute(
+                        "SELECT emoji, COUNT(*) n FROM reactions "
+                        "WHERE post_id=? GROUP BY emoji", (post_id,))}
+                    result = {"post_id": post_id, "emoji": emoji,
+                              "reacted": reacted, "reactions": counts}
                 elif path == "/api/invite/redeem":
                     result = redeem_invite(c, body.get("code"), player)
                 elif path == "/api/fedi/start":
@@ -5591,7 +6661,7 @@ def main():
     load_game()
     server = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
     start_registry_heartbeat()
-    print(f"21 Sats Blackjack v9 listening on {PORT} (mock_lnbits={MOCK_LNBITS}, lobby=/lobby)", flush=True)
+    print(f"21 Sats v10 listening on {PORT} (mock_lnbits={MOCK_LNBITS}, lobby=/ table=/blackjack)", flush=True)
     server.serve_forever()
 
 

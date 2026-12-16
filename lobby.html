@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>21 Sats Lobby - Hosted Games</title>
+<title>HGX Arcade - Games Lobby (NIP + Bitcoin) · HGX Engineering</title>
 <style>
 :root{--bg:#050505;--panel:rgba(20,20,24,.78);--gold:#f7931a;--gold2:#ffb54d;--ice:#7fd4ff;
 --text:#f5f1e8;--muted:#9a958a;--red:#ff5a5a;--green:#4ade80;--line:rgba(247,147,26,.24);
@@ -111,24 +111,100 @@ border:1px solid rgba(247,147,26,.45);background:#1b1b21;color:var(--text);curso
 .copybtn:hover{border-color:var(--gold);color:var(--gold2)}
 footer{text-align:center;color:var(--muted);margin-top:24px;font-size:13.5px;line-height:1.65}
 footer a{color:var(--ice)}
+.steps{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:12px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px 18px;
+box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.step h2{margin:0 0 6px;font-size:20px;color:var(--gold2)}
+.step .kicker{font-family:var(--mono);font-size:11px;letter-spacing:2.5px;color:var(--ice);
+text-transform:uppercase}
+.bigbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:8px 8px 0 0;
+background:linear-gradient(180deg,#ffa53a,var(--gold));color:#2a1800;font-weight:900;font-size:17px;
+border-radius:999px;padding:14px 28px;border:1px solid #ffd9a0;cursor:pointer;font-family:inherit;
+box-shadow:0 8px 22px rgba(247,147,26,.42)}
+.bigbtn.ghost{background:#1b1b21;color:var(--gold2);border-color:rgba(247,147,26,.55);box-shadow:none}
+.bigbtn:disabled{opacity:.45;cursor:default}
+#identityBox{font-size:15.5px;line-height:1.6}
+#identityBox .npub{font-family:var(--mono);color:var(--ice);word-break:break-all;font-size:13.5px}
+.nodegrid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.nodecell{flex:1 1 150px;background:rgba(0,0,0,.35);border:1px solid var(--line);
+border-radius:14px;padding:10px 12px;min-width:0}
+.nodecell .l{font-size:10.5px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
+.nodecell .v{font-family:var(--mono);font-size:15px;color:var(--text);word-break:break-all;margin-top:3px}
+.nodecell .v.pass{color:var(--green);font-weight:800}
+.nodecell .v.fail{color:var(--red);font-weight:800}
+.catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:14px}
+.gcard{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:20px;
+padding:18px;overflow:hidden}
+.gcard.live{border-color:rgba(247,147,26,.65);
+background:radial-gradient(420px 200px at 15% -20%,rgba(247,147,26,.30),transparent 65%),var(--panel)}
+.gcard.soon{opacity:.72;border-style:dashed}
+.gcard h3{margin:4px 0 4px;font-size:20px}
+.gcard .icon{font-size:34px;line-height:1}
+.toolbar select{background:#0d0d11;color:var(--text);border:1px solid rgba(247,147,26,.3);
+border-radius:999px;padding:12px 16px;font-size:15px;font-family:inherit}
+.sectionhead{margin:18px 2px 10px;font-size:22px}
+.sectionhead span{color:var(--gold)}
 @media(max-width:560px){.grid{grid-template-columns:1fr}.cubes{display:none}.join{width:100%}}
 @media(prefers-reduced-motion:reduce){#hashRain{display:none}*{transition:none!important}}
 </style>
-</head>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest"><meta property="og:title" content="HGX Arcade - games lobby · HGX Arcade"><meta property="og:description" content="NIP + Bitcoin games on the dealer laptop. Lightning, Cashu, Fedimint, Nostr, SHA-256 proof."><meta property="og:type" content="website"><meta name="twitter:card" content="summary"></head>
 <body>
 <canvas id="hashRain" aria-hidden="true"></canvas><div class="vignette" aria-hidden="true"></div>
 <div class="wrap">
 <header>
   <div class="brand"><div class="coin">&#8383;</div>
-    <div><h1>21 <span>Sats</span> Lobby</h1>
-    <div class="sub">All hosted games &mdash; public and private &middot; play via the website</div></div>
+    <div><h1>HGX <span>Arcade</span></h1>
+    <div class="sub">by <b>HGX Engineering</b> &middot; 21 Sats games &middot; everything starts with <b>NIP + Bitcoin</b> &middot; Bitcoin node + Lightning games + Nostr &middot; every game runs off the dealer&rsquo;s laptop / local setup</div></div>
   </div>
   <div class="badges">
-    <a class="badge" href="/">&#127183; This table</a>
+    <a class="badge" href="/blackjack">&#127183; Blackjack table</a>
     <span class="badge" id="liveBadge">connecting&hellip;</span>
   </div>
 </header>
 
+<div class="steps">
+<section class="step" aria-label="Connect identity">
+  <div class="kicker">Step 1 &middot; Identity &mdash; NIP first</div>
+  <h2>&#128273; Connect with Nostr (NIP-07)</h2>
+  <div id="identityBox">Checking identity&hellip;</div>
+  <div>
+    <button class="bigbtn" id="nipLoginBtn" type="button">&#128273; Log in with Nostr (NIP-07)</button>
+    <button class="bigbtn ghost" id="guestBtn" type="button">Continue as guest</button>
+    <button class="bigbtn ghost" id="logoutBtn" type="button" hidden>Disconnect</button>
+  </div>
+  <div style="margin-top:12px">
+    <label for="inviteCode"><b>Private game invite?</b> Redeem it here in the lobby:</label><br>
+    <input id="inviteCode" type="text" placeholder="21sats-…" autocomplete="off"
+      style="background:#0d0d11;color:var(--text);border:1px solid rgba(247,147,26,.3);
+      border-radius:999px;padding:12px 16px;font-size:15px;margin-top:6px;max-width:100%">
+    <button class="bigbtn ghost" id="redeemBtn" type="button">&#128274; Redeem invite</button>
+    <div class="hint" id="redeemNote">Works for guest and NIP-07 identities, in anyone and invite-only
+    games alike &mdash; rights carry to the table with your session.</div>
+  </div>
+  <div class="hint">Your login carries from this lobby straight to the table &mdash; same browser session,
+  balances follow your npub. Guest balances migrate to your npub once, automatically, when you connect.</div>
+</section>
+<section class="step" aria-label="Bitcoin node status">
+  <div class="kicker">Step 2 &middot; Bitcoin node + Lightning + Nostr</div>
+  <h2>&#8383; Dealer node status</h2>
+  <div class="nodegrid" id="nodeGrid">
+    <div class="nodecell"><div class="l">Block height</div><div class="v" id="nodeHeight">&hellip;</div></div>
+    <div class="nodecell"><div class="l">Tip hash</div><div class="v" id="nodeHash">&hellip;</div></div>
+    <div class="nodecell"><div class="l">Core + LND locally</div><div class="v" id="nodePass">&hellip;</div></div>
+    <div class="nodecell"><div class="l">Lightning</div><div class="v" id="nodeLn">&hellip;</div></div>
+    <div class="nodecell"><div class="l">Nostr relay</div><div class="v" id="nodeNostr">&hellip;</div></div>
+  </div>
+  <div class="hint">All games run off the dealer&rsquo;s laptop / local setup. Best practice: run your own
+  Bitcoin node + LND and verify the block height against it.</div>
+</section>
+</div>
+
+<h2 class="sectionhead">Step 3 &middot; <span>Games</span></h2>
+<div class="catalog" id="catalog" aria-live="polite">
+  <div class="empty">Loading games catalog&hellip;</div>
+</div>
+
+<h2 class="sectionhead">Step 4 &middot; <span>Hosted tables</span> &mdash; public &amp; private</h2>
 <div class="chainstrip" aria-label="Bitcoin chain">
   <div><div class="lbl">Block height</div><div id="chainHeight">&hellip;</div></div>
   <div><div class="lbl">Hosted games heartbeat every 30s &middot; expire after 120s</div>
@@ -149,6 +225,9 @@ footer a{color:var(--ice)}
   <button type="button" data-filter="public">Public</button>
   <button type="button" data-filter="private">Private</button>
   <button type="button" data-filter="open">Open seats</button>
+  <select id="gameFilter" aria-label="Filter by game">
+    <option value="all">All games</option>
+  </select>
   <input id="search" type="search" placeholder="Search tables, games, block height&hellip;" aria-label="Search hosted games">
   <span id="refreshNote">auto-refresh 10s</span>
 </nav>
@@ -157,7 +236,18 @@ footer a{color:var(--ice)}
   <div class="empty">Loading hosted games&hellip;</div>
 </main>
 
-<section class="panel">
+<section class="panel" aria-label="Feature parity">
+  <h2>&#9989; Every feature, in ALL settings</h2>
+  <p>Multiplayer, side bets, rail, tips, waitlist, Lightning/Cashu/Fedimint cashier, flex/X/Nostr,
+  comments, standings, SHA-256 proof, anyone/invite, dealer node gate, fedi founding, lobby and
+  Genesis &mdash; rolled out in <b>anyone + invite (invited)</b>, <b>guest + NIP-07</b>,
+  <b>play + real sats</b>, <b>local + world (funnel/onion)</b>, <b>lobby + table</b>.
+  Honest gates only: real sats need the dealer node PASS + liquidity, invite play needs a redeemed
+  invite, fedi guardians are trusted npubs. Proof stays public even in private games.</p>
+  <div id="featuresBox" class="meta">Loading feature-parity matrix&hellip;</div>
+</section>
+
+<section class="panel" id="host">
   <h2>&#128081; The Genesis Table</h2>
   <p>The first 21 Sats table, pinned at the top of every lobby worldwide. It runs locally
   on its dealer&rsquo;s own <b>Bitcoin Core + LND + laptop</b> &mdash; everything connects to that
@@ -171,7 +261,7 @@ footer a{color:var(--ice)}
 <pre id="quickstart">git clone https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack.git
 cd 21-sats-lightning-blackjack
 docker compose up -d --build
-# open http://localhost:2121  (table)  and  http://localhost:2121/lobby  (this lobby)
+# open http://localhost:2121  (this games lobby)  -  blackjack table at /blackjack
 
 # Announce your hosted game to the world (in .env / compose environment):
 # PUBLIC_TABLE_URL=https://your-table.example   (or http://your...onion)
@@ -187,21 +277,22 @@ docker compose up -d --build
   labels or balances &mdash; and joining one needs a dealer invite redeemed at that table.</p>
 </section>
 
-<footer>Bitcoin only &middot; sats only &middot; open source (MIT) &middot; every game named after its block height<br>
+<footer><b>HGX Arcade</b> &middot; HGX Engineering &middot; Jarvis<br>
+Bitcoin only &middot; sats only &middot; open source (MIT) &middot; every game named after its block height<br>
 <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">Source</a>
 &middot; @basementjarvisu &middot; basementjarvisunleashed@gmail.com</footer>
 </div>
 
 <script>
 'use strict';
-var GAMES=[], FILTER='all', QUERY='';
+var GAMES=[], FILTER='all', QUERY='', GAME_FILTER='all';
 function el(id){return document.getElementById(id);}
 function fmt(n){return n===null||n===undefined?'—':Number(n).toLocaleString('en-CA');}
 function esc(s){return String(s===null||s===undefined?'':s).replace(/[&<>"']/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function safeUrl(u){
   if(!u) return null;
-  if(u==='/') return '/';
+  if(u==='/'||u==='/blackjack'||u==='/table') return u;
   try{var p=new URL(u);return (p.protocol==='http:'||p.protocol==='https:')?u:null;}
   catch(e){return null;}
 }
@@ -216,6 +307,7 @@ function card(g){
   var pills='';
   if(g.genesis) pills+='<span class="pill genesis">&#128081; Genesis Table</span>';
   if(g.is_self) pills+='<span class="pill">this table</span>';
+  pills+='<span class="pill">&#127183; '+esc(g.game_id||'blackjack')+'</span>';
   pills+=g.private
     ? '<span class="pill lock">&#128274; Private &middot; invite-only</span>'
     : '<span class="pill open">&#9679; Public &middot; anyone</span>';
@@ -250,11 +342,12 @@ function card(g){
     join+'</article>';
 }
 function visible(g){
+  if(GAME_FILTER!=='all'&&(g.game_id||'blackjack')!==GAME_FILTER) return false;
   if(FILTER==='public'&&g.private) return false;
   if(FILTER==='private'&&!g.private) return false;
   if(FILTER==='open'&&!(g.seats_open>0)) return false;
   if(QUERY){
-    var hay=[g.name,g.game_name,g.table_id,g.block_height,g.access,
+    var hay=[g.name,g.game_name,g.table_id,g.block_height,g.access,g.game_id,
       g.genesis?'genesis table':''].join(' ').toLowerCase();
     if(hay.indexOf(QUERY)===-1) return false;
   }
@@ -329,8 +422,748 @@ el('copyBtn').onclick=function(){
     });
   },90);
 })();
+// ---- Step 1: identity first (NIP-07, guest fallback). Session keys
+// are the table's own (bj_session / bj_guest_token), so a lobby login
+// carries straight into /blackjack.
+function authHeaders(){
+  return {'Content-Type':'application/json',
+    'X-Table-Code':window.localStorage.getItem('bj_table_code')||'',
+    'X-Session-Token':window.localStorage.getItem('bj_session')||'',
+    'X-Guest-Token':window.localStorage.getItem('bj_guest_token')||''};
+}
+function api(path,body){
+  var opts={headers:authHeaders()};
+  if(body!==undefined){opts.method='POST';opts.body=JSON.stringify(body);}
+  return fetch(path,opts).then(function(r){
+    return r.json().catch(function(){return {};}).then(function(j){
+      if(r.status===401&&j.code_required){
+        var code=window.prompt('This table is private. Enter the table access code:');
+        if(code){window.localStorage.setItem('bj_table_code',code);
+          return api(path,body);}
+      }
+      if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
+      return j;
+    });
+  });
+}
+function renderIdentity(state){
+  var box=el('identityBox'), out=el('logoutBtn');
+  if(state&&state.player&&!state.player.guest){
+    box.innerHTML='Connected as <span class="npub">'+esc(state.player.npub)+'</span>'+
+      (state.player.display_name?' &middot; <b>'+esc(state.player.display_name)+'</b>':'')+
+      '<br>Balances: <b>'+fmt(state.balances.play)+'</b> play / <b>'+fmt(state.balances.real)+
+      '</b> real sats &mdash; they follow your npub to every table here.';
+    out.hidden=false; el('nipLoginBtn').hidden=true; el('guestBtn').hidden=true;
+  } else if(state&&state.player){
+    box.innerHTML='Playing as <b>'+esc(state.player.label||'guest')+'</b> (guest balance in this browser: '+
+      '<b>'+fmt(state.balances.play)+'</b> play sats).<br>'+
+      '<b>Log in with Nostr (NIP-07)</b> to keep it under your npub &mdash; it migrates once, automatically.';
+    out.hidden=true; el('nipLoginBtn').hidden=false; el('guestBtn').hidden=true;
+  } else {
+    box.innerHTML='Start with identity: connect your <b>Nostr (NIP-07)</b> key, or continue as a guest.';
+    out.hidden=true; el('nipLoginBtn').hidden=false; el('guestBtn').hidden=false;
+  }
+}
+function loadIdentity(){
+  if(!window.localStorage.getItem('bj_session')&&
+     !window.localStorage.getItem('bj_guest_token')){renderIdentity(null);return;}
+  api('/api/state').then(renderIdentity).catch(function(){renderIdentity(null);});
+}
+el('nipLoginBtn').onclick=function(){
+  if(!window.nostr){
+    el('identityBox').innerHTML='No NIP-07 Nostr extension found. Install Alby or nos2x, '+
+      'then connect &mdash; or continue as guest below.';
+    return;
+  }
+  api('/api/nostr/challenge').then(function(ch){
+    return window.nostr.signEvent({kind:22242,
+      created_at:Math.floor(Date.now()/1000),tags:[],content:ch.challenge});
+  }).then(function(event){
+    return api('/api/nostr/login',{event:event});
+  }).then(function(r){
+    window.localStorage.setItem('bj_session',r.session_token);
+    if(r.migrated_guest) window.localStorage.removeItem('bj_guest_token');
+    loadIdentity();
+  }).catch(function(e){
+    el('identityBox').innerHTML='Nostr login failed: '+esc(e.message);
+  });
+};
+el('guestBtn').onclick=function(){
+  api('/api/guest',{}).then(function(r){
+    window.localStorage.setItem('bj_guest_token',r.guest_token);
+    loadIdentity();
+  }).catch(function(e){
+    el('identityBox').innerHTML='Guest identity failed: '+esc(e.message);
+  });
+};
+el('logoutBtn').onclick=function(){
+  api('/api/nostr/logout',{}).catch(function(){}).then(function(){
+    window.localStorage.removeItem('bj_session');
+    renderIdentity(null);
+  });
+};
+// ---- Step 2: Bitcoin node + Lightning + Nostr status strip
+function loadNode(){
+  Promise.all([
+    fetch('/api/health').then(function(r){return r.json();}).catch(function(){return null;}),
+    fetch('/api/dealer/node-check').then(function(r){return r.json();}).catch(function(){return null;})
+  ]).then(function(res){
+    var h=res[0], n=res[1];
+    var height=(n&&n.core&&n.core.tip_height)||(h&&h.game&&h.game.block_height);
+    var hash=(n&&n.core&&n.core.tip_hash)||(h&&h.game&&h.game.block_hash);
+    el('nodeHeight').textContent=height?fmt(height):'unavailable';
+    el('nodeHash').textContent=hash?hash.slice(0,24)+'…':'unavailable';
+    var pass=n?n.dealer_runs_core_and_lnd_locally:(h&&h.dealer_node&&h.dealer_node.pass);
+    var np=el('nodePass');
+    np.textContent=pass?'PASS ✓ Core + LND local':'NOT PASSING';
+    np.className='v '+(pass?'pass':'fail');
+    var ln=el('nodeLn');
+    var ready=n?n.real_sats_allowed:(h&&h.dealer_node&&h.dealer_node.real_sats_allowed);
+    ln.textContent=ready?'⚡ ready (real sats enabled)':'⚡ locked until node check passes';
+    ln.className='v '+(ready?'pass':'fail');
+    var relays=h?h.nostr_relays:0;
+    el('nodeNostr').textContent=relays?
+      relays+' relay(s) · table '+(h.table_npub||'').slice(0,18)+'…':
+      'relay publishing off · NIP-07 login on';
+  });
+}
+// ---- Step 3: games catalog
+var GAME_ICONS={blackjack:'🃏',poker:'♠',roulette:'◎',dice:'⚄'};
+function loadCatalog(){
+  fetch('/api/games').then(function(r){
+    if(!r.ok) throw new Error('HTTP '+r.status); return r.json();
+  }).then(function(data){
+    var sel=el('gameFilter'), cur=sel.value;
+    sel.innerHTML='<option value="all">All games</option>'+(data.games||[]).map(function(g){
+      return '<option value="'+esc(g.id)+'">'+esc(g.name.replace(/^21 Sats /,''))+
+        (g.status==='live'?'':' (soon)')+'</option>';
+    }).join('');
+    sel.value=[].some.call(sel.options,function(o){return o.value===cur;})?cur:'all';
+    GAME_FILTER=sel.value;
+    el('catalog').innerHTML=(data.games||[]).map(function(g){
+      var live=g.status==='live';
+      return '<article class="gcard '+(live?'live':'soon')+'">'+
+        '<div class="icon" aria-hidden="true">'+(GAME_ICONS[g.id]||'₿')+'</div>'+
+        '<h3>'+esc(g.name)+'</h3>'+
+        '<div class="pills">'+
+        (live?'<span class="pill open">● LIVE</span>':'<span class="pill lock">coming soon</span>')+
+        '<span class="pill">'+esc(g.identity)+' identity</span>'+
+        '<span class="pill">⚡ '+esc((g.rails||[]).join(' · '))+'</span>'+
+        '<span class="pill">proof '+esc(g.proof)+'</span></div>'+
+        '<div class="meta">'+esc(g.tagline)+'<br>'+
+        (live?'<b>'+fmt(g.hosted_tables)+'</b> hosted table(s) · <b>'+fmt(g.players_seated)+
+          '</b> seated · <b>'+fmt(g.open_seats)+'</b> open seats<br>':'')+
+        'host: '+esc(g.host)+'</div>'+
+        (live?'<a class="join" href="'+esc(g.path||'/blackjack')+'">⚡ Play '+esc(g.id)+'</a>'
+             :'<a class="join locked" href="#host" title="Coming soon - host your own table first">Coming soon &middot; host it first</a>')+
+        '</article>';
+    }).join('');
+  }).catch(function(e){
+    el('catalog').innerHTML='<div class="empty">Games catalog unreachable: '+esc(e.message)+'</div>';
+  });
+}
+el('gameFilter').addEventListener('change',function(){
+  GAME_FILTER=el('gameFilter').value;
+  var shown=GAMES.filter(visible);
+  el('games').innerHTML=shown.length?shown.map(card).join(''):
+    '<div class="empty">No hosted tables for this game yet. Host your own below.</div>';
+});
+el('redeemBtn').onclick=function(){
+  var code=el('inviteCode').value.trim();
+  if(!code){el('redeemNote').textContent='Paste your invite code first.';return;}
+  var ensure=Promise.resolve();
+  if(!window.localStorage.getItem('bj_session')&&
+     !window.localStorage.getItem('bj_guest_token')){
+    ensure=api('/api/guest',{}).then(function(r){
+      window.localStorage.setItem('bj_guest_token',r.guest_token);});
+  }
+  ensure.then(function(){return api('/api/invite/redeem',{code:code});})
+  .then(function(r){
+    el('redeemNote').innerHTML='&#9989; Invite redeemed'+
+      (r.already_redeemed?' (already yours)':'')+
+      ' &mdash; you can seat, rail, tip, waitlist and chat at the table.';
+    el('inviteCode').value=''; loadIdentity();
+  }).catch(function(e){
+    el('redeemNote').textContent='Redeem failed: '+e.message;
+  });
+};
+function loadFeatures(){
+  fetch('/api/features').then(function(r){return r.json();}).then(function(d){
+    var rows=(d.features||[]).map(function(f){
+      var st=f.settings;
+      function yn(v){return v?'&#9989;':'&mdash;';}
+      return '<div>'+yn(st.anyone&&st.invite_invited&&st.play_sats&&st.real_sats)+
+        ' <b>'+esc(f.name)+'</b> &middot; anyone '+yn(st.anyone)+
+        ' invite '+yn(st.invite_invited)+' guest '+yn(st.guest)+
+        ' NIP-07 '+yn(st.nip07)+' play '+yn(st.play_sats)+
+        ' real '+yn(st.real_sats)+' local '+yn(st.local)+
+        ' world '+yn(st.world_funnel_onion)+
+        ' <span style="color:var(--muted)">('+esc(f.surfaces)+' &middot; '+
+        esc(f.honest_gate)+')</span></div>';
+    }).join('');
+    el('featuresBox').innerHTML=rows+
+      '<div style="margin-top:8px;color:var(--muted)">Current setting: access <b>'+
+      esc(d.current_setting.access_mode)+'</b> &middot; dealer node '+
+      (d.current_setting.dealer_node_pass?'PASS':'NOT PASSING')+
+      ' &middot; real sats '+(d.current_setting.real_sats_allowed?'enabled':'locked')+
+      ' &middot; block '+fmt(d.current_setting.block_height)+'</div>';
+  }).catch(function(e){
+    el('featuresBox').textContent='Feature matrix unreachable: '+e.message;
+  });
+}
+loadIdentity(); loadNode(); loadCatalog(); loadFeatures();
+setInterval(loadNode,30000); setInterval(loadCatalog,30000);
 load();
 setInterval(load,10000);
+</script>
+<script>
+/* HGX Arcade v10 - 100-feature client layer (settings, tools, shortcuts).
+   Shared by lobby and table; each block activates only where its
+   elements exist. Preferences persist in localStorage (hgx_* keys). */
+(function(){
+'use strict';
+function el(id){return document.getElementById(id);}
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k);
+  if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null;}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function api(path,opts){opts=opts||{};opts.headers=opts.headers||{};
+  var code=store('bj_table_code');if(code)opts.headers['X-Table-Code']=code;
+  var sess=store('bj_session');if(sess)opts.headers['Authorization']='Bearer '+sess;
+  var guest=store('bj_guest_token');if(guest)opts.headers['X-Guest-Token']=guest;
+  return fetch(path,opts).then(function(r){return r.json();});}
+
+/* ---- settings: theme / density / font / contrast / motion / sound / sats format */
+var THEMES={orange:'#f7931a',blue:'#38bdf8',green:'#22c55e'};
+function applySettings(){
+  var theme=store('hgx_theme')||'orange';
+  document.documentElement.style.setProperty('--accent',THEMES[theme]||THEMES.orange);
+  document.body.style.fontSize=(store('hgx_font')||'100')+'%';
+  document.body.classList.toggle('hgx-compact',store('hgx_density')==='compact');
+  document.body.classList.toggle('hgx-contrast',store('hgx_contrast')==='1');
+  document.body.classList.toggle('hgx-motion-off',store('hgx_motion')==='off');
+  var st=document.createElement('style');st.id='hgxSettingsCss';
+  st.textContent='.hgx-compact .card,.hgx-compact section{padding:8px!important}'+
+   '.hgx-contrast{filter:contrast(1.25)}'+
+   '.hgx-motion-off *{animation:none!important;transition:none!important}'+
+   '.hgx-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0;font-size:.85em}'+
+   '.hgx-bar button,.hgx-bar select{background:#15151c;color:#f5f1e8;border:1px solid #333;'+
+   'border-radius:8px;padding:5px 10px;cursor:pointer}'+
+   '.hgx-banner{background:#3a2403;border:1px solid var(--accent,#f7931a);border-radius:10px;'+
+   'padding:10px 14px;margin:10px 0}';
+  var old=el('hgxSettingsCss');if(old)old.remove();document.head.appendChild(st);
+}
+window.hgxFmtSats=function(n){
+  var f=store('hgx_satsfmt')||'sats';
+  if(f==='k')return (n/1000).toFixed(n%1000?1:0)+'k sats';
+  if(f==='btc')return (n/1e8).toFixed(8)+' BTC';
+  return Number(n).toLocaleString()+' sats';};
+var audioCtx=null;
+window.hgxBeep=function(freq){
+  if(store('hgx_sound')!=='1')return;
+  try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.frequency.value=freq||660;o.connect(g);g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(.08,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.18);
+    o.start();o.stop(audioCtx.currentTime+.2);}catch(e){}};
+
+function settingsBar(){
+  var bar=document.createElement('div');bar.className='hgx-bar';
+  bar.setAttribute('aria-label','Arcade settings');
+  bar.innerHTML='<span>v10</span>'+
+   '<label>Theme <select id="hgxTheme"><option>orange</option><option>blue</option>'+
+   '<option>green</option></select></label>'+
+   '<label>Density <select id="hgxDensity"><option>comfortable</option><option>compact</option></select></label>'+
+   '<label>Font <select id="hgxFont"><option>90</option><option>100</option><option>115</option><option>130</option></select></label>'+
+   '<label>Sats <select id="hgxSatsFmt"><option value="sats">sats</option><option value="k">k sats</option>'+
+   '<option value="btc">BTC</option></select></label>'+
+   '<button type="button" id="hgxContrast">Contrast</button>'+
+   '<button type="button" id="hgxMotion">Motion</button>'+
+   '<button type="button" id="hgxSound">Sound</button>'+
+   '<button type="button" id="hgxHelp">? Help</button>';
+  var anchor=document.querySelector('header')||document.body.firstChild;
+  anchor.parentNode.insertBefore(bar,anchor.nextSibling);
+  el('hgxTheme').value=store('hgx_theme')||'orange';
+  el('hgxDensity').value=store('hgx_density')||'comfortable';
+  el('hgxFont').value=store('hgx_font')||'100';
+  el('hgxSatsFmt').value=store('hgx_satsfmt')||'sats';
+  el('hgxTheme').onchange=function(){store('hgx_theme',this.value);applySettings();};
+  el('hgxDensity').onchange=function(){store('hgx_density',this.value);applySettings();};
+  el('hgxFont').onchange=function(){store('hgx_font',this.value);applySettings();};
+  el('hgxSatsFmt').onchange=function(){store('hgx_satsfmt',this.value);};
+  el('hgxContrast').onclick=function(){store('hgx_contrast',store('hgx_contrast')==='1'?'0':'1');applySettings();};
+  el('hgxMotion').onclick=function(){store('hgx_motion',store('hgx_motion')==='off'?'on':'off');applySettings();};
+  el('hgxSound').onclick=function(){store('hgx_sound',store('hgx_sound')==='1'?'0':'1');hgxBeep(880);};
+  el('hgxHelp').onclick=helpOverlay;
+}
+function helpOverlay(){
+  var d=document.createElement('div');d.className='hgx-banner';d.id='hgxHelpBox';
+  d.innerHTML='<b>Shortcuts</b> &middot; / search &middot; ? help &middot; H hit &middot; S stand '+
+   '&middot; D double &middot; P split &middot; R rebet &middot; 1-5 chips<br>'+
+   'Chat commands: /tip &lt;name&gt; &lt;sats&gt; &middot; /stats &middot; /help<br>'+
+   'Everything starts with NIP + Bitcoin. Games run off the dealer laptop / local setup. '+
+   'Rake-free: the house takes no cut of player-vs-player, rail or tip sats.'+
+   ' <button type="button" onclick="document.getElementById(\'hgxHelpBox\').remove()">Close</button>';
+  document.body.insertBefore(d,document.body.firstChild);
+}
+document.addEventListener('keydown',function(e){
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+  if(e.key==='?')helpOverlay();
+  if(e.key==='/'&&el('search')){e.preventDefault();el('search').focus();}
+});
+
+/* ---- announcement / maintenance banner + version badge */
+function banner(){
+  api('/api/health').then(function(h){
+    if(h.announcement&&(h.announcement.motd||h.announcement.maintenance)){
+      var d=document.createElement('div');d.className='hgx-banner';
+      d.textContent=(h.announcement.maintenance?'Maintenance mode - viewing, proof and withdrawals stay open. ':'')+
+        (h.announcement.motd||'');
+      document.body.insertBefore(d,document.body.firstChild);}
+  }).catch(function(){});
+}
+
+/* ================= LOBBY ================= */
+function lobby(){
+  if(!el('games'))return;
+  /* sort + favorites filter in toolbar */
+  var toolbar=document.querySelector('.toolbar');
+  if(toolbar){
+    var sort=document.createElement('select');sort.id='hgxSort';
+    sort.setAttribute('aria-label','Sort tables');
+    sort.innerHTML='<option value="default">Sort: Genesis first</option>'+
+      '<option value="seats">Sort: open seats</option>'+
+      '<option value="fresh">Sort: freshest heartbeat</option>'+
+      '<option value="name">Sort: name</option>';
+    toolbar.appendChild(sort);
+    var favBtn=document.createElement('button');favBtn.type='button';
+    favBtn.textContent='★ Favorites';favBtn.id='hgxFavFilter';
+    toolbar.appendChild(favBtn);
+    sort.onchange=function(){store('hgx_sort',sort.value);enhanceCards(true);};
+    favBtn.onclick=function(){
+      var on=store('hgx_favonly')==='1';store('hgx_favonly',on?'0':'1');
+      favBtn.classList.toggle('on',!on);enhanceCards(true);};
+  }
+  /* extra node cells: uptime, fees, block countdown, mempool, sparkline */
+  var grid=el('nodeGrid');
+  if(grid){
+    [['Uptime','hgxUptime'],['Fee estimate','hgxFees'],
+     ['Next block (est.)','hgxCountdown'],['Spectators','hgxSpectators']
+    ].forEach(function(pair){
+      var c=document.createElement('div');c.className='nodecell';
+      c.innerHTML='<div class="l">'+pair[0]+'</div><div class="v" id="'+pair[1]+'">…</div>';
+      grid.appendChild(c);});
+    var link=document.createElement('div');link.className='hint';
+    link.innerHTML='<a href="https://mempool.space" rel="noopener">mempool.space</a> '+
+      '· verify the tip against your own node';
+    grid.parentNode.appendChild(link);
+  }
+  var lastHeight=null,lastHeightAt=Date.now();
+  function nodeExtras(){
+    api('/api/health').then(function(h){
+      if(el('hgxUptime'))el('hgxUptime').textContent=
+        Math.floor((h.uptime_s||0)/60)+' min';
+      if(el('hgxSpectators'))el('hgxSpectators').textContent=h.spectators;
+      var height=h.game&&h.game.block_height;
+      if(height&&height!==lastHeight){lastHeight=height;lastHeightAt=Date.now();}
+      if(el('hgxCountdown')&&lastHeight){
+        var left=Math.max(0,600-Math.floor((Date.now()-lastHeightAt)/1000));
+        el('hgxCountdown').textContent='~'+Math.floor(left/60)+'m '+(left%60)+'s';}
+    }).catch(function(){});
+    api('/api/fees').then(function(f){
+      if(el('hgxFees'))el('hgxFees').textContent=f.available?
+        f.fastest_sat_vb+' sat/vB fast':'n/a (own mempool not answering)';
+    }).catch(function(){});
+  }
+  nodeExtras();setInterval(nodeExtras,30000);
+  /* identicon from npub */
+  var identity=el('identityBox');
+  if(identity){
+    var cv=document.createElement('canvas');cv.width=cv.height=48;
+    cv.title='npub identicon';cv.style.verticalAlign='middle';
+    identity.parentNode.insertBefore(cv,identity);
+    setInterval(function(){
+      var text=identity.textContent||'';var m=text.match(/npub1[0-9a-z]+/);
+      var seed=m?m[0]:'guest';var hash=0;
+      for(var i=0;i<seed.length;i++)hash=(hash*31+seed.charCodeAt(i))>>>0;
+      var ctx=cv.getContext('2d');ctx.fillStyle='#15151c';ctx.fillRect(0,0,48,48);
+      ctx.fillStyle=THEMES[store('hgx_theme')||'orange'];
+      for(var y=0;y<5;y++)for(var x=0;x<3;x++){
+        hash=(hash*1103515245+12345)>>>0;
+        if(hash%2){ctx.fillRect(x*9+2,y*9+2,8,8);ctx.fillRect((4-x)*9+2,y*9+2,8,8);}}
+    },3000);
+  }
+  /* player-count sparkline + recently played + changelog + QR panel */
+  var panel=document.createElement('section');panel.className='panel';
+  panel.innerHTML='<h2>Arcade tools</h2>'+
+   '<div>Players seated history <canvas id="hgxSpark" width="220" height="36"></canvas></div>'+
+   '<div id="hgxRecent"></div>'+
+   '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px">'+
+   '<figure><img alt="QR: this lobby" width="132" height="132" src="/api/qr.svg?text='+
+     encodeURIComponent(location.origin+'/')+'"><figcaption>Join this lobby</figcaption></figure>'+
+   '<figure><img alt="QR: Genesis onion" width="132" height="132" src="/api/qr.svg?text='+
+     encodeURIComponent('http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion/blackjack')+
+     '"><figcaption>Genesis Table (Tor)</figcaption></figure></div>'+
+   '<details><summary>Changelog</summary><div id="hgxChangelog">Loading…</div></details>'+
+   '<div id="hgxFollow"></div>';
+  var host=el('host');if(host)host.parentNode.insertBefore(panel,host);
+  api('/api/changelog').then(function(r){
+    el('hgxChangelog').innerHTML=r.changelog.map(function(c){
+      return '<div><b>v'+c.version+'</b> '+esc(c.name)+' - '+esc(c.notes)+'</div>';
+    }).join('');}).catch(function(){});
+  function recent(){
+    var list=[];try{list=JSON.parse(store('hgx_recent')||'[]');}catch(e){}
+    el('hgxRecent').innerHTML=list.length?'<b>Recently played:</b> '+
+      list.map(function(r){return '<a href="'+esc(r.url)+'">'+esc(r.name)+'</a>';}).join(' · '):'';
+    var follows=[];try{follows=JSON.parse(store('hgx_follows')||'[]');}catch(e){}
+    el('hgxFollow').innerHTML=follows.length?'<b>Following:</b> '+follows.map(esc).join(', '):'';
+  }
+  recent();
+  setInterval(function(){
+    var seated=parseInt((el('stSeated')||{}).textContent||'0',10)||0;
+    var hist=[];try{hist=JSON.parse(store('hgx_spark')||'[]');}catch(e){}
+    hist.push(seated);hist=hist.slice(-40);store('hgx_spark',JSON.stringify(hist));
+    var cv=el('hgxSpark');if(!cv)return;var ctx=cv.getContext('2d');
+    ctx.clearRect(0,0,220,36);ctx.strokeStyle=THEMES[store('hgx_theme')||'orange'];
+    ctx.beginPath();var max=Math.max.apply(null,hist.concat([1]));
+    hist.forEach(function(v,i){var x=i*(220/Math.max(1,hist.length-1));
+      var y=34-(v/max)*30;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+  },10000);
+  /* card enhancements: favorite star, copy link, ping, recent tracking */
+  window.enhanceCards=function(){
+    var cards=Array.prototype.slice.call(el('games').children);
+    var favs=[];try{favs=JSON.parse(store('hgx_favs')||'[]');}catch(e){}
+    cards.forEach(function(card){
+      var join=card.querySelector('a.join');if(!join)return;
+      var url=join.getAttribute('href');
+      if(store('hgx_favonly')==='1'&&favs.indexOf(url)<0){card.style.display='none';}
+      else card.style.display='';
+      if(card.querySelector('.hgx-card-tools'))return;
+      var tools=document.createElement('div');tools.className='hgx-bar hgx-card-tools';
+      var star=document.createElement('button');star.type='button';
+      star.textContent=favs.indexOf(url)>=0?'★ Favorited':'☆ Favorite';
+      star.onclick=function(){
+        var f=[];try{f=JSON.parse(store('hgx_favs')||'[]');}catch(e){}
+        var i=f.indexOf(url);if(i>=0)f.splice(i,1);else f.push(url);
+        store('hgx_favs',JSON.stringify(f));star.textContent=i>=0?'☆ Favorite':'★ Favorited';};
+      var copy=document.createElement('button');copy.type='button';copy.textContent='Copy join link';
+      copy.onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(
+        new URL(url,location.origin).href);copy.textContent='Copied';};
+      var ping=document.createElement('button');ping.type='button';ping.textContent='Ping';
+      ping.onclick=function(){
+        var t0=performance.now();
+        fetch(new URL('/api/health',new URL(url,location.origin)).href)
+          .then(function(){ping.textContent=Math.round(performance.now()-t0)+' ms';})
+          .catch(function(){ping.textContent='unreachable';});};
+      tools.appendChild(star);tools.appendChild(copy);tools.appendChild(ping);
+      card.appendChild(tools);
+      join.addEventListener('click',function(){
+        var list=[];try{list=JSON.parse(store('hgx_recent')||'[]');}catch(e){}
+        list=list.filter(function(r){return r.url!==url;});
+        list.unshift({url:url,name:(card.querySelector('h3')||{}).textContent||url});
+        store('hgx_recent',JSON.stringify(list.slice(0,5)));});
+    });
+    var mode=store('hgx_sort')||'default';
+    if(mode!=='default'){
+      cards.sort(function(a,b){
+        if(mode==='name')return a.textContent.localeCompare(b.textContent);
+        if(mode==='seats'){
+          var sa=parseInt((a.textContent.match(/(\d+) seats? open/)||[0,0])[1],10);
+          var sb=parseInt((b.textContent.match(/(\d+) seats? open/)||[0,0])[1],10);
+          return sb-sa;}
+        return 0;});
+      cards.forEach(function(c){el('games').appendChild(c);});
+    }
+  };
+  new MutationObserver(function(){enhanceCards();})
+    .observe(el('games'),{childList:true});
+  enhanceCards();
+}
+
+/* ================= TABLE ================= */
+function table(){
+  if(!el('tab-rail'))return;
+  /* rake-free + spectator badges */
+  var sub=el('gameSub');
+  if(sub)sub.innerHTML+=' · <span title="No rake: house takes no cut">rake-free</span>'+
+    ' · <span id="hgxSpectators">spectators …</span>'+
+    ' · <span id="hgxTimers"></span>';
+  /* tools tab */
+  var tabs=document.querySelector('.tabs')||document.querySelector('[role="tablist"]');
+  if(tabs){
+    var btn=document.createElement('button');btn.type='button';
+    btn.setAttribute('role','tab');btn.setAttribute('data-tab','tools');
+    btn.textContent='Arcade tools';tabs.appendChild(btn);
+    btn.onclick=function(){
+      Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'),
+        function(x){x.classList.toggle('on',x===btn);});
+      Array.prototype.forEach.call(document.querySelectorAll('.tabpage'),
+        function(pg){pg.classList.toggle('on',pg.id==='tab-tools');});
+      loadTools();};
+  }
+  var page=document.createElement('section');page.className='tabpage';page.id='tab-tools';
+  page.innerHTML=
+   '<h3>Strategy + odds</h3><div class="hgx-bar">'+
+   '<label>Your cards <input id="hgxCards" value="A,7" size="8"></label>'+
+   '<label>Dealer up <input id="hgxUp" value="9" size="3"></label>'+
+   '<button type="button" id="hgxStrategyBtn">Hint</button>'+
+   '<span id="hgxStrategy"></span></div>'+
+   '<div id="hgxStrength"></div>'+
+   '<p>Side bets: Perfect Pairs pays 25:1 (pair) / 12:1 (mixed) / 6:1 (colored) '+
+   'per table rules; 21+3 pays 30:1 trips, 40:1 straight flush, 100:1 suited trips. '+
+   'Insurance EV is shown with the hint - usually negative.</p>'+
+   '<h3>Session</h3><div id="hgxPnl"></div>'+
+   '<div class="hgx-bar"><label>Goal sats <input id="hgxGoal" type="number" size="7"></label>'+
+   '<label>Stop-loss <input id="hgxStop" type="number" size="7"></label>'+
+   '<button type="button" id="hgxGoalBtn">Set alerts</button>'+
+   '<label><input type="checkbox" id="hgxAutoRebet"> auto-rebet</label>'+
+   '<label>Chip preset <select id="hgxChipPreset"><option>21</option><option>100</option>'+
+   '<option>500</option><option>1000</option><option>2100</option></select></label>'+
+   '<button type="button" id="hgxLadderUp">Bet x2</button>'+
+   '<button type="button" id="hgxLadderDown">Bet /2</button></div>'+
+   '<div id="hgxCount">Hi-Lo count: …</div>'+
+   '<h3>Achievements · challenge · tournament · ELO</h3><div id="hgxMeta">Loading…</div>'+
+   '<h3>Exports + proof</h3><div class="hgx-bar">'+
+   '<a href="/api/export/history?format=csv">Hands CSV</a>'+
+   '<a href="/api/export/history">Hands JSON</a>'+
+   '<a href="/api/export/payments?format=csv">Payments CSV</a>'+
+   '<button type="button" id="hgxProofBundle">Proof bundle</button>'+
+   '<button type="button" id="hgxReplay">Replay last hand</button></div>'+
+   '<div id="hgxReplayBox"></div>'+
+   '<h3>Notes + address book (local only)</h3>'+
+   '<textarea id="hgxNotes" rows="3" style="width:100%" placeholder="Private notes"></textarea>'+
+   '<div class="hgx-bar"><input id="hgxAddrName" placeholder="label" size="10">'+
+   '<input id="hgxAddrVal" placeholder="Lightning address / invoice" size="28">'+
+   '<button type="button" id="hgxAddrAdd">Save address</button>'+
+   '<span id="hgxAddrList"></span></div>'+
+   '<h3>Dealer: announcement / maintenance / tournament / AFK</h3>'+
+   '<div class="hgx-bar"><input id="hgxMotd" placeholder="MOTD" size="24">'+
+   '<button type="button" id="hgxMotdBtn">Set MOTD</button>'+
+   '<button type="button" id="hgxMaintBtn">Toggle maintenance</button>'+
+   '<input id="hgxTourneyMin" type="number" value="30" size="4">'+
+   '<button type="button" id="hgxTourneyBtn">Start tournament (min)</button>'+
+   '<input id="hgxAfk" type="number" value="120" size="4">'+
+   '<button type="button" id="hgxAfkBtn">Set AFK seconds</button></div>';
+  var dealer=el('tab-dealer');
+  dealer.parentNode.insertBefore(page,dealer.nextSibling);
+  el('hgxNotes').value=store('hgx_notes')||'';
+  el('hgxNotes').oninput=function(){store('hgx_notes',this.value);};
+  function addrList(){
+    var book=[];try{book=JSON.parse(store('hgx_addrbook')||'[]');}catch(e){}
+    el('hgxAddrList').innerHTML=book.map(function(a,i){
+      return '<button type="button" data-addr="'+i+'">'+esc(a.name)+'</button>';}).join(' ');
+    Array.prototype.forEach.call(el('hgxAddrList').querySelectorAll('[data-addr]'),
+      function(b){b.onclick=function(){
+        var inv=el('fedWithdrawInvoice');if(inv)inv.value=book[+b.getAttribute('data-addr')].value;};});
+  }
+  addrList();
+  el('hgxAddrAdd').onclick=function(){
+    var book=[];try{book=JSON.parse(store('hgx_addrbook')||'[]');}catch(e){}
+    book.push({name:el('hgxAddrName').value||'address',value:el('hgxAddrVal').value});
+    store('hgx_addrbook',JSON.stringify(book));addrList();};
+  el('hgxStrategyBtn').onclick=function(){
+    api('/api/strategy?cards='+encodeURIComponent(el('hgxCards').value)+
+        '&dealer='+encodeURIComponent(el('hgxUp').value)).then(function(r){
+      el('hgxStrategy').innerHTML='<b>'+esc(r.action.toUpperCase())+'</b> - '+esc(r.why)+
+        ' · dealer bust '+(r.dealer_bust_probability*100).toFixed(1)+'%'+
+        ' · insurance EV '+r.insurance_ev_per_sat+'/sat';
+      el('hgxStrength').innerHTML='Hand strength <progress max="1" value="'+
+        r.hand_strength+'"></progress> '+Math.round(r.hand_strength*100)+'%';
+    }).catch(function(e){el('hgxStrategy').textContent='hint unavailable';});};
+  el('hgxGoalBtn').onclick=function(){
+    store('hgx_goal',el('hgxGoal').value);store('hgx_stop',el('hgxStop').value);
+    alert('Bankroll alerts set');};
+  el('hgxAutoRebet').checked=store('hgx_autorebet')==='1';
+  el('hgxAutoRebet').onchange=function(){store('hgx_autorebet',this.checked?'1':'0');};
+  function ladder(mult){
+    var input=document.querySelector('#betAmount,#bet,#customBet');
+    if(input){input.value=Math.max(21,Math.round((+input.value||21)*mult));}
+  }
+  el('hgxLadderUp').onclick=function(){ladder(2);};
+  el('hgxLadderDown').onclick=function(){ladder(0.5);};
+  el('hgxChipPreset').onchange=function(){
+    var input=document.querySelector('#betAmount,#bet,#customBet');
+    if(input)input.value=this.value;};
+  el('hgxProofBundle').onclick=function(){
+    Promise.all([api('/api/proof'),api('/api/proof/hands?limit=100'),
+                 api('/api/proof/payments?limit=100'),
+                 api('/api/proof/verify-chain')]).then(function(parts){
+      var blob=new Blob([JSON.stringify({exported:new Date().toISOString(),
+        proof:parts[0],hands:parts[1],payments:parts[2],chains:parts[3]},null,2)],
+        {type:'application/json'});
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+      a.download='21sats-proof-bundle.json';a.click();});};
+  el('hgxReplay').onclick=function(){
+    api('/api/history').then(function(r){
+      var hands=r.hands||r.history||[];
+      el('hgxReplayBox').textContent=hands.length?
+        'Last hand: '+JSON.stringify(hands[0]).slice(0,300):'No hands yet';})
+    .catch(function(){el('hgxReplayBox').textContent='history unavailable';});};
+  function dealerPost(body){
+    var headers={'Content-Type':'application/json'};
+    var tok=el('dealerToken');if(tok&&tok.value)headers['X-Dealer-Token']=tok.value;
+    return fetch('/api/dealer/announce',{method:'POST',headers:headers,
+      body:JSON.stringify(body)}).then(function(r){return r.json();})
+      .then(function(r){alert(JSON.stringify(r).slice(0,200));});}
+  el('hgxMotdBtn').onclick=function(){dealerPost({motd:el('hgxMotd').value});};
+  el('hgxMaintBtn').onclick=function(){
+    api('/api/health').then(function(h){
+      dealerPost({maintenance:!(h.announcement&&h.announcement.maintenance)});});};
+  el('hgxTourneyBtn').onclick=function(){
+    dealerPost({tournament_minutes:+el('hgxTourneyMin').value||30});};
+  el('hgxAfkBtn').onclick=function(){dealerPost({afk_seconds:+el('hgxAfk').value||0});};
+  window.loadTools=function(){
+    Promise.all([api('/api/achievements'),api('/api/challenge'),
+                 api('/api/tournament'),api('/api/elo'),
+                 api('/api/export/history')]).then(function(p){
+      var ach=p[0],ch=p[1],to=p[2],elo=p[3],hist=p[4].records||[];
+      el('hgxMeta').innerHTML=
+       '<b>Achievements</b> '+ach.unlocked+'/'+ach.total+': '+
+       ach.achievements.map(function(a){
+         return (a.unlocked?'★ ':'☆ ')+esc(a.name);}).join(' · ')+
+       '<br><b>Challenge</b> (block-seeded): '+esc(ch.label)+' - '+
+       ch.progress+'/'+ch.target+(ch.complete?' ✓ complete':'')+
+       '<br><b>Tournament</b>: '+(to.tournament.active?
+         esc(to.tournament.name)+' · '+to.tournament.seconds_left+'s left · '+
+         to.standings.map(function(s){return esc(s.player)+' '+s.net;}).join(', ')
+         :'none running')+
+       '<br><b>ELO</b>: '+elo.ratings.slice(0,5).map(function(r){
+         return esc(r.player)+' '+r.elo+' ('+esc(r.title)+')';}).join(' · ');
+      var cum=0,points=hist.map(function(h,i){cum+=h.net;
+        return (i*8)+','+(40-Math.max(-38,Math.min(38,cum/50)));}).join(' ');
+      el('hgxPnl').innerHTML='Session P&amp;L ('+hist.length+' hands, net '+
+       hgxFmtSats(cum)+')<br><svg width="320" height="80" style="background:#101016">'+
+       '<polyline fill="none" stroke="'+THEMES[store('hgx_theme')||'orange']+
+       '" points="'+points+'"/></svg>';
+      var goal=+store('hgx_goal')||0,stop=+store('hgx_stop')||0;
+      if(goal&&cum>=goal)alert('Bankroll goal reached: '+cum+' sats');
+      if(stop&&cum<=-stop)alert('Stop-loss hit: '+cum+' sats');
+    }).catch(function(){el('hgxMeta').textContent='tools data unavailable';});
+  };
+  /* count tracker + timers + spectators from state polls */
+  var seenCards={},runningCount=0,phaseSince=Date.now(),lastPhase='';
+  setInterval(function(){
+    api('/api/state').then(function(st){
+      if(el('hgxSpectators'))el('hgxSpectators').textContent=
+        'spectators '+(st.spectators==null?'…':st.spectators);
+      if(st.phase!==lastPhase){lastPhase=st.phase;phaseSince=Date.now();
+        if(st.phase==='betting'&&store('hgx_autorebet')==='1')hgxBeep(520);}
+      var secs=Math.floor((Date.now()-phaseSince)/1000);
+      if(el('hgxTimers'))el('hgxTimers').textContent=
+        st.phase+' · '+secs+'s'+(st.phase==='betting'?' (seat window)':' (turn)');
+      var cards=[];
+      (st.seats||[]).forEach(function(seat){
+        (seat.hands||[]).forEach(function(h){cards=cards.concat(h.cards||[]);});});
+      if(st.dealer)cards=cards.concat(st.dealer.cards||st.dealer.hand||[]);
+      var key=cards.map(function(c){return c.rank+c.suit;}).join('|');
+      if(key&&!seenCards[key]){seenCards[key]=1;runningCount=0;
+        cards.forEach(function(c){
+          var v=c.rank==='A'||'KQJ'.indexOf(c.rank)>=0||c.rank==='10'?-1:
+            (+c.rank>=2&&+c.rank<=6?1:0);runningCount+=v;});
+        if(el('hgxCount'))el('hgxCount').textContent=
+          'Hi-Lo running count (visible cards): '+runningCount;}
+    }).catch(function(){});
+  },4000);
+  /* deposit + tip presets, invoice QR, flex templates */
+  var dep=el('depositAmount');
+  if(dep){var bar=document.createElement('div');bar.className='hgx-bar';
+    [210,1000,5000,21000].forEach(function(v){
+      var b=document.createElement('button');b.type='button';b.textContent=v;
+      b.onclick=function(){dep.value=v;};bar.appendChild(b);});
+    dep.parentNode.insertBefore(bar,dep.nextSibling);}
+  new MutationObserver(function(){
+    var box=el('depositBox');
+    if(box&&!box.querySelector('.hgx-qr')){
+      var m=box.textContent.match(/lnbc[0-9a-z]+/i);
+      if(m){var img=document.createElement('img');img.className='hgx-qr';
+        img.alt='Invoice QR';img.width=img.height=160;
+        img.src='/api/qr.svg?text='+encodeURIComponent(m[0]);
+        box.appendChild(img);}}
+  }).observe(document.body,{childList:true,subtree:true});
+  /* chat emotes, commands, mute */
+  var chatInput=el('chatInput'),chatBtn=el('chatBtn');
+  if(chatInput){
+    var emotes=document.createElement('div');emotes.className='hgx-bar';
+    ['⚡','🔥','🐋','🧊','🎲','₿'].forEach(function(e){
+      var b=document.createElement('button');b.type='button';b.textContent=e;
+      b.onclick=function(){chatInput.value+=e;chatInput.focus();};
+      emotes.appendChild(b);});
+    var muteBtn=document.createElement('button');muteBtn.type='button';
+    muteBtn.textContent='Mute name…';
+    muteBtn.onclick=function(){
+      var name=prompt('Mute which player name?');if(!name)return;
+      var muted=[];try{muted=JSON.parse(store('hgx_muted')||'[]');}catch(e){}
+      muted.push(name);store('hgx_muted',JSON.stringify(muted));};
+    emotes.appendChild(muteBtn);
+    chatInput.parentNode.insertBefore(emotes,chatInput);
+    if(chatBtn)chatBtn.addEventListener('click',function(ev){
+      var text=chatInput.value.trim();
+      if(text.indexOf('/tip ')===0){ev.preventDefault();ev.stopImmediatePropagation();
+        var parts=text.split(/\s+/);
+        alert('Use the Tips tab to tip '+parts[1]+' '+parts[2]+' sats - '+
+          'amounts are confirmed there, never from chat alone.');
+        chatInput.value='';}
+      else if(text==='/stats'){ev.preventDefault();ev.stopImmediatePropagation();
+        chatInput.value='';loadTools();
+        document.querySelector('[data-tab="tools"]').click();}
+      else if(text==='/help'){ev.preventDefault();ev.stopImmediatePropagation();
+        chatInput.value='';helpOverlay();}
+    },true);
+    var chatBox=el('chatBox');
+    if(chatBox)new MutationObserver(function(){
+      var muted=[];try{muted=JSON.parse(store('hgx_muted')||'[]');}catch(e){}
+      Array.prototype.forEach.call(chatBox.children,function(row){
+        row.style.display=muted.some(function(n){
+          return row.textContent.indexOf(n)===0;})?'none':'';});
+    }).observe(chatBox,{childList:true});
+  }
+  /* reactions + follow + flex templates on social feed */
+  var social=el('tab-social');
+  if(social){
+    var tpl=document.createElement('div');tpl.className='hgx-bar';
+    tpl.innerHTML='<span>Flex templates:</span>';
+    ['Block {height} paid me {net} sats ⚡ #21sats',
+     'Dealer stood, I collected {net} sats 🧊 #bitcoin',
+     '{net} sats on the Genesis Table 🎲 #nostr'].forEach(function(t){
+      var b=document.createElement('button');b.type='button';
+      b.textContent=t.slice(0,24)+'…';
+      b.onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(t);
+        b.textContent='Copied template';};
+      tpl.appendChild(b);});
+    social.insertBefore(tpl,social.firstChild);
+    new MutationObserver(function(){
+      Array.prototype.forEach.call(social.querySelectorAll('[data-post],.post'),
+        function(post){
+          if(post.querySelector('.hgx-reactions'))return;
+          var id=post.getAttribute('data-post');if(!id)return;
+          var row=document.createElement('div');row.className='hgx-bar hgx-reactions';
+          ['⚡','🔥','🐋','🧊'].forEach(function(e){
+            var b=document.createElement('button');b.type='button';b.textContent=e;
+            b.onclick=function(){
+              fetch('/api/posts/'+id+'/react',{method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({emoji:e})}).then(function(){hgxBeep(740);});};
+            row.appendChild(b);});
+          post.appendChild(row);});
+    }).observe(social,{childList:true,subtree:true});
+  }
+  /* keyboard play shortcuts */
+  document.addEventListener('keydown',function(e){
+    if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+    var map={h:'hit',s:'stand',d:'double',p:'split'};
+    var action=map[e.key.toLowerCase()];
+    if(action){var b=document.querySelector('[data-action="'+action+'"]');
+      if(b)b.click();}
+    if(e.key.toLowerCase()==='r'){var rb=el('rebetBtn');if(rb)rb.click();}
+  });
+  /* PWA service worker */
+  if('serviceWorker' in navigator)
+    navigator.serviceWorker.register('/sw.js').catch(function(){});
+}
+
+applySettings();settingsBar();banner();lobby();table();
+})();
 </script>
 </body>
 </html>

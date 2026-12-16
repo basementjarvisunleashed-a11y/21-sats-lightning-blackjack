@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>21 Sats - Lightning Blackjack</title>
+<title>21 Sats Lightning Blackjack · HGX Arcade · HGX Engineering</title>
 <style>
 :root{--bg:#050505;--panel:rgba(20,20,24,.72);--panel2:#17171c;--gold:#f7931a;--gold2:#ffb54d;
 --ice:#7fd4ff;--text:#f5f1e8;--muted:#9a958a;--red:#ff5a5a;--card:#fdfaf2;--ink:#141414;
@@ -242,7 +242,7 @@ text-shadow:0 0 12px rgba(247,147,26,.9);animation:burst 1.15s ease-out forwards
  #hashRain{display:none}
 }
 </style>
-</head>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest"><meta property="og:title" content="21 Sats Lightning Blackjack · HGX Arcade"><meta property="og:description" content="NIP + Bitcoin games on the dealer laptop. Lightning, Cashu, Fedimint, Nostr, SHA-256 proof."><meta property="og:type" content="website"><meta name="twitter:card" content="summary"></head>
 <body>
 <canvas id="hashRain" aria-hidden="true"></canvas><div class="vignette" aria-hidden="true"></div>
 <div id="toasts" aria-live="polite"></div>
@@ -250,13 +250,13 @@ text-shadow:0 0 12px rgba(247,147,26,.9);animation:burst 1.15s ease-out forwards
 <header>
   <div class="brand"><div class="coin">&#8383;</div>
     <div><h1>21 <span>Sats</span> Lightning Blackjack</h1>
-    <div class="sub">Private table on your own node &middot; blueberries on ice &middot; dealer stands on all 17s</div></div>
+    <div class="sub">HGX Arcade &middot; HGX Engineering &middot; private table on your own node &middot; blueberries on ice &middot; dealer stands on all 17s</div></div>
   </div>
   <div class="badges">
     <span class="badge" id="balancePill">&#8383; <b>21,000</b> play sats</span>
     <span class="badge" id="accessBadge">Anyone game</span>
     <span class="badge" id="nodeBadge">Dealer node&hellip;</span>
-    <a class="badge lobbylink" href="/lobby" title="All hosted games, private and public">&#127968; Lobby &middot; hosted games</a>
+    <a class="badge lobbylink" href="/" title="Back to the games lobby - all games, hosted tables public and private">&#8592; Games lobby</a>
     <span id="currencyToggle"></span>
   </div>
 </header>
@@ -318,7 +318,7 @@ text-shadow:0 0 12px rgba(247,147,26,.9);animation:burst 1.15s ease-out forwards
   <button type="button" role="tab" data-tab="social" aria-selected="false">Social</button>
   <button type="button" role="tab" data-tab="proof" aria-selected="false">Proof</button>
   <button type="button" role="tab" data-tab="dealer" aria-selected="false">Dealer &amp; Fedi</button>
-  <a class="tablobby" href="/lobby">Lobby (hosted games) &#8599;</a>
+  <a class="tablobby" href="/">&#8592; Games lobby (all games)</a>
 </nav>
 
 <section class="tabpage on" id="tab-rail">
@@ -497,7 +497,7 @@ text-shadow:0 0 12px rgba(247,147,26,.9);animation:burst 1.15s ease-out forwards
     <input id="registryUrl" type="text" size="46" placeholder="https://your-table.example or http://your...onion"></label>
     <button id="registrySaveBtn" type="button">Save lobby listing</button>
     <a class="badge lobbylink" href="/lobby">Open lobby</a></p>
-    <div class="fair">Play via the website: <a href="/lobby">/lobby</a> shows all hosted games,
+    <div class="fair">Play via the website: <a href="/">the games lobby</a> lists every game and all hosted tables,
     private and public. To announce worldwide set <code>PUBLIC_TABLE_URL</code>,
     <code>REGISTRY_URLS</code> and <code>ANNOUNCE_TO_REGISTRY=1</code> &mdash; this table then
     heartbeats a signed announce every 30 seconds. The <b>&#128081; Genesis Table</b> is pinned
@@ -525,13 +525,13 @@ text-shadow:0 0 12px rgba(247,147,26,.9);animation:burst 1.15s ease-out forwards
   </div>
 </section>
 
-<footer>One coin, one table, twenty-one. Play via the <a href="/lobby">lobby of hosted games</a> &mdash; &#128081; Genesis Table pinned first. Anyone/invite-only games, dealer runs Core + LND locally, found a 4-guardian fedi in-game. SHA-256 proof throughout.<br>
+<footer><b>HGX Arcade</b> &middot; HGX Engineering &middot; Jarvis<br>One coin, one table, twenty-one. Play via the <a href="/">games lobby</a> &mdash; &#128081; Genesis Table pinned first. Anyone/invite-only games, dealer runs Core + LND locally, found a 4-guardian fedi in-game. SHA-256 proof throughout.<br>
 Open source (MIT) &mdash; Bitcoin only, sats only &mdash; Private table, run your own private game.
 <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">Source</a> &middot; @basementjarvisu &middot; basementjarvisunleashed@gmail.com</footer>
 </div>
 <script>
 'use strict';
-// 21 Sats v9 frontend: thin client. The server deals, escrows and
+// 21 Sats v10 frontend (table at /blackjack, lobby-first home at /): thin client. The server deals, escrows and
 // settles; proof is public at /api/proof for every viewer.
 var CHIP_VALUES = [21,100,500,1000,2100];
 var selectedBet = 100, currency = 'play', S = null, depositHash = null, pollTimer = null;
@@ -1526,6 +1526,555 @@ ensureGuestToken().then(function(){ refresh().then(function(){ loadHistory(); lo
 setInterval(function(){ refresh(); loadChat(); loadProof(); }, 5000);
 setInterval(function(){ loadLeaderboard(); loadPosts(); }, 15000);
 
+</script>
+<script>
+/* HGX Arcade v10 - 100-feature client layer (settings, tools, shortcuts).
+   Shared by lobby and table; each block activates only where its
+   elements exist. Preferences persist in localStorage (hgx_* keys). */
+(function(){
+'use strict';
+function el(id){return document.getElementById(id);}
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k);
+  if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null;}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function api(path,opts){opts=opts||{};opts.headers=opts.headers||{};
+  var code=store('bj_table_code');if(code)opts.headers['X-Table-Code']=code;
+  var sess=store('bj_session');if(sess)opts.headers['Authorization']='Bearer '+sess;
+  var guest=store('bj_guest_token');if(guest)opts.headers['X-Guest-Token']=guest;
+  return fetch(path,opts).then(function(r){return r.json();});}
+
+/* ---- settings: theme / density / font / contrast / motion / sound / sats format */
+var THEMES={orange:'#f7931a',blue:'#38bdf8',green:'#22c55e'};
+function applySettings(){
+  var theme=store('hgx_theme')||'orange';
+  document.documentElement.style.setProperty('--accent',THEMES[theme]||THEMES.orange);
+  document.body.style.fontSize=(store('hgx_font')||'100')+'%';
+  document.body.classList.toggle('hgx-compact',store('hgx_density')==='compact');
+  document.body.classList.toggle('hgx-contrast',store('hgx_contrast')==='1');
+  document.body.classList.toggle('hgx-motion-off',store('hgx_motion')==='off');
+  var st=document.createElement('style');st.id='hgxSettingsCss';
+  st.textContent='.hgx-compact .card,.hgx-compact section{padding:8px!important}'+
+   '.hgx-contrast{filter:contrast(1.25)}'+
+   '.hgx-motion-off *{animation:none!important;transition:none!important}'+
+   '.hgx-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0;font-size:.85em}'+
+   '.hgx-bar button,.hgx-bar select{background:#15151c;color:#f5f1e8;border:1px solid #333;'+
+   'border-radius:8px;padding:5px 10px;cursor:pointer}'+
+   '.hgx-banner{background:#3a2403;border:1px solid var(--accent,#f7931a);border-radius:10px;'+
+   'padding:10px 14px;margin:10px 0}';
+  var old=el('hgxSettingsCss');if(old)old.remove();document.head.appendChild(st);
+}
+window.hgxFmtSats=function(n){
+  var f=store('hgx_satsfmt')||'sats';
+  if(f==='k')return (n/1000).toFixed(n%1000?1:0)+'k sats';
+  if(f==='btc')return (n/1e8).toFixed(8)+' BTC';
+  return Number(n).toLocaleString()+' sats';};
+var audioCtx=null;
+window.hgxBeep=function(freq){
+  if(store('hgx_sound')!=='1')return;
+  try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.frequency.value=freq||660;o.connect(g);g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(.08,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.18);
+    o.start();o.stop(audioCtx.currentTime+.2);}catch(e){}};
+
+function settingsBar(){
+  var bar=document.createElement('div');bar.className='hgx-bar';
+  bar.setAttribute('aria-label','Arcade settings');
+  bar.innerHTML='<span>v10</span>'+
+   '<label>Theme <select id="hgxTheme"><option>orange</option><option>blue</option>'+
+   '<option>green</option></select></label>'+
+   '<label>Density <select id="hgxDensity"><option>comfortable</option><option>compact</option></select></label>'+
+   '<label>Font <select id="hgxFont"><option>90</option><option>100</option><option>115</option><option>130</option></select></label>'+
+   '<label>Sats <select id="hgxSatsFmt"><option value="sats">sats</option><option value="k">k sats</option>'+
+   '<option value="btc">BTC</option></select></label>'+
+   '<button type="button" id="hgxContrast">Contrast</button>'+
+   '<button type="button" id="hgxMotion">Motion</button>'+
+   '<button type="button" id="hgxSound">Sound</button>'+
+   '<button type="button" id="hgxHelp">? Help</button>';
+  var anchor=document.querySelector('header')||document.body.firstChild;
+  anchor.parentNode.insertBefore(bar,anchor.nextSibling);
+  el('hgxTheme').value=store('hgx_theme')||'orange';
+  el('hgxDensity').value=store('hgx_density')||'comfortable';
+  el('hgxFont').value=store('hgx_font')||'100';
+  el('hgxSatsFmt').value=store('hgx_satsfmt')||'sats';
+  el('hgxTheme').onchange=function(){store('hgx_theme',this.value);applySettings();};
+  el('hgxDensity').onchange=function(){store('hgx_density',this.value);applySettings();};
+  el('hgxFont').onchange=function(){store('hgx_font',this.value);applySettings();};
+  el('hgxSatsFmt').onchange=function(){store('hgx_satsfmt',this.value);};
+  el('hgxContrast').onclick=function(){store('hgx_contrast',store('hgx_contrast')==='1'?'0':'1');applySettings();};
+  el('hgxMotion').onclick=function(){store('hgx_motion',store('hgx_motion')==='off'?'on':'off');applySettings();};
+  el('hgxSound').onclick=function(){store('hgx_sound',store('hgx_sound')==='1'?'0':'1');hgxBeep(880);};
+  el('hgxHelp').onclick=helpOverlay;
+}
+function helpOverlay(){
+  var d=document.createElement('div');d.className='hgx-banner';d.id='hgxHelpBox';
+  d.innerHTML='<b>Shortcuts</b> &middot; / search &middot; ? help &middot; H hit &middot; S stand '+
+   '&middot; D double &middot; P split &middot; R rebet &middot; 1-5 chips<br>'+
+   'Chat commands: /tip &lt;name&gt; &lt;sats&gt; &middot; /stats &middot; /help<br>'+
+   'Everything starts with NIP + Bitcoin. Games run off the dealer laptop / local setup. '+
+   'Rake-free: the house takes no cut of player-vs-player, rail or tip sats.'+
+   ' <button type="button" onclick="document.getElementById(\'hgxHelpBox\').remove()">Close</button>';
+  document.body.insertBefore(d,document.body.firstChild);
+}
+document.addEventListener('keydown',function(e){
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+  if(e.key==='?')helpOverlay();
+  if(e.key==='/'&&el('search')){e.preventDefault();el('search').focus();}
+});
+
+/* ---- announcement / maintenance banner + version badge */
+function banner(){
+  api('/api/health').then(function(h){
+    if(h.announcement&&(h.announcement.motd||h.announcement.maintenance)){
+      var d=document.createElement('div');d.className='hgx-banner';
+      d.textContent=(h.announcement.maintenance?'Maintenance mode - viewing, proof and withdrawals stay open. ':'')+
+        (h.announcement.motd||'');
+      document.body.insertBefore(d,document.body.firstChild);}
+  }).catch(function(){});
+}
+
+/* ================= LOBBY ================= */
+function lobby(){
+  if(!el('games'))return;
+  /* sort + favorites filter in toolbar */
+  var toolbar=document.querySelector('.toolbar');
+  if(toolbar){
+    var sort=document.createElement('select');sort.id='hgxSort';
+    sort.setAttribute('aria-label','Sort tables');
+    sort.innerHTML='<option value="default">Sort: Genesis first</option>'+
+      '<option value="seats">Sort: open seats</option>'+
+      '<option value="fresh">Sort: freshest heartbeat</option>'+
+      '<option value="name">Sort: name</option>';
+    toolbar.appendChild(sort);
+    var favBtn=document.createElement('button');favBtn.type='button';
+    favBtn.textContent='★ Favorites';favBtn.id='hgxFavFilter';
+    toolbar.appendChild(favBtn);
+    sort.onchange=function(){store('hgx_sort',sort.value);enhanceCards(true);};
+    favBtn.onclick=function(){
+      var on=store('hgx_favonly')==='1';store('hgx_favonly',on?'0':'1');
+      favBtn.classList.toggle('on',!on);enhanceCards(true);};
+  }
+  /* extra node cells: uptime, fees, block countdown, mempool, sparkline */
+  var grid=el('nodeGrid');
+  if(grid){
+    [['Uptime','hgxUptime'],['Fee estimate','hgxFees'],
+     ['Next block (est.)','hgxCountdown'],['Spectators','hgxSpectators']
+    ].forEach(function(pair){
+      var c=document.createElement('div');c.className='nodecell';
+      c.innerHTML='<div class="l">'+pair[0]+'</div><div class="v" id="'+pair[1]+'">…</div>';
+      grid.appendChild(c);});
+    var link=document.createElement('div');link.className='hint';
+    link.innerHTML='<a href="https://mempool.space" rel="noopener">mempool.space</a> '+
+      '· verify the tip against your own node';
+    grid.parentNode.appendChild(link);
+  }
+  var lastHeight=null,lastHeightAt=Date.now();
+  function nodeExtras(){
+    api('/api/health').then(function(h){
+      if(el('hgxUptime'))el('hgxUptime').textContent=
+        Math.floor((h.uptime_s||0)/60)+' min';
+      if(el('hgxSpectators'))el('hgxSpectators').textContent=h.spectators;
+      var height=h.game&&h.game.block_height;
+      if(height&&height!==lastHeight){lastHeight=height;lastHeightAt=Date.now();}
+      if(el('hgxCountdown')&&lastHeight){
+        var left=Math.max(0,600-Math.floor((Date.now()-lastHeightAt)/1000));
+        el('hgxCountdown').textContent='~'+Math.floor(left/60)+'m '+(left%60)+'s';}
+    }).catch(function(){});
+    api('/api/fees').then(function(f){
+      if(el('hgxFees'))el('hgxFees').textContent=f.available?
+        f.fastest_sat_vb+' sat/vB fast':'n/a (own mempool not answering)';
+    }).catch(function(){});
+  }
+  nodeExtras();setInterval(nodeExtras,30000);
+  /* identicon from npub */
+  var identity=el('identityBox');
+  if(identity){
+    var cv=document.createElement('canvas');cv.width=cv.height=48;
+    cv.title='npub identicon';cv.style.verticalAlign='middle';
+    identity.parentNode.insertBefore(cv,identity);
+    setInterval(function(){
+      var text=identity.textContent||'';var m=text.match(/npub1[0-9a-z]+/);
+      var seed=m?m[0]:'guest';var hash=0;
+      for(var i=0;i<seed.length;i++)hash=(hash*31+seed.charCodeAt(i))>>>0;
+      var ctx=cv.getContext('2d');ctx.fillStyle='#15151c';ctx.fillRect(0,0,48,48);
+      ctx.fillStyle=THEMES[store('hgx_theme')||'orange'];
+      for(var y=0;y<5;y++)for(var x=0;x<3;x++){
+        hash=(hash*1103515245+12345)>>>0;
+        if(hash%2){ctx.fillRect(x*9+2,y*9+2,8,8);ctx.fillRect((4-x)*9+2,y*9+2,8,8);}}
+    },3000);
+  }
+  /* player-count sparkline + recently played + changelog + QR panel */
+  var panel=document.createElement('section');panel.className='panel';
+  panel.innerHTML='<h2>Arcade tools</h2>'+
+   '<div>Players seated history <canvas id="hgxSpark" width="220" height="36"></canvas></div>'+
+   '<div id="hgxRecent"></div>'+
+   '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px">'+
+   '<figure><img alt="QR: this lobby" width="132" height="132" src="/api/qr.svg?text='+
+     encodeURIComponent(location.origin+'/')+'"><figcaption>Join this lobby</figcaption></figure>'+
+   '<figure><img alt="QR: Genesis onion" width="132" height="132" src="/api/qr.svg?text='+
+     encodeURIComponent('http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion/blackjack')+
+     '"><figcaption>Genesis Table (Tor)</figcaption></figure></div>'+
+   '<details><summary>Changelog</summary><div id="hgxChangelog">Loading…</div></details>'+
+   '<div id="hgxFollow"></div>';
+  var host=el('host');if(host)host.parentNode.insertBefore(panel,host);
+  api('/api/changelog').then(function(r){
+    el('hgxChangelog').innerHTML=r.changelog.map(function(c){
+      return '<div><b>v'+c.version+'</b> '+esc(c.name)+' - '+esc(c.notes)+'</div>';
+    }).join('');}).catch(function(){});
+  function recent(){
+    var list=[];try{list=JSON.parse(store('hgx_recent')||'[]');}catch(e){}
+    el('hgxRecent').innerHTML=list.length?'<b>Recently played:</b> '+
+      list.map(function(r){return '<a href="'+esc(r.url)+'">'+esc(r.name)+'</a>';}).join(' · '):'';
+    var follows=[];try{follows=JSON.parse(store('hgx_follows')||'[]');}catch(e){}
+    el('hgxFollow').innerHTML=follows.length?'<b>Following:</b> '+follows.map(esc).join(', '):'';
+  }
+  recent();
+  setInterval(function(){
+    var seated=parseInt((el('stSeated')||{}).textContent||'0',10)||0;
+    var hist=[];try{hist=JSON.parse(store('hgx_spark')||'[]');}catch(e){}
+    hist.push(seated);hist=hist.slice(-40);store('hgx_spark',JSON.stringify(hist));
+    var cv=el('hgxSpark');if(!cv)return;var ctx=cv.getContext('2d');
+    ctx.clearRect(0,0,220,36);ctx.strokeStyle=THEMES[store('hgx_theme')||'orange'];
+    ctx.beginPath();var max=Math.max.apply(null,hist.concat([1]));
+    hist.forEach(function(v,i){var x=i*(220/Math.max(1,hist.length-1));
+      var y=34-(v/max)*30;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+  },10000);
+  /* card enhancements: favorite star, copy link, ping, recent tracking */
+  window.enhanceCards=function(){
+    var cards=Array.prototype.slice.call(el('games').children);
+    var favs=[];try{favs=JSON.parse(store('hgx_favs')||'[]');}catch(e){}
+    cards.forEach(function(card){
+      var join=card.querySelector('a.join');if(!join)return;
+      var url=join.getAttribute('href');
+      if(store('hgx_favonly')==='1'&&favs.indexOf(url)<0){card.style.display='none';}
+      else card.style.display='';
+      if(card.querySelector('.hgx-card-tools'))return;
+      var tools=document.createElement('div');tools.className='hgx-bar hgx-card-tools';
+      var star=document.createElement('button');star.type='button';
+      star.textContent=favs.indexOf(url)>=0?'★ Favorited':'☆ Favorite';
+      star.onclick=function(){
+        var f=[];try{f=JSON.parse(store('hgx_favs')||'[]');}catch(e){}
+        var i=f.indexOf(url);if(i>=0)f.splice(i,1);else f.push(url);
+        store('hgx_favs',JSON.stringify(f));star.textContent=i>=0?'☆ Favorite':'★ Favorited';};
+      var copy=document.createElement('button');copy.type='button';copy.textContent='Copy join link';
+      copy.onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(
+        new URL(url,location.origin).href);copy.textContent='Copied';};
+      var ping=document.createElement('button');ping.type='button';ping.textContent='Ping';
+      ping.onclick=function(){
+        var t0=performance.now();
+        fetch(new URL('/api/health',new URL(url,location.origin)).href)
+          .then(function(){ping.textContent=Math.round(performance.now()-t0)+' ms';})
+          .catch(function(){ping.textContent='unreachable';});};
+      tools.appendChild(star);tools.appendChild(copy);tools.appendChild(ping);
+      card.appendChild(tools);
+      join.addEventListener('click',function(){
+        var list=[];try{list=JSON.parse(store('hgx_recent')||'[]');}catch(e){}
+        list=list.filter(function(r){return r.url!==url;});
+        list.unshift({url:url,name:(card.querySelector('h3')||{}).textContent||url});
+        store('hgx_recent',JSON.stringify(list.slice(0,5)));});
+    });
+    var mode=store('hgx_sort')||'default';
+    if(mode!=='default'){
+      cards.sort(function(a,b){
+        if(mode==='name')return a.textContent.localeCompare(b.textContent);
+        if(mode==='seats'){
+          var sa=parseInt((a.textContent.match(/(\d+) seats? open/)||[0,0])[1],10);
+          var sb=parseInt((b.textContent.match(/(\d+) seats? open/)||[0,0])[1],10);
+          return sb-sa;}
+        return 0;});
+      cards.forEach(function(c){el('games').appendChild(c);});
+    }
+  };
+  new MutationObserver(function(){enhanceCards();})
+    .observe(el('games'),{childList:true});
+  enhanceCards();
+}
+
+/* ================= TABLE ================= */
+function table(){
+  if(!el('tab-rail'))return;
+  /* rake-free + spectator badges */
+  var sub=el('gameSub');
+  if(sub)sub.innerHTML+=' · <span title="No rake: house takes no cut">rake-free</span>'+
+    ' · <span id="hgxSpectators">spectators …</span>'+
+    ' · <span id="hgxTimers"></span>';
+  /* tools tab */
+  var tabs=document.querySelector('.tabs')||document.querySelector('[role="tablist"]');
+  if(tabs){
+    var btn=document.createElement('button');btn.type='button';
+    btn.setAttribute('role','tab');btn.setAttribute('data-tab','tools');
+    btn.textContent='Arcade tools';tabs.appendChild(btn);
+    btn.onclick=function(){
+      Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'),
+        function(x){x.classList.toggle('on',x===btn);});
+      Array.prototype.forEach.call(document.querySelectorAll('.tabpage'),
+        function(pg){pg.classList.toggle('on',pg.id==='tab-tools');});
+      loadTools();};
+  }
+  var page=document.createElement('section');page.className='tabpage';page.id='tab-tools';
+  page.innerHTML=
+   '<h3>Strategy + odds</h3><div class="hgx-bar">'+
+   '<label>Your cards <input id="hgxCards" value="A,7" size="8"></label>'+
+   '<label>Dealer up <input id="hgxUp" value="9" size="3"></label>'+
+   '<button type="button" id="hgxStrategyBtn">Hint</button>'+
+   '<span id="hgxStrategy"></span></div>'+
+   '<div id="hgxStrength"></div>'+
+   '<p>Side bets: Perfect Pairs pays 25:1 (pair) / 12:1 (mixed) / 6:1 (colored) '+
+   'per table rules; 21+3 pays 30:1 trips, 40:1 straight flush, 100:1 suited trips. '+
+   'Insurance EV is shown with the hint - usually negative.</p>'+
+   '<h3>Session</h3><div id="hgxPnl"></div>'+
+   '<div class="hgx-bar"><label>Goal sats <input id="hgxGoal" type="number" size="7"></label>'+
+   '<label>Stop-loss <input id="hgxStop" type="number" size="7"></label>'+
+   '<button type="button" id="hgxGoalBtn">Set alerts</button>'+
+   '<label><input type="checkbox" id="hgxAutoRebet"> auto-rebet</label>'+
+   '<label>Chip preset <select id="hgxChipPreset"><option>21</option><option>100</option>'+
+   '<option>500</option><option>1000</option><option>2100</option></select></label>'+
+   '<button type="button" id="hgxLadderUp">Bet x2</button>'+
+   '<button type="button" id="hgxLadderDown">Bet /2</button></div>'+
+   '<div id="hgxCount">Hi-Lo count: …</div>'+
+   '<h3>Achievements · challenge · tournament · ELO</h3><div id="hgxMeta">Loading…</div>'+
+   '<h3>Exports + proof</h3><div class="hgx-bar">'+
+   '<a href="/api/export/history?format=csv">Hands CSV</a>'+
+   '<a href="/api/export/history">Hands JSON</a>'+
+   '<a href="/api/export/payments?format=csv">Payments CSV</a>'+
+   '<button type="button" id="hgxProofBundle">Proof bundle</button>'+
+   '<button type="button" id="hgxReplay">Replay last hand</button></div>'+
+   '<div id="hgxReplayBox"></div>'+
+   '<h3>Notes + address book (local only)</h3>'+
+   '<textarea id="hgxNotes" rows="3" style="width:100%" placeholder="Private notes"></textarea>'+
+   '<div class="hgx-bar"><input id="hgxAddrName" placeholder="label" size="10">'+
+   '<input id="hgxAddrVal" placeholder="Lightning address / invoice" size="28">'+
+   '<button type="button" id="hgxAddrAdd">Save address</button>'+
+   '<span id="hgxAddrList"></span></div>'+
+   '<h3>Dealer: announcement / maintenance / tournament / AFK</h3>'+
+   '<div class="hgx-bar"><input id="hgxMotd" placeholder="MOTD" size="24">'+
+   '<button type="button" id="hgxMotdBtn">Set MOTD</button>'+
+   '<button type="button" id="hgxMaintBtn">Toggle maintenance</button>'+
+   '<input id="hgxTourneyMin" type="number" value="30" size="4">'+
+   '<button type="button" id="hgxTourneyBtn">Start tournament (min)</button>'+
+   '<input id="hgxAfk" type="number" value="120" size="4">'+
+   '<button type="button" id="hgxAfkBtn">Set AFK seconds</button></div>';
+  var dealer=el('tab-dealer');
+  dealer.parentNode.insertBefore(page,dealer.nextSibling);
+  el('hgxNotes').value=store('hgx_notes')||'';
+  el('hgxNotes').oninput=function(){store('hgx_notes',this.value);};
+  function addrList(){
+    var book=[];try{book=JSON.parse(store('hgx_addrbook')||'[]');}catch(e){}
+    el('hgxAddrList').innerHTML=book.map(function(a,i){
+      return '<button type="button" data-addr="'+i+'">'+esc(a.name)+'</button>';}).join(' ');
+    Array.prototype.forEach.call(el('hgxAddrList').querySelectorAll('[data-addr]'),
+      function(b){b.onclick=function(){
+        var inv=el('fedWithdrawInvoice');if(inv)inv.value=book[+b.getAttribute('data-addr')].value;};});
+  }
+  addrList();
+  el('hgxAddrAdd').onclick=function(){
+    var book=[];try{book=JSON.parse(store('hgx_addrbook')||'[]');}catch(e){}
+    book.push({name:el('hgxAddrName').value||'address',value:el('hgxAddrVal').value});
+    store('hgx_addrbook',JSON.stringify(book));addrList();};
+  el('hgxStrategyBtn').onclick=function(){
+    api('/api/strategy?cards='+encodeURIComponent(el('hgxCards').value)+
+        '&dealer='+encodeURIComponent(el('hgxUp').value)).then(function(r){
+      el('hgxStrategy').innerHTML='<b>'+esc(r.action.toUpperCase())+'</b> - '+esc(r.why)+
+        ' · dealer bust '+(r.dealer_bust_probability*100).toFixed(1)+'%'+
+        ' · insurance EV '+r.insurance_ev_per_sat+'/sat';
+      el('hgxStrength').innerHTML='Hand strength <progress max="1" value="'+
+        r.hand_strength+'"></progress> '+Math.round(r.hand_strength*100)+'%';
+    }).catch(function(e){el('hgxStrategy').textContent='hint unavailable';});};
+  el('hgxGoalBtn').onclick=function(){
+    store('hgx_goal',el('hgxGoal').value);store('hgx_stop',el('hgxStop').value);
+    alert('Bankroll alerts set');};
+  el('hgxAutoRebet').checked=store('hgx_autorebet')==='1';
+  el('hgxAutoRebet').onchange=function(){store('hgx_autorebet',this.checked?'1':'0');};
+  function ladder(mult){
+    var input=document.querySelector('#betAmount,#bet,#customBet');
+    if(input){input.value=Math.max(21,Math.round((+input.value||21)*mult));}
+  }
+  el('hgxLadderUp').onclick=function(){ladder(2);};
+  el('hgxLadderDown').onclick=function(){ladder(0.5);};
+  el('hgxChipPreset').onchange=function(){
+    var input=document.querySelector('#betAmount,#bet,#customBet');
+    if(input)input.value=this.value;};
+  el('hgxProofBundle').onclick=function(){
+    Promise.all([api('/api/proof'),api('/api/proof/hands?limit=100'),
+                 api('/api/proof/payments?limit=100'),
+                 api('/api/proof/verify-chain')]).then(function(parts){
+      var blob=new Blob([JSON.stringify({exported:new Date().toISOString(),
+        proof:parts[0],hands:parts[1],payments:parts[2],chains:parts[3]},null,2)],
+        {type:'application/json'});
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+      a.download='21sats-proof-bundle.json';a.click();});};
+  el('hgxReplay').onclick=function(){
+    api('/api/history').then(function(r){
+      var hands=r.hands||r.history||[];
+      el('hgxReplayBox').textContent=hands.length?
+        'Last hand: '+JSON.stringify(hands[0]).slice(0,300):'No hands yet';})
+    .catch(function(){el('hgxReplayBox').textContent='history unavailable';});};
+  function dealerPost(body){
+    var headers={'Content-Type':'application/json'};
+    var tok=el('dealerToken');if(tok&&tok.value)headers['X-Dealer-Token']=tok.value;
+    return fetch('/api/dealer/announce',{method:'POST',headers:headers,
+      body:JSON.stringify(body)}).then(function(r){return r.json();})
+      .then(function(r){alert(JSON.stringify(r).slice(0,200));});}
+  el('hgxMotdBtn').onclick=function(){dealerPost({motd:el('hgxMotd').value});};
+  el('hgxMaintBtn').onclick=function(){
+    api('/api/health').then(function(h){
+      dealerPost({maintenance:!(h.announcement&&h.announcement.maintenance)});});};
+  el('hgxTourneyBtn').onclick=function(){
+    dealerPost({tournament_minutes:+el('hgxTourneyMin').value||30});};
+  el('hgxAfkBtn').onclick=function(){dealerPost({afk_seconds:+el('hgxAfk').value||0});};
+  window.loadTools=function(){
+    Promise.all([api('/api/achievements'),api('/api/challenge'),
+                 api('/api/tournament'),api('/api/elo'),
+                 api('/api/export/history')]).then(function(p){
+      var ach=p[0],ch=p[1],to=p[2],elo=p[3],hist=p[4].records||[];
+      el('hgxMeta').innerHTML=
+       '<b>Achievements</b> '+ach.unlocked+'/'+ach.total+': '+
+       ach.achievements.map(function(a){
+         return (a.unlocked?'★ ':'☆ ')+esc(a.name);}).join(' · ')+
+       '<br><b>Challenge</b> (block-seeded): '+esc(ch.label)+' - '+
+       ch.progress+'/'+ch.target+(ch.complete?' ✓ complete':'')+
+       '<br><b>Tournament</b>: '+(to.tournament.active?
+         esc(to.tournament.name)+' · '+to.tournament.seconds_left+'s left · '+
+         to.standings.map(function(s){return esc(s.player)+' '+s.net;}).join(', ')
+         :'none running')+
+       '<br><b>ELO</b>: '+elo.ratings.slice(0,5).map(function(r){
+         return esc(r.player)+' '+r.elo+' ('+esc(r.title)+')';}).join(' · ');
+      var cum=0,points=hist.map(function(h,i){cum+=h.net;
+        return (i*8)+','+(40-Math.max(-38,Math.min(38,cum/50)));}).join(' ');
+      el('hgxPnl').innerHTML='Session P&amp;L ('+hist.length+' hands, net '+
+       hgxFmtSats(cum)+')<br><svg width="320" height="80" style="background:#101016">'+
+       '<polyline fill="none" stroke="'+THEMES[store('hgx_theme')||'orange']+
+       '" points="'+points+'"/></svg>';
+      var goal=+store('hgx_goal')||0,stop=+store('hgx_stop')||0;
+      if(goal&&cum>=goal)alert('Bankroll goal reached: '+cum+' sats');
+      if(stop&&cum<=-stop)alert('Stop-loss hit: '+cum+' sats');
+    }).catch(function(){el('hgxMeta').textContent='tools data unavailable';});
+  };
+  /* count tracker + timers + spectators from state polls */
+  var seenCards={},runningCount=0,phaseSince=Date.now(),lastPhase='';
+  setInterval(function(){
+    api('/api/state').then(function(st){
+      if(el('hgxSpectators'))el('hgxSpectators').textContent=
+        'spectators '+(st.spectators==null?'…':st.spectators);
+      if(st.phase!==lastPhase){lastPhase=st.phase;phaseSince=Date.now();
+        if(st.phase==='betting'&&store('hgx_autorebet')==='1')hgxBeep(520);}
+      var secs=Math.floor((Date.now()-phaseSince)/1000);
+      if(el('hgxTimers'))el('hgxTimers').textContent=
+        st.phase+' · '+secs+'s'+(st.phase==='betting'?' (seat window)':' (turn)');
+      var cards=[];
+      (st.seats||[]).forEach(function(seat){
+        (seat.hands||[]).forEach(function(h){cards=cards.concat(h.cards||[]);});});
+      if(st.dealer)cards=cards.concat(st.dealer.cards||st.dealer.hand||[]);
+      var key=cards.map(function(c){return c.rank+c.suit;}).join('|');
+      if(key&&!seenCards[key]){seenCards[key]=1;runningCount=0;
+        cards.forEach(function(c){
+          var v=c.rank==='A'||'KQJ'.indexOf(c.rank)>=0||c.rank==='10'?-1:
+            (+c.rank>=2&&+c.rank<=6?1:0);runningCount+=v;});
+        if(el('hgxCount'))el('hgxCount').textContent=
+          'Hi-Lo running count (visible cards): '+runningCount;}
+    }).catch(function(){});
+  },4000);
+  /* deposit + tip presets, invoice QR, flex templates */
+  var dep=el('depositAmount');
+  if(dep){var bar=document.createElement('div');bar.className='hgx-bar';
+    [210,1000,5000,21000].forEach(function(v){
+      var b=document.createElement('button');b.type='button';b.textContent=v;
+      b.onclick=function(){dep.value=v;};bar.appendChild(b);});
+    dep.parentNode.insertBefore(bar,dep.nextSibling);}
+  new MutationObserver(function(){
+    var box=el('depositBox');
+    if(box&&!box.querySelector('.hgx-qr')){
+      var m=box.textContent.match(/lnbc[0-9a-z]+/i);
+      if(m){var img=document.createElement('img');img.className='hgx-qr';
+        img.alt='Invoice QR';img.width=img.height=160;
+        img.src='/api/qr.svg?text='+encodeURIComponent(m[0]);
+        box.appendChild(img);}}
+  }).observe(document.body,{childList:true,subtree:true});
+  /* chat emotes, commands, mute */
+  var chatInput=el('chatInput'),chatBtn=el('chatBtn');
+  if(chatInput){
+    var emotes=document.createElement('div');emotes.className='hgx-bar';
+    ['⚡','🔥','🐋','🧊','🎲','₿'].forEach(function(e){
+      var b=document.createElement('button');b.type='button';b.textContent=e;
+      b.onclick=function(){chatInput.value+=e;chatInput.focus();};
+      emotes.appendChild(b);});
+    var muteBtn=document.createElement('button');muteBtn.type='button';
+    muteBtn.textContent='Mute name…';
+    muteBtn.onclick=function(){
+      var name=prompt('Mute which player name?');if(!name)return;
+      var muted=[];try{muted=JSON.parse(store('hgx_muted')||'[]');}catch(e){}
+      muted.push(name);store('hgx_muted',JSON.stringify(muted));};
+    emotes.appendChild(muteBtn);
+    chatInput.parentNode.insertBefore(emotes,chatInput);
+    if(chatBtn)chatBtn.addEventListener('click',function(ev){
+      var text=chatInput.value.trim();
+      if(text.indexOf('/tip ')===0){ev.preventDefault();ev.stopImmediatePropagation();
+        var parts=text.split(/\s+/);
+        alert('Use the Tips tab to tip '+parts[1]+' '+parts[2]+' sats - '+
+          'amounts are confirmed there, never from chat alone.');
+        chatInput.value='';}
+      else if(text==='/stats'){ev.preventDefault();ev.stopImmediatePropagation();
+        chatInput.value='';loadTools();
+        document.querySelector('[data-tab="tools"]').click();}
+      else if(text==='/help'){ev.preventDefault();ev.stopImmediatePropagation();
+        chatInput.value='';helpOverlay();}
+    },true);
+    var chatBox=el('chatBox');
+    if(chatBox)new MutationObserver(function(){
+      var muted=[];try{muted=JSON.parse(store('hgx_muted')||'[]');}catch(e){}
+      Array.prototype.forEach.call(chatBox.children,function(row){
+        row.style.display=muted.some(function(n){
+          return row.textContent.indexOf(n)===0;})?'none':'';});
+    }).observe(chatBox,{childList:true});
+  }
+  /* reactions + follow + flex templates on social feed */
+  var social=el('tab-social');
+  if(social){
+    var tpl=document.createElement('div');tpl.className='hgx-bar';
+    tpl.innerHTML='<span>Flex templates:</span>';
+    ['Block {height} paid me {net} sats ⚡ #21sats',
+     'Dealer stood, I collected {net} sats 🧊 #bitcoin',
+     '{net} sats on the Genesis Table 🎲 #nostr'].forEach(function(t){
+      var b=document.createElement('button');b.type='button';
+      b.textContent=t.slice(0,24)+'…';
+      b.onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(t);
+        b.textContent='Copied template';};
+      tpl.appendChild(b);});
+    social.insertBefore(tpl,social.firstChild);
+    new MutationObserver(function(){
+      Array.prototype.forEach.call(social.querySelectorAll('[data-post],.post'),
+        function(post){
+          if(post.querySelector('.hgx-reactions'))return;
+          var id=post.getAttribute('data-post');if(!id)return;
+          var row=document.createElement('div');row.className='hgx-bar hgx-reactions';
+          ['⚡','🔥','🐋','🧊'].forEach(function(e){
+            var b=document.createElement('button');b.type='button';b.textContent=e;
+            b.onclick=function(){
+              fetch('/api/posts/'+id+'/react',{method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({emoji:e})}).then(function(){hgxBeep(740);});};
+            row.appendChild(b);});
+          post.appendChild(row);});
+    }).observe(social,{childList:true,subtree:true});
+  }
+  /* keyboard play shortcuts */
+  document.addEventListener('keydown',function(e){
+    if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+    var map={h:'hit',s:'stand',d:'double',p:'split'};
+    var action=map[e.key.toLowerCase()];
+    if(action){var b=document.querySelector('[data-action="'+action+'"]');
+      if(b)b.click();}
+    if(e.key.toLowerCase()==='r'){var rb=el('rebetBtn');if(rb)rb.click();}
+  });
+  /* PWA service worker */
+  if('serviceWorker' in navigator)
+    navigator.serviceWorker.register('/sw.js').catch(function(){});
+}
+
+applySettings();settingsBar();banner();lobby();table();
+})();
 </script>
 </body>
 </html>

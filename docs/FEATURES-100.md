@@ -1,0 +1,154 @@
+# HGX Arcade - 100 features (v10)
+
+Every entry below is **live** and implemented - server API and/or
+client UI, stdlib only, Bitcoin/sats only. The same registry is
+served at `GET /api/features` (`registry`, `registry_count`); a test
+asserts the count is exactly 100 and every entry is marked live.
+Feature parity (anyone/invite, guest/NIP-07, play/real, local/world,
+lobby/table) is in the same response as the parity matrix.
+
+## Lobby
+
+| # | Feature | Where |
+|---|---|---|
+| 1 | Table search | lobby toolbar |
+| 2 | Sort tables (seats/freshest/name) | lobby toolbar |
+| 3 | Filter public/private/open seats | lobby toolbar |
+| 4 | Filter by game (catalog-driven) | lobby toolbar |
+| 5 | Favorite tables (star, persisted) | lobby cards |
+| 6 | Recently played tables | lobby |
+| 7 | Table ping / latency check | lobby cards |
+| 8 | Table uptime badge | lobby node strip |
+| 9 | Player-count sparkline | lobby stats |
+| 10 | Copy join link | lobby cards |
+| 11 | Copy invite code | dealer panel |
+| 12 | QR code for table join URL | lobby + /api/qr.svg |
+| 13 | QR code for onion address | lobby Genesis panel |
+## Table
+
+| # | Feature | Where |
+|---|---|---|
+| 14 | QR code for Lightning invoice | cashier |
+## Lobby
+
+| # | Feature | Where |
+|---|---|---|
+| 15 | Sats formatting (sats / k sats / BTC) | lobby + table toggle |
+| 16 | Theme picker orange/blue/green | lobby + table |
+| 17 | Compact/comfortable density | lobby + table |
+| 18 | Reduced-motion toggle | lobby + table |
+## Table
+
+| # | Feature | Where |
+|---|---|---|
+| 19 | Sound toggle with synth sounds | table |
+| 20 | Keyboard shortcuts | lobby + table |
+## Lobby
+
+| # | Feature | Where |
+|---|---|---|
+| 21 | Help overlay (?) | lobby + table |
+| 22 | Changelog viewer | lobby + /api/changelog |
+| 23 | Version badge | lobby + table header |
+| 24 | Node health widgets | lobby step 2 |
+| 25 | Next-block countdown estimate | lobby node strip |
+| 26 | Fee estimate from own mempool (honest n/a) | /api/fees + lobby |
+| 27 | Mempool explorer link | lobby node strip |
+| 28 | Nostr relay status | lobby step 2 |
+| 29 | npub identicon avatar | lobby identity |
+| 30 | Player profile card | lobby identity + table |
+| 31 | Follow players (local list) | lobby + standings |
+## Table
+
+| # | Feature | Where |
+|---|---|---|
+| 32 | Block/mute chat players (local) | table chat |
+| 33 | Chat emotes | table chat |
+| 34 | Chat commands /tip /stats /help | table chat |
+## Lobby
+
+| # | Feature | Where |
+|---|---|---|
+| 35 | Dealer announcement / MOTD banner | lobby + table |
+## Platform
+
+| # | Feature | Where |
+|---|---|---|
+| 36 | Maintenance mode (view/proof/withdraw stay open) | dealer panel |
+## Table
+
+| # | Feature | Where |
+|---|---|---|
+| 37 | Basic-strategy hint engine | table tools + /api/strategy |
+| 38 | Odds calculator | table tools |
+| 39 | Hand history export CSV/JSON | /api/export/history |
+| 40 | Replay last hand | table tools |
+| 41 | Insurance EV calculator | /api/strategy + table |
+| 42 | Hi-Lo count tracker display | table tools |
+| 43 | Session P&L graph (SVG) | table tools |
+| 44 | Bankroll goal / stop-loss alerts | table tools |
+| 45 | Auto-rebet configuration | table tools |
+| 46 | Chip presets | table betting |
+| 47 | Bet ladder (double/halve) | table betting |
+| 48 | Quick double/split shortcuts | table keys D/P |
+| 49 | Hand strength meter | table tools |
+| 50 | Dealer bust probability | /api/strategy + table |
+| 51 | Side-bet odds panel | table tools |
+| 52 | Achievements/badges engine | /api/achievements + table |
+| 53 | Daily block-seeded challenge | /api/challenge + table |
+| 54 | Tournament mode (timed leaderboard) | /api/tournament + dealer |
+| 55 | Private per-player notes (local) | table tools |
+| 56 | Spectator count | table header + state |
+| 57 | Seat reservation timer display | table |
+| 58 | Turn timer display | table |
+| 59 | AFK kick configuration (dealer) | dealer panel |
+| 60 | Rake-free badge | table header |
+| 61 | In-page fairness verifier | proof tab |
+| 62 | Entropy contribution UI | proof tab |
+| 63 | Proof bundle download | proof tab |
+| 64 | Payment history export | /api/export/payments |
+| 65 | Deposit presets | cashier |
+| 66 | Withdraw address book (local) | cashier |
+| 67 | Tip presets | tips tab |
+| 68 | Weekly tip leaderboard | wall of fame |
+| 69 | Flex post templates | social tab |
+| 70 | Share card themes | /api/flex/<id>/card.svg?theme= |
+| 71 | Comment/post reactions beyond like | /api/posts/<id>/react |
+| 72 | Pinned flex (dealer) | /api/dealer/pin |
+| 73 | Player titles from standings/ELO | /api/elo + standings |
+| 74 | Season standings (90 days) | /api/standings?window=season |
+| 75 | ELO rating | /api/elo + table |
+| 76 | Win-rate badges | standings |
+## Platform
+
+| # | Feature | Where |
+|---|---|---|
+| 77 | Feature registry (100 live entries) | /api/features |
+| 78 | Game plugin manifest schema | /api/plugins/schema |
+| 79 | Game SDK documentation | docs/SDK.md |
+| 80 | Health dashboard page | /status |
+| 81 | Metrics endpoint | /api/metrics |
+| 82 | Dealer audit log | /api/dealer/audit |
+| 83 | Database backup export (dealer) | /api/dealer/backup |
+| 84 | Config export, secrets redacted (dealer) | /api/dealer/config |
+| 85 | i18n strings file/endpoint | /api/i18n/en |
+| 86 | Accessibility: ARIA, contrast, font size | lobby + table |
+| 87 | PWA manifest + installable | /manifest.webmanifest |
+| 88 | Offline play page + service worker | /offline + /sw.js |
+| 89 | SVG favicon | /favicon.svg |
+| 90 | OpenGraph/Twitter meta | lobby + table head |
+| 91 | Sitemap + robots.txt | /sitemap.xml /robots.txt |
+| 92 | Security headers (CSP/nosniff/frame) | every response |
+| 93 | Rate-limit headers | API responses |
+| 94 | Request IDs | X-Request-Id header |
+| 95 | Structured JSON request logs | server log |
+| 96 | Games catalog API (catalog-driven lobby) | /api/games |
+| 97 | Feature parity matrix, all settings | /api/features |
+| 98 | Stdlib QR encoder (byte mode, ECC M) | server/qr.py |
+| 99 | Platform spec: add a future game | docs/PLATFORM.md |
+| 100 | Embeddable health badge (block height SVG) | /badge.svg |
+
+Honest gates: real sats need dealer Core+LND PASS +
+liquidity; fee estimate is n/a when the dealer mempool does not
+answer; fedi guardians are trusted NIP-07 npubs; maintenance mode
+keeps viewing, proof and withdrawals open.

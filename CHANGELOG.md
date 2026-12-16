@@ -1,5 +1,23 @@
 # Changelog
 
+## v10.0.0 — 2026-12-16
+
+HGX Arcade platform release. GitHub is the star of the show.
+
+- **Lobby-first:** `/` is the HGX Arcade games lobby (identity NIP-07
+  first, dealer node status, games catalog, hosted tables);
+  blackjack at `/blackjack`. Catalog-driven: adding a game is data.
+- **Branding:** HGX Arcade (games division of HGX Engineering);
+  website in `website/` for GitHub Pages; everything links GitHub.
+- **Feature parity:** every feature in ALL settings, live matrix at
+  `GET /api/features`.
+- **100 live features:** registry + docs/FEATURES-100.md — strategy
+  hints, achievements, ELO, tournaments, QR codes, exports, audit
+  log, backups, PWA/offline, security headers, structured logs.
+- **GitHub complete:** CI + Pages workflows, issue/PR templates,
+  docs index, TESTING.md, fresh-clone boot verified.
+- 87 tests (68 + 19).
+
 ## v9.0.0 — 2026-12-16
 
 Lobby + Genesis Table + advanced Bitcoin GUI.

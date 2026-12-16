@@ -96,3 +96,31 @@ Errors are `{error: "..."}` with HTTP 400 (bad request), 401 (access code
 required), or 500. Amounts are integer sats throughout.
 
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## v10 platform endpoints
+
+| Endpoint | What |
+|---|---|
+| `GET /` `/lobby` | HGX Arcade games lobby |
+| `GET /blackjack` `/table` | blackjack table |
+| `GET /api/games` | games catalog (live + coming soon, hosted counts) |
+| `GET /api/features` | feature-parity matrix + 100-feature registry |
+| `GET /api/strategy?cards=A,7&dealer=9` | basic-strategy hint, dealer bust %, insurance EV |
+| `GET /api/achievements` | badges for the current identity |
+| `GET /api/elo` | ELO ratings + player titles |
+| `GET /api/challenge` | daily block-seeded challenge + progress |
+| `GET /api/tournament` | tournament standings snapshot |
+| `GET /api/metrics` `/status` | metrics JSON / health dashboard |
+| `GET /api/fees` | fee estimate from dealer mempool (honest n/a) |
+| `GET /api/qr.svg?text=` | QR code SVG (stdlib encoder, ECC M) |
+| `GET /api/export/history` `/api/export/payments` | CSV/JSON exports |
+| `GET /api/changelog` `/api/i18n/en` `/api/plugins/schema` | changelog, strings, plugin manifest schema |
+| `GET /manifest.webmanifest` `/sw.js` `/offline` `/favicon.svg` `/badge.svg` `/robots.txt` `/sitemap.xml` | PWA + platform files |
+| `POST /api/posts/<id>/react` | post reactions |
+| `POST /api/dealer/announce` | MOTD / maintenance / tournament / AFK (dealer) |
+| `POST /api/dealer/pin` | pin a flex (dealer) |
+| `GET /api/dealer/audit` `/api/dealer/config` `/api/dealer/backup` | audit log, redacted config, DB backup (dealer) |
+
+Every response carries `X-Request-Id`, security headers (CSP,
+nosniff, frame options) and rate-limit headers. Request logs are
+structured JSON lines.

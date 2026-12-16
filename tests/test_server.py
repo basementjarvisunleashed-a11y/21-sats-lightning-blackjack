@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration tests for 21 Sats Blackjack v9 (mock LNbits)."""
+"""Integration tests for 21 Sats Blackjack v10 (mock LNbits)."""
 import json
 import os
 import random
@@ -158,9 +158,15 @@ class BlackjackV2Test(unittest.TestCase):
         self.assertEqual(status, 400)
 
     def test_frontend_served(self):
+        # v10 lobby-first: root is games lobby, table at /blackjack
         with urllib.request.urlopen(BASE + "/", timeout=10) as r:
+            lobby = r.read().decode()
+        self.assertIn("HGX Arcade", lobby)
+        self.assertIn("Log in with Nostr (NIP-07)", lobby)
+        with urllib.request.urlopen(BASE + "/blackjack", timeout=10) as r:
             html = r.read().decode()
         self.assertIn("Lightning Blackjack", html)
+        self.assertIn("HGX Arcade", html)
         self.assertIn("Private table", html)
         self.assertIn("basementjarvisu", html)
 
@@ -261,7 +267,7 @@ class BlackjackV2Test(unittest.TestCase):
         _, ph = api("/api/history", token=p2)
         self.assertEqual(gh["hands"][0]["net"], guest_seat["net"])
         self.assertEqual(ph["hands"][0]["net"], p2_seat["net"])
-        self.assertEqual(s["version"], 9)
+        self.assertEqual(s["version"], 10)
 
     def test_v3_seat_limit(self):
         api("/api/faucet", {})
@@ -320,9 +326,9 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v4_flex_comments_likes_standings(self):
         # health/state version + social config
         _, h = api("/api/health")
-        self.assertEqual(h["version"], 9)
+        self.assertEqual(h["version"], 10)
         _, st = api("/api/state")
-        self.assertEqual(st["version"], 9)
+        self.assertEqual(st["version"], 10)
         self.assertIn("table_name", st["social"])
         self.assertTrue(st["social"]["x_handle"].startswith("@"))
         # settle a hand, flex it
@@ -408,7 +414,7 @@ class BlackjackV2Test(unittest.TestCase):
             self.play_hand()
         status, s = api("/api/seat", {"bet": 100, "currency": "play"}, seated)
         self.assertEqual(status, 200, s)
-        self.assertEqual(s["version"], 9)
+        self.assertEqual(s["version"], 10)
         self.assertTrue(s["rail"]["open"])
         self.assertEqual(s["rail"]["odds"]["blackjack"], 9.0)
         _, guest_before = api("/api/state")
@@ -474,7 +480,7 @@ class BlackjackV2Test(unittest.TestCase):
         self.assertEqual(g["balances"]["play"], 21000)
         status, st = api("/api/state", guest_token=gt)
         self.assertTrue(st["player"]["guest_token_identity"])
-        self.assertEqual(st["version"], 9)
+        self.assertEqual(st["version"], 10)
         # seat the shared guest, tip them from the token guest
         status, s = api("/api/seat", {"bet": 100, "currency": "play"})
         if status != 200:  # table busy from earlier test: settle/clear first
@@ -552,7 +558,7 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v7_proof_public_endpoints(self):
         import hashlib as hl
         status, s = api("/api/state")
-        self.assertEqual(s["version"], 9)
+        self.assertEqual(s["version"], 10)
         self.assertTrue(s["game"]["name"].startswith("Block 980,429"), s["game"])
         self.assertEqual(len(s["shoe"]["commitment"]), 64)
         self.assertIn("entropy", s["shoe"])
@@ -562,7 +568,7 @@ class BlackjackV2Test(unittest.TestCase):
         # proof endpoints need no login/code
         status, proof = api("/api/proof")
         self.assertEqual(status, 200)
-        self.assertEqual(proof["version"], 9)
+        self.assertEqual(proof["version"], 10)
         self.assertIn("chains", proof)
         status, v = api("/api/proof/verify-chain")
         self.assertTrue(v["ok"], v)
@@ -679,7 +685,7 @@ class AccessCodeTest(unittest.TestCase):
                 self.assertEqual(e.code, 401)
             # proof is public to viewers: no code needed
             with urllib.request.urlopen(base + "/api/proof", timeout=5) as r:
-                self.assertEqual(json.loads(r.read())["version"], 9)
+                self.assertEqual(json.loads(r.read())["version"], 10)
             with urllib.request.urlopen(base + "/api/proof/verify-chain", timeout=5) as r:
                 self.assertTrue(json.loads(r.read())["ok"])
             # wrong code -> 401, right code -> 200
@@ -1562,7 +1568,7 @@ class V8HttpTest(unittest.TestCase):
                 except Exception:
                     pass
                 time.sleep(0.2)
-            self.assertEqual(health["version"], 9)
+            self.assertEqual(health["version"], 10)
             self.assertEqual(health["access"]["mode"], "anyone")
             # node-check public summary: local tip + mock LND passes
             status, check = call("/api/dealer/node-check")
@@ -1653,8 +1659,8 @@ class V8HttpTest(unittest.TestCase):
                              token=tokens[0])
             self.assertEqual(status, 200, r)
             self.assertEqual(r["fedi"]["status"], "complete")
-            # frontend carries v8 panels
-            with urllib.request.urlopen(base + "/", timeout=10) as resp:
+            # frontend carries v8 panels (table at /blackjack in v10)
+            with urllib.request.urlopen(base + "/blackjack", timeout=10) as resp:
                 html = resp.read().decode()
             self.assertIn("invite-only", html)
             self.assertIn("Start a fedi", html)
@@ -1728,7 +1734,10 @@ class V9RegistryUnitTest(unittest.TestCase):
                 games[0]["url"],
                 "http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion")
             self.assertTrue(games[1]["is_self"])
-            self.assertEqual(games[1]["join_url"], "/")
+            self.assertEqual(games[1]["join_url"], "/blackjack")
+            self.assertEqual(games[0]["join_url"],
+                             "http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion/blackjack")
+            self.assertEqual(games[0]["game_id"], "blackjack")
             self.assertEqual(out["stats"]["games_live"], 2)
             self.assertTrue(out["stats"]["genesis_seeded"])
             c.commit()
@@ -1905,14 +1914,20 @@ class V9HttpTest(unittest.TestCase):
                 except Exception:
                     pass
                 time.sleep(0.2)
-            self.assertEqual(health["version"], 9)
+            self.assertEqual(health["version"], 10)
             self.assertTrue(health["registry"]["genesis"])
-            self.assertEqual(health["lobby_url"], "/lobby")
+            self.assertEqual(health["lobby_url"], "/")
+            self.assertEqual(health["table_url"], "/blackjack")
+            self.assertEqual(health["games_url"], "/api/games")
             # lobby page served with genesis + filters + host section
             with urllib.request.urlopen(base + "/lobby", timeout=10) as resp:
                 lobby = resp.read().decode()
-            for needle in ("Genesis Table", "All hosted games",
+            for needle in ("Genesis Table", "Hosted tables",
                            "Host your own game", "Open seats",
+                           "Step 1", "Step 2", "Step 3", "Step 4",
+                           "Log in with Nostr (NIP-07)",
+                           "Redeem invite", "Every feature, in ALL settings",
+                           "/api/features", "bj_session", "bj_guest_token",
                            "2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion",
                            "/api/registry/games"):
                 self.assertIn(needle, lobby)
@@ -1955,14 +1970,261 @@ class V9HttpTest(unittest.TestCase):
             status, r = call("/api/dealer/registry", {"listed": True},
                              dealer="test-dealer-token")
             self.assertEqual(status, 200, r)
-            # table GUI links the lobby and carries dealer controls
+            # root is the lobby-first games home
             with urllib.request.urlopen(base + "/", timeout=10) as resp:
+                root = resp.read().decode()
+            self.assertIn("Step 1", root)
+            self.assertIn("Log in with Nostr (NIP-07)", root)
+            self.assertIn("/api/games", root)
+            # table GUI at /blackjack links back to the games lobby
+            with urllib.request.urlopen(base + "/blackjack", timeout=10) as resp:
                 html = resp.read().decode()
-            self.assertIn('href="/lobby"', html)
+            self.assertIn('href="/"', html)
+            self.assertIn("Games lobby", html)
             self.assertIn("List this game in the lobby", html)
             self.assertIn("Genesis Table", html)
         finally:
             proc.terminate(); proc.wait(timeout=10); tmp.cleanup()
+
+
+
+class V10LobbyFirstParityTest(unittest.TestCase):
+    """v10 lobby-first + feature parity in ALL settings (module)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import server as sv
+        import nostr as nostr_lib
+        cls.sv, cls.nostr = sv, nostr_lib
+        cls.saved_dir, cls.saved_shoe = sv.DATA_DIR, sv.SHOE
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.sv.DATA_DIR, cls.sv.SHOE = cls.saved_dir, cls.saved_shoe
+        cls.sv._fresh_game()
+
+    def setUp(self):
+        sv = self.sv
+        self.tmp = tempfile.TemporaryDirectory()
+        sv.DATA_DIR = Path(self.tmp.name)
+        sv.SHOE = sv.Shoe(); sv._fresh_game(); sv.init_db()
+        sv._REGISTRY_HITS.clear()
+        self.saved = (sv.GENESIS_TABLE, sv.TABLE_NAME)
+        sv.GENESIS_TABLE = False; sv.TABLE_NAME = "21 Sats"
+
+    def tearDown(self):
+        self.sv.GENESIS_TABLE, self.sv.TABLE_NAME = self.saved
+        self.tmp.cleanup()
+
+    def test_catalog_and_features_matrix(self):
+        sv = self.sv
+        with sv.db() as c:
+            cat = sv.games_catalog(c)
+            self.assertEqual(cat["version"], 10)
+            ids = [g["id"] for g in cat["games"]]
+            self.assertEqual(ids, ["blackjack", "poker", "roulette",
+                                   "dice"])
+            bj = cat["games"][0]
+            self.assertEqual(bj["status"], "live")
+            self.assertTrue(bj["playable"])
+            self.assertEqual(bj["path"], "/blackjack")
+            self.assertEqual(bj["identity"], "NIP-07")
+            self.assertEqual(bj["proof"], "SHA-256")
+            self.assertIn("Lightning", bj["rails"])
+            self.assertGreaterEqual(bj["hosted_tables"], 2)  # genesis+self
+            for soon in cat["games"][1:]:
+                self.assertEqual(soon["status"], "coming_soon")
+                self.assertFalse(soon["playable"])
+            matrix = sv.features_matrix(c)
+            feats = {f["id"]: f for f in matrix["features"]}
+            for fid in ("multiplayer", "side_bets", "surrender", "rail",
+                        "tips_wall", "waitlist", "cashier_lightning",
+                        "cashu", "fedimint", "flex_x_nostr",
+                        "comments_standings", "proof", "anyone_invite",
+                        "dealer_node_gate", "fedi_founding",
+                        "lobby_registry", "genesis", "identity"):
+                self.assertIn(fid, feats)
+                st = feats[fid]["settings"]
+                # every feature: anyone+invite, play+real, local+world
+                self.assertTrue(st["anyone"] and st["invite_invited"]
+                                and st["play_sats"] and st["real_sats"]
+                                and st["local"]
+                                and st["world_funnel_onion"], fid)
+                self.assertTrue(feats[fid]["honest_gate"])
+            # only honest identity gate: fedi guardians are NIP-07
+            self.assertFalse(feats["fedi_founding"]["settings"]["guest"])
+            self.assertTrue(feats["fedi_founding"]["settings"]["nip07"])
+            c.commit()
+
+    def test_announce_game_id_and_join_paths(self):
+        sv = self.sv
+        with sv.db() as c:
+            base = {"name": "Future", "access": "anyone",
+                    "game_name": "Block 1", "block_height": 1,
+                    "seats_taken": 0, "seats_total": 5,
+                    "phase": "betting", "dealer_node_pass": True,
+                    "real_sats": True, "ts": int(time.time())}
+            r = sv.registry_announce(c, dict(
+                base, table_id="poker-table", game_id="poker",
+                url="https://poker.example", version=10),
+                ip="203.0.113.20")
+            self.assertEqual(r["game_id"], "poker")
+            # pre-v10 announce without game_id defaults to blackjack,
+            # join stays at its root (old table lives there)
+            sv.registry_announce(c, dict(
+                base, table_id="old-table",
+                url="https://old.example", version=9),
+                ip="203.0.113.21")
+            with self.assertRaises(ValueError):
+                sv.registry_announce(c, dict(
+                    base, table_id="bad-game", game_id="Bad Game!",
+                    url="https://bad.example", version=10),
+                    ip="203.0.113.22")
+            games = {g["table_id"]: g
+                     for g in sv.registry_games(c)["games"]}
+            self.assertEqual(games["poker-table"]["game_id"], "poker")
+            self.assertEqual(games["poker-table"]["join_url"],
+                             "https://poker.example/blackjack")
+            self.assertEqual(games["old-table"]["game_id"], "blackjack")
+            self.assertEqual(games["old-table"]["join_url"],
+                             "https://old.example")
+            cat = sv.games_catalog(c)["games"]
+            poker = [g for g in cat if g["id"] == "poker"][0]
+            self.assertEqual(poker["hosted_tables"], 1)
+            c.commit()
+
+    def test_parity_invited_guest_and_nip_all_features(self):
+        """Invite mode: invited guest AND invited NIP player can seat,
+        rail, tip, chat, waitlist, entropy, flex-path endpoints;
+        proof/state public to the uninvited viewer throughout."""
+        sv = self.sv
+        nip = self.nostr.pubkey_from_secret("dd" * 32)
+        with sv.db() as c:
+            guest = sv.create_guest_token(c)["player"]
+            sv.set_access_mode(c, "invite")
+            viewer = self.nostr.pubkey_from_secret("ee" * 32)
+            # proof + state public even uninvited/private
+            self.assertEqual(
+                sv.proof_summary(c, recent=0)["access"]["mode"], "invite")
+            self.assertEqual(sv.public_state(c, viewer)["access"]["mode"],
+                             "invite")
+            for player in (guest, nip):
+                inv = sv.create_invite(c, "parity", max_uses=1,
+                                       expires_hours=24)
+                sv.redeem_invite(c, inv["code"], player=player)
+                self.assertTrue(sv.has_invite_rights(c, player))
+            # guest seats with side bets; nip rails + tips + chats
+            sv.take_seat(c, 100, "play", player=guest,
+                         side_pairs=21, side_21_3=21)
+            sv.place_rail_bet(c, 0, "win", 100, "play", player=nip)
+            sv.send_tip(c, seat=0, amount=21, player=nip)
+            sv.post_chat(c, "parity from nip", player=nip)
+            sv.contribute_entropy(c, "parity-seed", player=viewer)
+            # nip seats too (multiplayer), guest rails back
+            sv.take_seat(c, 100, "play", player=nip)
+            sv.place_rail_bet(c, 1, "win", 100, "play", player=guest)
+            sv.send_tip(c, seat=1, amount=21, player=guest)
+            sv.post_chat(c, "parity from guest", player=guest)
+            # waitlist in invite mode for invited identities
+            sv.GAME.update(phase="done", seats=[])
+            sv.join_waitlist(c, 100, "play", player=guest)
+            sv.join_waitlist(c, 100, "play", player=nip)
+            # anyone mode: same actions open to a fresh guest identity
+            sv.set_access_mode(c, "anyone")
+            fresh = "guest:fresh-parity"
+            sv.ensure_player(c, fresh)
+            self.assertTrue(sv.has_invite_rights(c, fresh))
+            c.commit()
+
+
+class V10HundredFeaturesTest(unittest.TestCase):
+    """100-feature registry + arcade tools (strategy/achievements/ELO/
+    export/QR/headers), all live."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import server as sv
+        cls.sv = sv
+        cls.saved_dir = sv.DATA_DIR
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.sv.DATA_DIR = cls.saved_dir
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.sv.DATA_DIR = Path(self.tmp.name)
+        self.sv.init_db()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_registry_exactly_100_live(self):
+        sv = self.sv
+        self.assertEqual(len(sv.FEATURE_REGISTRY), 100)
+        self.assertEqual(len({f[0] for f in sv.FEATURE_REGISTRY}), 100)
+        with sv.db() as c:
+            matrix = sv.features_matrix(c)
+        self.assertEqual(matrix["registry_count"], 100)
+        self.assertTrue(all(r["status"] == "live"
+                            for r in matrix["registry"]))
+
+    def test_strategy_hint(self):
+        sv = self.sv
+        self.assertEqual(sv.strategy_hint(["A", "7"], "9")["action"], "hit")
+        self.assertEqual(sv.strategy_hint(["8", "8"], "10")["action"],
+                         "split")
+        self.assertEqual(sv.strategy_hint(["10", "6"], "10")["action"],
+                         "surrender")
+        self.assertEqual(sv.strategy_hint(["5", "6"], "A")["action"], "hit")
+        hint = sv.strategy_hint(["10", "10"], "6")
+        self.assertEqual(hint["action"], "stand")
+        self.assertAlmostEqual(hint["dealer_bust_probability"], 0.423)
+        self.assertLess(hint["insurance_ev_per_sat"], 0)
+
+    def test_qr_encoder(self):
+        import qr
+        version, modules = qr.encode(
+            "http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4y"
+            "itid.onion/blackjack")
+        self.assertEqual(len(modules), version * 4 + 17)
+        # finder pattern corners
+        self.assertTrue(modules[0][0] and modules[0][6]
+                        and modules[6][0])
+        self.assertIn("<svg", qr.qr_svg("lightning:lnbc210n1test"))
+
+    def test_achievements_elo_challenge_export(self):
+        sv = self.sv
+        with sv.db() as c:
+            ach = sv.achievements(c)
+            self.assertEqual(ach["total"], 12)
+            elo = sv.elo_ratings(c)
+            self.assertEqual(elo["baseline"], 1500)
+            ch = sv.daily_challenge(c)
+            self.assertIn("label", ch)
+            self.assertIn("complete", ch)
+            fees = sv.fee_estimate()
+            self.assertIn("available", fees)
+            m = sv.metrics(c)
+            self.assertEqual(m["version"], 10)
+            c.commit()
+
+    def test_maintenance_and_announce(self):
+        sv = self.sv
+        with sv.db() as c:
+            sv.kv_set(c, "maintenance", "1")
+            sv.kv_set(c, "motd", "test motd")
+            state = sv.public_state(c)
+            self.assertTrue(state["announcement"]["maintenance"])
+            self.assertEqual(state["announcement"]["motd"], "test motd")
+            with self.assertRaises(ValueError):
+                sv.take_seat(c, 100, "play")
+            sv.kv_set(c, "maintenance", "0")
+            sv.kv_set(c, "motd", "")
+            c.commit()
+
 
 
 if __name__ == "__main__":

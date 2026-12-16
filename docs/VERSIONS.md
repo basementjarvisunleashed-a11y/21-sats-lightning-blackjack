@@ -1,0 +1,19 @@
+# Every version, accessible forever
+
+21 Sats is Bitcoin-only and open source (MIT) from day one. Every version
+ever shipped stays accessible on GitHub — nothing is deleted, nothing is
+rewritten. Download any version as a zip, or check it out by commit.
+
+| Version | What landed | Commit | Download |
+|---|---|---|---|
+| v5.0.0 | Rail betting: guests bet on the players | [`b21174f`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/b21174f57247bd38695658e3f69019dc1e9a61db) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/b21174f57247bd38695658e3f69019dc1e9a61db.zip) |
+| v4.0.0 | Flex posts, X share, flex cards, comments, standings | [`a589e0d`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/a589e0d2ccafb92f264cbfb040b5dc40157d19f3) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/a589e0d2ccafb92f264cbfb040b5dc40157d19f3.zip) |
+| v3.0.0 | 5-seat multiplayer, side bets, Cashu + Fedimint ecash | [`b5e8691`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/b5e869122969d70543961c5c485b316cebb634f5) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/b5e869122969d70543961c5c485b316cebb634f5.zip) |
+| v2.0.0 | Server-authoritative table, Nostr identity, Lightning cashier | [`c521ff8`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/c521ff86ed917b3d496060dc19ebf97aa15e7f02) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/c521ff86ed917b3d496060dc19ebf97aa15e7f02.zip) |
+| v1 | Original single-file play-sats table | in every version as `play-offline.html` | — |
+
+New versions are appended to this table, never replacing old rows.
+See [CHANGELOG.md](../CHANGELOG.md) for full release notes and
+[TRANSPARENCY.md](TRANSPARENCY.md) for the standing principles.
+
+@basementjarvisu · basementjarvisunleashed@gmail.com

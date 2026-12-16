@@ -123,6 +123,19 @@ or fade it: seat **wins/loses** pays 1.9x, seat **blackjack** 9x, seat
 **busts** 3.5x, push refunds win/lose picks. Escrowed server-side, settled
 with the round, ranked in standings. The rail finally gets action.
 
+## Tips, Wall of Fame, waitlist (v6)
+
+Guests **tip players** at the table in sats, with a message — instant,
+announced, and ranked on the **Wall of Fame** (top tippers, biggest tip,
+most-tipped player). Guests get their own identity and can **log in with
+Nostr (NIP-07)**, migrating their guest balance and history to their npub.
+When seats are full, the **waitlist runs on history, not first-come**:
+total hands played, then account age, decides who sits next.
+
+**Bitcoin only. Always open source. Every version accessible.**
+See [docs/TRANSPARENCY.md](docs/TRANSPARENCY.md) and
+[docs/VERSIONS.md](docs/VERSIONS.md).
+
 ## How it works
 
 - **Server-authoritative:** cards, escrow, balances and settlement are
@@ -162,7 +175,7 @@ python3 tests/test_server.py      # integration: multiplayer, cashier, Cashu/Fed
 python3 tests/test_scenarios.py   # rigged-shoe: blackjack, insurance, split+double, soft 17, bust
 ```
 
-52 tests, all passing. The cashier is tested against a mock LNbits; no real
+59 tests, all passing. The cashier is tested against a mock LNbits; no real
 sats move in tests.
 
 ## Offline spare

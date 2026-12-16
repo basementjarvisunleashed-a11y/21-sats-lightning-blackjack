@@ -82,6 +82,16 @@ Actions add `surrender` (first action only, half refunded).
 
 Picks: `win`/`lose` 1.9x, `blackjack` 9x, `bust` 3.5x (total return).
 
+## Tips, wall, waitlist (v6)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| POST | `/api/tip` | `{seat\|player, amount, currency, message}` | tip a player in sats |
+| GET | `/api/wall` | — | Wall of Fame |
+| POST | `/api/profile` | `{display_name}` | Nostr players |
+| POST | `/api/guest` | `{}` | per-browser guest identity |
+| POST/GET/DELETE | `/api/waitlist` | `{bet, currency}` | history-priority queue |
+
 Errors are `{error: "..."}` with HTTP 400 (bad request), 401 (access code
 required), or 500. Amounts are integer sats throughout.
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## v6.0.0 — 2026-12-16
+
+Tips, Wall of Fame, guest NIP login, history-priority waitlist.
+
+- **Tips:** guests send sats to players at the table with a message,
+  instant and ledger-recorded; announced and published to Nostr.
+- **Wall of Fame:** top tippers all-time/weekly, biggest tip, most-tipped
+  player, display names for Nostr players.
+- **Guest NIP login:** per-browser guest identity with own balance;
+  NIP-07 login migrates guest balance + history to the npub, once.
+- **Waitlist by history:** queue ranked by total hands played, then
+  account age — not first-come-first-served. Auto-seated in priority
+  order when seats open.
+- **Transparency:** Bitcoin-only (sats only), MIT open source, every
+  version accessible — see docs/TRANSPARENCY.md and docs/VERSIONS.md.
+  Health/state expose the transparency block.
+- 59 tests.
+
 ## v5.0.0 — 2026-12-16
 
 Rail betting: guests bet on the players.

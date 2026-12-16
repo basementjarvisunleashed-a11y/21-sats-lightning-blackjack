@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration tests for 21 Sats Blackjack v5 (mock LNbits)."""
+"""Integration tests for 21 Sats Blackjack v6 (mock LNbits)."""
 import json
 import os
 import random
@@ -19,13 +19,15 @@ PORT = 22121
 BASE = f"http://127.0.0.1:{PORT}"
 
 
-def api(path, body=None, token=None):
+def api(path, body=None, token=None, guest_token=None, method=None):
     headers = {"Content-Type": "application/json"}
     if token:
         headers["X-Session-Token"] = token
+    if guest_token:
+        headers["X-Guest-Token"] = guest_token
     req = urllib.request.Request(
         BASE + path,
-        method="POST" if body is not None else "GET",
+        method=method or ("POST" if body is not None else "GET"),
         data=json.dumps(body).encode() if body is not None else None,
         headers=headers,
     )
@@ -252,7 +254,7 @@ class BlackjackV2Test(unittest.TestCase):
         _, ph = api("/api/history", token=p2)
         self.assertEqual(gh["hands"][0]["net"], guest_seat["net"])
         self.assertEqual(ph["hands"][0]["net"], p2_seat["net"])
-        self.assertEqual(s["version"], 5)
+        self.assertEqual(s["version"], 6)
 
     def test_v3_seat_limit(self):
         api("/api/faucet", {})
@@ -311,9 +313,9 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v4_flex_comments_likes_standings(self):
         # health/state version + social config
         _, h = api("/api/health")
-        self.assertEqual(h["version"], 5)
+        self.assertEqual(h["version"], 6)
         _, st = api("/api/state")
-        self.assertEqual(st["version"], 5)
+        self.assertEqual(st["version"], 6)
         self.assertIn("table_name", st["social"])
         self.assertTrue(st["social"]["x_handle"].startswith("@"))
         # settle a hand, flex it
@@ -399,7 +401,7 @@ class BlackjackV2Test(unittest.TestCase):
             self.play_hand()
         status, s = api("/api/seat", {"bet": 100, "currency": "play"}, seated)
         self.assertEqual(status, 200, s)
-        self.assertEqual(s["version"], 5)
+        self.assertEqual(s["version"], 6)
         self.assertTrue(s["rail"]["open"])
         self.assertEqual(s["rail"]["odds"]["blackjack"], 9.0)
         _, guest_before = api("/api/state")
@@ -455,6 +457,90 @@ class BlackjackV2Test(unittest.TestCase):
         self.assertIn("rail_net", guest_rows[0])
         self.assertIn("rail_wins", guest_rows[0])
         self.assertGreaterEqual(guest_rows[0]["rail_bets"], 1)
+
+
+    def test_v6_tips_wall_guest_token_migration_waitlist(self):
+        # per-browser guest identity with its own balance
+        status, g = api("/api/guest", {})
+        self.assertEqual(status, 200, g)
+        gt = g["guest_token"]
+        self.assertEqual(g["balances"]["play"], 21000)
+        status, st = api("/api/state", guest_token=gt)
+        self.assertTrue(st["player"]["guest_token_identity"])
+        self.assertEqual(st["version"], 6)
+        # seat the shared guest, tip them from the token guest
+        status, s = api("/api/seat", {"bet": 100, "currency": "play"})
+        if status != 200:  # table busy from earlier test: settle/clear first
+            self.play_hand()
+            status, s = api("/api/seat", {"bet": 100, "currency": "play"})
+        self.assertEqual(status, 200, s)
+        seat_idx = len(s["seats"]) - 1
+        before = api("/api/state")[1]["balances"]["play"]
+        status, t = api("/api/tip", {"seat": seat_idx, "amount": 210,
+                                     "currency": "play", "message": "gg <b>"},
+                        guest_token=gt)
+        self.assertEqual(status, 200, t)
+        self.assertEqual(t["balances"]["play"], 21000 - 210)
+        after = api("/api/state")[1]["balances"]["play"]
+        self.assertEqual(after, before + 210)
+        self.assertNotIn("<", t["tip"]["message"])
+        # self-tip + bad amount rejected
+        status, e = api("/api/tip", {"seat": seat_idx, "amount": 10,
+                                     "currency": "play"})
+        self.assertEqual(status, 400)
+        status, e = api("/api/tip", {"seat": seat_idx, "amount": 0,
+                                     "currency": "play"}, guest_token=gt)
+        self.assertEqual(status, 400)
+        # wall of fame
+        status, wall = api("/api/wall")
+        self.assertEqual(status, 200)
+        self.assertTrue(wall["top_tippers_all_time"]["play"])
+        self.assertEqual(wall["biggest_tip"]["amount"], 210)
+        self.assertTrue(wall["recent_tips"])
+        # waitlist join/leave via HTTP
+        status, w = api("/api/waitlist", {"bet": 100, "currency": "play"},
+                        guest_token=gt)
+        self.assertEqual(status, 200, w)
+        self.assertGreaterEqual(w["position"], 1)
+        status, w2 = api("/api/waitlist", guest_token=gt)
+        self.assertEqual(w2["your_position"], w["position"])
+        status, left = api("/api/waitlist", guest_token=gt, method="DELETE")
+        self.assertTrue(left["removed"])
+        # NIP-07 login migrates the guest balance once; token then dead
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import nostr as nostr_lib
+        secret = os.urandom(32).hex()  # fresh identity each run
+        status, ch = api("/api/nostr/challenge")
+        event = nostr_lib.sign_event(secret, 22242, ch["challenge"], [])
+        status, login = api("/api/nostr/login",
+                            {"event": event, "guest_token": gt})
+        self.assertEqual(status, 200, login)
+        self.assertEqual(login["migrated_guest"]["play"], 21000 - 210)
+        self.assertEqual(login["balances"]["play"], 21000 + 21000 - 210)
+        # replay: same dead token migrates nothing more
+        status, ch = api("/api/nostr/challenge")
+        event = nostr_lib.sign_event(secret, 22242, ch["challenge"], [])
+        status, login2 = api("/api/nostr/login",
+                             {"event": event, "guest_token": gt})
+        self.assertIsNone(login2["migrated_guest"])
+        self.assertEqual(login2["balances"]["play"], login["balances"]["play"])
+        # dead guest token falls back to shared guest
+        status, st = api("/api/state", guest_token=gt)
+        self.assertFalse(st["player"]["guest_token_identity"])
+        # display name for the wall
+        status, prof = api("/api/profile", {"display_name": "Wall Star"},
+                           token=login["session_token"])
+        self.assertEqual(status, 200, prof)
+        status, wall = api("/api/wall")
+        names = [r["player"] for r in wall["top_tippers_all_time"]["play"]]
+        self.assertIn("Wall Star", names)
+        # settle the seated hand to leave table clean
+        status, s = api("/api/deal", {})
+        guard = 0
+        while s["phase"] in ("insurance", "player") and guard < 60:
+            guard += 1
+            act = "no_insurance" if s["phase"] == "insurance" else "stand"
+            status, s = api("/api/action", {"action": act})
 
     def test_v3_ecash_cashu_and_fedimint_http(self):
         # fresh player so real balance starts at 0 regardless of test order
@@ -828,6 +914,158 @@ class SocialUnitTest(unittest.TestCase):
             self.assertEqual(len(sv.standings(c, "day", "play")["standings"]), 1)
             with self.assertRaises(ValueError):
                 sv.standings(c, "year", "play")
+
+
+class V6UnitTest(unittest.TestCase):
+    """Tips/wall/guest/waitlist unit tests against a temp DB."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import server as sv
+        cls.sv = sv
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.saved_dir = sv.DATA_DIR
+        sv.DATA_DIR = Path(cls.tmp.name)
+        sv.init_db()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.sv.DATA_DIR = cls.saved_dir
+        cls.tmp.cleanup()
+
+    def setUp(self):
+        self.sv._fresh_game()
+        self.sv._TIP_TIMES.clear()
+
+    def test_tip_accounting_wall_and_gates(self):
+        sv = self.sv
+        with sv.db() as c:
+            sv.take_seat(c, 100, "play", player="seated1")
+            r = sv.send_tip(c, seat=0, amount=500, currency="play",
+                            message="nice", player="tipper1")
+            self.assertEqual(sv.balances(c, "tipper1")["play"], 20500)
+            self.assertEqual(sv.balances(c, "seated1")["play"], 21000 - 100 + 500)
+            reasons = [x[0] for x in c.execute(
+                "SELECT reason FROM ledger WHERE reason LIKE 'tip %'")]
+            self.assertIn("tip sent", reasons)
+            self.assertIn("tip received", reasons)
+            with self.assertRaisesRegex(ValueError, "tip yourself"):
+                sv.send_tip(c, seat=0, amount=10, player="seated1")
+            with self.assertRaises(ValueError):
+                sv.send_tip(c, seat=0, amount=21001, player="tipper1")
+            with self.assertRaisesRegex(ValueError, "insufficient"):
+                sv.send_tip(c, seat=0, amount=21000, player="tipper1")
+            # old tip counts all-time but not this week
+            c.execute("INSERT INTO tips (ts,from_player,to_player,amount,"
+                      "currency,message) VALUES (?,?,?,?,?,?)",
+                      (int(time.time()) - 30 * 86400, "oldtimer", "seated1",
+                       999, "play", ""))
+            wall = sv.wall_of_fame(c, "tipper1")
+            all_names = [x["player"] for x in wall["top_tippers_all_time"]["play"]]
+            week_names = [x["player"] for x in wall["top_tippers_week"]["play"]]
+            self.assertIn("oldtimer", all_names)
+            self.assertNotIn("oldtimer", week_names)
+            self.assertEqual(wall["biggest_tip"]["amount"], 999)
+            self.assertEqual(wall["most_tipped"]["total"], 1499)
+            c.commit()
+
+    def test_display_name(self):
+        sv = self.sv
+        pub = "ab" * 32
+        with sv.db() as c:
+            with self.assertRaisesRegex(ValueError, "NIP-07"):
+                sv.set_display_name(c, "Nope", player="guest")
+            sv.set_display_name(c, "  Satoshi   Fan ", player=pub)
+            self.assertEqual(sv._short_label(pub, c), "Satoshi Fan")
+            with self.assertRaises(ValueError):
+                sv.set_display_name(c, "x" * 25, player=pub)
+            c.commit()
+
+    def test_guest_token_and_migration_once(self):
+        sv = self.sv
+        pub = "cd" * 32
+        with sv.db() as c:
+            g = sv.create_guest_token(c)
+            guest_player = sv._guest_player_for_token(c, g["guest_token"])
+            self.assertTrue(guest_player.startswith("guest:"))
+            sv.adjust(c, "play", -1000, "bet escrow", player=guest_player)
+            c.execute("INSERT INTO hands (ts,currency,bet,net,detail,player) "
+                      "VALUES (?,?,?,?,?,?)",
+                      (int(time.time()), "play", 100, 100, "{}", guest_player))
+            moved = sv.migrate_guest_to_nostr(c, g["guest_token"], pub)
+            self.assertEqual(moved["play"], 20000)
+            self.assertEqual(sv.balances(c, pub)["play"], 41000)
+            self.assertEqual(sv.balances(c, guest_player)["play"], 0)
+            self.assertEqual(c.execute(
+                "SELECT COUNT(*) FROM hands WHERE player=?", (pub,)).fetchone()[0], 1)
+            self.assertIsNone(sv._guest_player_for_token(c, g["guest_token"]))
+            self.assertIsNone(sv.migrate_guest_to_nostr(c, g["guest_token"], pub))
+            self.assertEqual(sv.balances(c, pub)["play"], 41000)
+            c.commit()
+
+    def test_waitlist_history_priority_and_auto_seat(self):
+        sv = self.sv
+        with sv.db() as c:
+            now = int(time.time())
+            # newcomer joins FIRST, veteran (50 hands) joins second
+            sv.ensure_player(c, "newcomer")
+            sv.ensure_player(c, "veteran")
+            c.execute("UPDATE players SET created=? WHERE pubkey='newcomer'", (now,))
+            c.execute("UPDATE players SET created=? WHERE pubkey='veteran'",
+                      (now - 86400,))
+            for _ in range(50):
+                c.execute("INSERT INTO hands (ts,currency,bet,net,detail,player) "
+                          "VALUES (?,?,?,?,?,?)", (now, "play", 100, 0, "{}", "veteran"))
+            # fill table with 5 seats, round betting
+            for i in range(5):
+                sv.take_seat(c, 100, "play", player=f"filler{i}")
+            w1 = sv.join_waitlist(c, 100, "play", player="newcomer")
+            w2 = sv.join_waitlist(c, 100, "play", player="veteran")
+            self.assertEqual(w2["position"], 1)   # history beats arrival
+            # newcomer joined first but now queues behind the veteran
+            self.assertEqual(sv.waitlist_view(c, "newcomer")["your_position"], 2)
+            view = sv.waitlist_view(c, "newcomer")
+            self.assertEqual(view["queue"][0]["priority"]["hands_played"], 50)
+            # settle round: deal + stand everyone -> auto-seat by priority
+            sv.deal(c, player="filler0")
+            guard = 0
+            while sv.GAME["phase"] in ("insurance", "player") and guard < 80:
+                guard += 1
+                seat = sv.GAME["seats"][sv.GAME["active_seat"]]
+                if sv.GAME["phase"] == "insurance":
+                    for s2 in list(sv.GAME["seats"]):
+                        if not s2["insurance_decided"]:
+                            sv.action(c, "no_insurance", player=s2["player"])
+                else:
+                    sv.action(c, "stand", player=seat["player"])
+            # next round opened with waitlist seated, veteran first
+            self.assertEqual(sv.GAME["phase"], "betting")
+            seated = [s2["player"] for s2 in sv.GAME["seats"]]
+            self.assertEqual(seated[:2], ["veteran", "newcomer"])
+            self.assertEqual(sv.waitlist_view(c)["queue"], [])
+            # leave waitlist
+            sv.join_waitlist(c, 100, "play", player="leaver")
+            self.assertTrue(sv.leave_waitlist(c, "leaver")["removed"])
+            c.commit()
+
+    def test_waitlist_insufficient_balance_skipped(self):
+        sv = self.sv
+        with sv.db() as c:
+            sv.ensure_player(c, "broke-vet")
+            sv.adjust(c, "play", -20950, "bet escrow", player="broke-vet")
+            for _ in range(10):
+                c.execute("INSERT INTO hands (ts,currency,bet,net,detail,player) "
+                          "VALUES (?,?,?,?,?,?)",
+                          (int(time.time()), "play", 100, 0, "{}", "broke-vet"))
+            sv.join_waitlist(c, 100, "play", player="broke-vet")
+            sv.join_waitlist(c, 100, "play", player="rich-new")
+            sv._promote_waitlist(c)
+            seated = [s2["player"] for s2 in sv.GAME["seats"]]
+            self.assertEqual(seated, ["rich-new"])
+            self.assertEqual(sv.waitlist_view(c)["queue"], [])
+            self.assertIn("insufficient", sv.GAME["message"])
+            c.commit()
 
 
 if __name__ == "__main__":

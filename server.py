@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-21 Sats - Lightning Blackjack v5 server.
+21 Sats - Lightning Blackjack v6 server.
 
 Open-source, self-hosted private table. Run it on your own machine or
 server, invite who you like, keep it private with TABLE_ACCESS_CODE.
@@ -67,6 +67,10 @@ FEDIMINT_PAY_PATH = os.environ.get("FEDIMINT_PAY_PATH", "/lnv2/pay")
 FEDIMINT_MOCK = os.environ.get("FEDIMINT_MOCK", "") == "1"
 
 TABLE_NAME = os.environ.get("TABLE_NAME", "21 Sats")
+# Transparency: always open source, Bitcoin-only (sats denominations only).
+SOURCE_URL = os.environ.get(
+    "SOURCE_URL",
+    "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack")
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
     X_HANDLE = "@" + X_HANDLE
@@ -84,6 +88,10 @@ _RAIL_PAYOUT = {"win": (19, 10), "lose": (19, 10),
 FAUCET = 21000
 MAX_DEPOSIT = 210000
 MAX_WITHDRAW = 210000
+# Tips + Wall of Fame (v6)
+MIN_TIP = 1
+MAX_TIP = 21000
+TIP_RATE_LIMIT = 20  # per player per minute
 
 SUITS = [("\u2660", False), ("\u2665", True), ("\u2666", True), ("\u2663", False)]
 RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
@@ -240,6 +248,30 @@ def init_db():
                 status TEXT NOT NULL DEFAULT 'pending',
                 payout INTEGER NOT NULL DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS tips (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts INTEGER NOT NULL,
+                from_player TEXT NOT NULL,
+                to_player TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                currency TEXT NOT NULL,
+                message TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS guest_tokens (
+                token_hash TEXT PRIMARY KEY,
+                player TEXT NOT NULL,
+                created INTEGER NOT NULL,
+                migrated_to TEXT,
+                migrated_ts INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS waitlist (
+                player TEXT PRIMARY KEY,
+                bet INTEGER NOT NULL,
+                currency TEXT NOT NULL,
+                side_pairs INTEGER NOT NULL DEFAULT 0,
+                side_21_3 INTEGER NOT NULL DEFAULT 0,
+                joined_ts INTEGER NOT NULL
+            );
             INSERT OR IGNORE INTO account (id, play_balance, real_balance)
             VALUES (1, %d, 0);
             """
@@ -250,6 +282,9 @@ def init_db():
             cols = [r[1] for r in c.execute(f"PRAGMA table_info({table})")]
             if "player" not in cols:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN player TEXT NOT NULL DEFAULT 'guest'")
+        pcols = [r[1] for r in c.execute("PRAGMA table_info(players)")]
+        if "display_name" not in pcols:
+            c.execute("ALTER TABLE players ADD COLUMN display_name TEXT")
         row = c.execute("SELECT play_balance, real_balance FROM account WHERE id=1").fetchone()
         c.execute(
             "INSERT OR IGNORE INTO players (pubkey, play_balance, real_balance, created) VALUES ('guest', ?, ?, ?)",
@@ -364,7 +399,7 @@ MIN_SIDE_BET = 21
 MAX_SIDE_BET = 2100
 
 GAME = {
-    "version": 5,
+    "version": 6,
     "round_id": 0,
     "phase": "betting",  # betting | insurance | player | done
     "dealer": [],
@@ -388,7 +423,7 @@ def _fresh_game(message="Place your bet, sir."):
                                    "pushes": 0, "blackjacks": 0}
     round_id = GAME.get("round_id", 0)
     GAME.clear()
-    GAME.update(version=5, round_id=round_id, phase="betting", dealer=[],
+    GAME.update(version=6, round_id=round_id, phase="betting", dealer=[],
                 seats=[], active_seat=0, message=message, stats=stats)
 
 
@@ -435,7 +470,7 @@ def load_game():
             else:
                 GAME.clear()
                 GAME.update(saved)
-                GAME["version"] = 5
+                GAME["version"] = 6
                 GAME.setdefault("round_id", 0)
                 GAME.setdefault("active_seat", 0)
                 GAME.setdefault("seats", [])
@@ -452,8 +487,23 @@ def load_game():
             SHOE.previous_seed = kv_get(c, "shoe_previous_seed", "") or ""
 
 
-def player_label(player):
-    return "guest" if player == GUEST else nostr_lib.npub_encode(player)
+def player_label(player, c=None):
+    if c is not None:
+        try:
+            row = c.execute("SELECT display_name FROM players WHERE pubkey=?",
+                            (player,)).fetchone()
+            if row and row["display_name"]:
+                return row["display_name"]
+        except Exception:
+            pass
+    if player == GUEST:
+        return "guest"
+    if isinstance(player, str) and player.startswith("guest:"):
+        return "guest-" + player[6:12]
+    try:
+        return nostr_lib.npub_encode(player)
+    except Exception:
+        return str(player)[:16]
 
 
 def _seat_of(player):
@@ -463,13 +513,13 @@ def _seat_of(player):
     return None, None
 
 
-def _public_seat(s, player):
+def _public_seat(s, player, c=None):
     hands = []
     for h in s["hands"]:
         v = hand_value(h["cards"]) if h["cards"] else {"total": 0, "soft": False}
         hands.append({**h, "total": v["total"], "soft": v["soft"]})
     return {
-        "player": player_label(s["player"]),
+        "player": _short_label(s["player"], c),
         "you": s["player"] == player,
         "bet": s["bet"],
         "currency": s["currency"],
@@ -502,7 +552,7 @@ def public_state(c, player=GUEST):
             dealer_score = hand_value([GAME["dealer"][0]])["total"]
         else:
             dealer_score = hand_value(GAME["dealer"])["total"]
-    seats = [_public_seat(s, player) for s in GAME["seats"]]
+    seats = [_public_seat(s, player, c) for s in GAME["seats"]]
     # Backward-compat view: caller's seat if seated, else the active seat.
     my_idx, my_seat = _seat_of(player)
     if my_seat is not None:
@@ -519,7 +569,7 @@ def public_state(c, player=GUEST):
         elif GAME["phase"] == "insurance" and not my_seat.get("insurance_decided"):
             is_turn = True
     return {
-        "version": 5,
+        "version": 6,
         "round_id": GAME.get("round_id", 0),
         "phase": GAME["phase"],
         "dealer": dealer,
@@ -536,9 +586,12 @@ def public_state(c, player=GUEST):
         "stats": GAME["stats"],
         "balances": balances(c, player),
         "player": {
-            "pubkey": None if player == GUEST else player,
-            "npub": None if player == GUEST else nostr_lib.npub_encode(player),
-            "guest": player == GUEST,
+            "pubkey": player if _is_pubkey(player) else None,
+            "npub": nostr_lib.npub_encode(player) if _is_pubkey(player) else None,
+            "guest": not _is_pubkey(player),
+            "guest_token_identity": isinstance(player, str) and player.startswith("guest:"),
+            "label": _short_label(player, c),
+            "display_name": _display_name(c, player),
             "is_turn_player": is_turn,
             "seated": my_seat is not None,
             "seat_index": my_idx,
@@ -570,7 +623,14 @@ def public_state(c, player=GUEST):
         "cashu": cashu_status(),
         "fedimint": fedimint_status(),
         "private_table": True,
+        "transparency": {"version": 6, "license": "MIT",
+                         "source_url": SOURCE_URL, "open_source": True,
+                         "bitcoin_only": True, "denomination": "sats"},
         "social": {"table_name": TABLE_NAME, "x_handle": X_HANDLE},
+        "waitlist": waitlist_view(c, player),
+        "wall": wall_of_fame(c, player, recent_limit=5),
+        "tips": {"min_tip": MIN_TIP, "max_tip": MAX_TIP,
+                 "note": "Tip a seated player; top tippers make the Wall of Fame."},
     }
 
 
@@ -596,7 +656,7 @@ def _validate_side(amount, name):
 
 def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
     if GAME["phase"] in ("player", "insurance"):
-        raise ValueError("a round is already in play - wait for the next one")
+        raise ValueError("a round is already in play - join the waitlist")
     _validate_bet(bet, currency)
     side_pairs = _validate_side(side_pairs, "perfect pairs")
     side_21_3 = _validate_side(side_21_3, "21+3")
@@ -605,10 +665,19 @@ def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
         # rail bets left pending by an interrupted settlement first.
         _settle_rail_bets(c)
         GAME.update(phase="betting", dealer=[], seats=[], active_seat=0)
+        # Waitlist priority: veterans are seated before new arrivals.
+        _promote_waitlist(c)
     if len(GAME["seats"]) >= MAX_SEATS:
-        raise ValueError(f"table is full ({MAX_SEATS} seats)")
+        raise ValueError(f"table is full ({MAX_SEATS} seats) - join the waitlist")
     if _seat_of(player)[1] is not None:
         raise ValueError("you already have a seat this round")
+    _seat_player(c, bet, currency, player, side_pairs, side_21_3)
+
+
+def _seat_player(c, bet, currency, player, side_pairs=0, side_21_3=0):
+    """Escrow + seat without phase/full checks (callers enforce those)."""
+    side_pairs = _validate_side(side_pairs, "perfect pairs")
+    side_21_3 = _validate_side(side_21_3, "21+3")
     total = bet + side_pairs + side_21_3
     if balances(c, player)[currency] < total:
         raise ValueError("insufficient balance for bet plus side bets")
@@ -1004,6 +1073,7 @@ def _advance_to_next_seat(c, msgs=None):
     if all_msgs:
         GAME["message"] = " ".join(all_msgs)
     save_game(c)
+    _maybe_promote_after_settle(c)
 
 
 def _next_hand(c, seat):
@@ -1095,6 +1165,7 @@ def _settle(c):
     if rail_msgs:
         GAME["message"] = (GAME["message"] + " " + " ".join(rail_msgs)).strip()
     save_game(c)
+    _maybe_promote_after_settle(c)
 
 
 def action(c, act, player=GUEST):
@@ -1212,7 +1283,7 @@ def post_chat(c, text, player=GUEST):
     text = text.strip()
     if not text or len(text) > 280:
         raise ValueError("chat message must be 1 to 280 characters")
-    name = "guest" if player == GUEST else nostr_lib.npub_encode(player)[:16] + "..."
+    name = _short_label(player, c)
     chat = get_chat(c)
     chat.append({"ts": int(time.time()), "name": name, "text": text})
     chat = chat[-50:]
@@ -1232,7 +1303,7 @@ def leaderboard(c):
         """
     ).fetchall()
     return {"leaderboard": [{
-        "player": player_label(r["player"]),
+        "player": _short_label(r["player"], c),
         "hands": r["hands"],
         "net_play": r["net_play"] or 0,
         "net_real": r["net_real"] or 0,
@@ -1245,9 +1316,17 @@ def leaderboard(c):
 _COMMENT_TIMES = {}  # player -> [timestamps] in-memory rate limit
 
 
-def _short_label(player):
+def _short_label(player, c=None):
+    if c is not None:
+        label = player_label(player, c)
+        # display names and guest labels pass through; npubs get shortened
+        if not label.startswith("npub1"):
+            return label
+        return label[:16] + "..."
     if player == GUEST:
         return "guest"
+    if isinstance(player, str) and player.startswith("guest:"):
+        return "guest-" + player[6:12]
     try:
         return nostr_lib.npub_encode(player)[:16] + "..."
     except Exception:
@@ -1509,7 +1588,7 @@ def standings(c, window="all", currency="play", player=GUEST):
             else:
                 break
         ranked.append({
-            "player": _short_label(st["player_key"]),
+            "player": _short_label(st["player_key"], c),
             "you": st["player_key"] == player,
             "hands": st["hands"], "wins": st["wins"],
             "win_rate": round(st["wins"] / st["hands"], 4) if st["hands"] else 0,
@@ -1526,6 +1605,369 @@ def standings(c, window="all", currency="play", player=GUEST):
     return {"window": window, "currency": currency,
             "points_formula": "points = net + wins*21",
             "standings": ranked[:50]}
+
+
+
+# ---- v6: tips, Wall of Fame, guest tokens, history waitlist ---------------
+_TIP_TIMES = {}
+
+
+def _is_pubkey(player):
+    return isinstance(player, str) and len(player) == 64 and \
+        all(ch in "0123456789abcdef" for ch in player)
+
+
+def _display_name(c, player):
+    try:
+        row = c.execute("SELECT display_name FROM players WHERE pubkey=?",
+                        (player,)).fetchone()
+        return row["display_name"] if row else None
+    except Exception:
+        return None
+
+
+def _sanitize_text(text, max_len, what):
+    if text is None:
+        return ""
+    if not isinstance(text, str):
+        raise ValueError(f"{what} must be text")
+    text = " ".join(text.split())
+    # strip control / markup-significant characters
+    text = "".join(ch for ch in text if ch.isprintable() and ch not in "<>\"`")
+    if len(text) > max_len:
+        raise ValueError(f"{what} must be at most {max_len} characters")
+    return text
+
+
+def set_display_name(c, name, player=GUEST):
+    if not _is_pubkey(player):
+        raise ValueError("log in with Nostr (NIP-07) to set a display name")
+    name = _sanitize_text(name, 24, "display name")
+    if not name:
+        raise ValueError("display name must be 1 to 24 characters")
+    ensure_player(c, player)
+    c.execute("UPDATE players SET display_name=? WHERE pubkey=?", (name, player))
+    return {"ok": True, "display_name": name, "label": name}
+
+
+def _resolve_tip_recipient(c, seat, player_ref):
+    if seat is not None:
+        if not isinstance(seat, int) or isinstance(seat, bool) or \
+                not (0 <= seat < len(GAME["seats"])):
+            raise ValueError("seat must be the index of a seated player")
+        return GAME["seats"][seat]["player"]
+    if not isinstance(player_ref, str) or not player_ref.strip():
+        raise ValueError("tip needs a seat index or a player label/pubkey")
+    ref = player_ref.strip()
+    # seated player by label first
+    for s in GAME["seats"]:
+        if ref in (s["player"], player_label(s["player"], c),
+                   _short_label(s["player"], c)):
+            return s["player"]
+    if _is_pubkey(ref):
+        ensure_player(c, ref)
+        return ref
+    row = c.execute("SELECT pubkey FROM players WHERE display_name=?",
+                    (ref,)).fetchone()
+    if row:
+        return row["pubkey"]
+    for r in c.execute("SELECT pubkey FROM players").fetchall():
+        if ref in (player_label(r["pubkey"], c), _short_label(r["pubkey"], c)):
+            return r["pubkey"]
+    raise ValueError("unknown player - tip a seated player by seat index")
+
+
+def publish_tip(tip_row):
+    if not NOSTR_PUBLISH:
+        return False
+    content = (f"{TABLE_NAME} tip: {_short_label(tip_row['from_player'])} tipped "
+               f"{_short_label(tip_row['to_player'])} {tip_row['amount']} "
+               f"{tip_row['currency']} sats. Wall of Fame grows. "
+               "#21sats #blackjack #bitcoin #lightning #nostr")
+    tags = [["t", "21sats"], ["t", "blackjack"], ["t", "lightning"]]
+    if _is_pubkey(tip_row["to_player"]):
+        tags.append(["p", tip_row["to_player"]])
+    event = nostr_lib.sign_event(table_secret(), 1, content, tags)
+    def _publish():
+        for relay in NOSTR_RELAYS:
+            try:
+                result = nostr_lib.publish_to_relay(relay, event)
+                print(f"nostr tip publish {relay}: {result[:120]}", flush=True)
+            except Exception as e:
+                print(f"nostr tip publish {relay} failed: {e}", flush=True)
+    threading.Thread(target=_publish, daemon=True).start()
+    return True
+
+
+def send_tip(c, seat=None, player_ref=None, amount=None, currency="play",
+             message="", player=GUEST):
+    if currency not in ("play", "real"):
+        raise ValueError("currency must be play or real")
+    if not isinstance(amount, int) or isinstance(amount, bool) or \
+            amount < MIN_TIP or amount > MAX_TIP:
+        raise ValueError(f"tip must be {MIN_TIP} to {MAX_TIP} sats")
+    if currency == "real":
+        if not ALLOW_REAL_SATS:
+            raise ValueError("real-sats table is disabled by the operator (ALLOW_REAL_SATS=0)")
+        if not MOCK_LNBITS and not cashier_config():
+            raise ValueError("real-sats table is locked: LNbits cashier is not configured yet")
+    message = _sanitize_text(message, 140, "tip message")
+    recipient = _resolve_tip_recipient(c, seat, player_ref)
+    if recipient == player:
+        raise ValueError("you cannot tip yourself")
+    now = time.time()
+    times = [t for t in _TIP_TIMES.get(player, []) if now - t < 60]
+    if len(times) >= TIP_RATE_LIMIT:
+        raise ValueError(f"rate limit: max {TIP_RATE_LIMIT} tips per minute")
+    if balances(c, player)[currency] < amount:
+        raise ValueError("insufficient balance for that tip")
+    times.append(now)
+    _TIP_TIMES[player] = times
+    adjust(c, currency, -amount, "tip sent",
+           ref=f"to {_short_label(recipient, c)}", player=player)
+    adjust(c, currency, amount, "tip received",
+           ref=f"from {_short_label(player, c)}", player=recipient)
+    cur = c.execute(
+        "INSERT INTO tips (ts, from_player, to_player, amount, currency, message) "
+        "VALUES (?,?,?,?,?,?)",
+        (int(now), player, recipient, amount, currency, message))
+    row = c.execute("SELECT * FROM tips WHERE id=?", (cur.lastrowid,)).fetchone()
+    announce = (f"Tip: {_short_label(player, c)} sent {amount} {currency} sats "
+                f"to {_short_label(recipient, c)}." +
+                (f" \"{message}\"" if message else ""))
+    GAME["message"] = announce
+    save_game(c)
+    chat = get_chat(c)
+    chat.append({"ts": int(now), "name": "table", "text": announce})
+    kv_set(c, "chat", json.dumps(chat[-50:]))
+    publish_tip(row)
+    return {"tip": _tip_view(c, row, player), "balances": balances(c, player),
+            "message": announce}
+
+
+def _tip_view(c, row, player=GUEST):
+    return {"id": row["id"], "ts": row["ts"],
+            "from": _short_label(row["from_player"], c),
+            "to": _short_label(row["to_player"], c),
+            "you_sent": row["from_player"] == player,
+            "you_received": row["to_player"] == player,
+            "amount": row["amount"], "currency": row["currency"],
+            "message": row["message"]}
+
+
+def wall_of_fame(c, player=GUEST, recent_limit=20):
+    week_ago = int(time.time()) - 7 * 86400
+    def top(since, currency):
+        rows = c.execute(
+            "SELECT from_player, SUM(amount) AS total, COUNT(*) AS tips "
+            "FROM tips WHERE currency=? AND ts>=? GROUP BY from_player "
+            "ORDER BY total DESC, tips DESC LIMIT 10",
+            (currency, since)).fetchall()
+        return [{"rank": i + 1, "player": _short_label(r["from_player"], c),
+                 "you": r["from_player"] == player, "total": r["total"],
+                 "tips": r["tips"], "currency": currency}
+                for i, r in enumerate(rows)]
+    biggest = c.execute(
+        "SELECT * FROM tips ORDER BY amount DESC, id ASC LIMIT 1").fetchone()
+    most_tipped = c.execute(
+        "SELECT to_player, SUM(amount) AS total, COUNT(*) AS tips FROM tips "
+        "GROUP BY to_player ORDER BY total DESC LIMIT 1").fetchone()
+    recent = c.execute("SELECT * FROM tips ORDER BY id DESC LIMIT ?",
+                       (max(1, min(50, int(recent_limit))),)).fetchall()
+    return {
+        "top_tippers_all_time": {"play": top(0, "play"), "real": top(0, "real")},
+        "top_tippers_week": {"play": top(week_ago, "play"),
+                             "real": top(week_ago, "real")},
+        "biggest_tip": _tip_view(c, biggest, player) if biggest else None,
+        "most_tipped": ({"player": _short_label(most_tipped["to_player"], c),
+                         "you": most_tipped["to_player"] == player,
+                         "total": most_tipped["total"],
+                         "tips": most_tipped["tips"]} if most_tipped else None),
+        "recent_tips": [_tip_view(c, r, player) for r in recent],
+    }
+
+
+# ---- per-browser guest identity + NIP-07 upgrade migration -----------------
+def create_guest_token(c):
+    token = secrets.token_urlsafe(24)
+    player = "guest:" + secrets.token_hex(8)
+    ensure_player(c, player)
+    c.execute("INSERT INTO guest_tokens (token_hash, player, created) "
+              "VALUES (?,?,?)",
+              (hashlib.sha256(token.encode()).hexdigest(), player,
+               int(time.time())))
+    return {"guest_token": token, "player": player,
+            "label": _short_label(player, c), "balances": balances(c, player),
+            "note": "Keep this token in your browser. Log in with Nostr "
+                    "(NIP-07) to migrate this guest balance to your npub."}
+
+
+def _guest_player_for_token(c, token):
+    if not token:
+        return None
+    row = c.execute(
+        "SELECT player, migrated_to FROM guest_tokens WHERE token_hash=?",
+        (hashlib.sha256(token.encode()).hexdigest(),)).fetchone()
+    if not row or row["migrated_to"]:
+        return None  # unknown or dead (already migrated) token
+    return row["player"]
+
+
+def migrate_guest_to_nostr(c, guest_token, pubkey):
+    """One-time move of a per-browser guest identity onto an npub."""
+    guest_player = _guest_player_for_token(c, guest_token)
+    if not guest_player or guest_player == pubkey:
+        return None
+    ensure_player(c, pubkey)
+    bal = balances(c, guest_player)
+    moved = {"play": bal["play"], "real": bal["real"],
+             "from": _short_label(guest_player, c)}
+    for currency in ("play", "real"):
+        if bal[currency]:
+            adjust(c, currency, -bal[currency],
+                   "guest migration to Nostr identity", player=guest_player)
+            adjust(c, currency, bal[currency],
+                   "guest migration received (NIP-07 upgrade)", player=pubkey)
+    # history attribution follows the person
+    for table, col in (("hands", "player"), ("posts", "player"),
+                       ("comments", "player"), ("likes", "player"),
+                       ("deposits", "player"), ("withdrawals", "player"),
+                       ("cashu_deposits", "player"),
+                       ("cashu_withdrawals", "player"),
+                       ("fedimint_deposits", "player"),
+                       ("fedimint_withdrawals", "player"),
+                       ("waitlist", "player")):
+        try:
+            c.execute(f"UPDATE {table} SET {col}=? WHERE {col}=?",
+                      (pubkey, guest_player))
+        except Exception:
+            pass
+    for col in ("bettor", "seat_player"):
+        c.execute(f"UPDATE rail_bets SET {col}=? WHERE {col}=?",
+                  (pubkey, guest_player))
+    for col in ("from_player", "to_player"):
+        c.execute(f"UPDATE tips SET {col}=? WHERE {col}=?",
+                  (pubkey, guest_player))
+    for seat in GAME["seats"]:
+        if seat["player"] == guest_player:
+            seat["player"] = pubkey
+    save_game(c)
+    c.execute("UPDATE guest_tokens SET migrated_to=?, migrated_ts=? "
+              "WHERE player=?", (pubkey, int(time.time()), guest_player))
+    return moved
+
+
+# ---- waitlist: priority by history, not first-come-first-served ------------
+def _priority(c, player):
+    hands = c.execute("SELECT COUNT(*) FROM hands WHERE player=?",
+                      (player,)).fetchone()[0]
+    ensure_player(c, player)
+    created = c.execute("SELECT created FROM players WHERE pubkey=?",
+                        (player,)).fetchone()["created"]
+    return hands, created
+
+
+def _waitlist_rows(c):
+    rows = c.execute("SELECT * FROM waitlist").fetchall()
+    scored = []
+    for r in rows:
+        hands, created = _priority(c, r["player"])
+        scored.append((r, hands, created))
+    # longest history first: most hands, then oldest account; join time
+    # is only the final tiebreak, never the primary key.
+    scored.sort(key=lambda x: (-x[1], x[2], x[0]["joined_ts"]))
+    return scored
+
+
+def waitlist_view(c, player=GUEST):
+    out = []
+    for i, (r, hands, created) in enumerate(_waitlist_rows(c), 1):
+        out.append({
+            "position": i, "player": _short_label(r["player"], c),
+            "you": r["player"] == player, "bet": r["bet"],
+            "currency": r["currency"], "side_pairs": r["side_pairs"],
+            "side_21_3": r["side_21_3"], "joined_ts": r["joined_ts"],
+            "priority": {"hands_played": hands, "account_created": created,
+                         "score": hands},
+        })
+    mine = next((w["position"] for w in out if w["you"]), None)
+    return {"queue": out, "your_position": mine,
+            "note": "Priority is by history: most hands played first, then "
+                    "oldest account. Not first-come-first-served."}
+
+
+def join_waitlist(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
+    _validate_bet(bet, currency)
+    side_pairs = _validate_side(side_pairs, "perfect pairs")
+    side_21_3 = _validate_side(side_21_3, "21+3")
+    if _seat_of(player)[1] is not None and GAME["phase"] in ("betting",):
+        raise ValueError("you already have a seat this round")
+    c.execute(
+        "INSERT INTO waitlist (player, bet, currency, side_pairs, side_21_3, "
+        "joined_ts) VALUES (?,?,?,?,?,?) ON CONFLICT(player) DO UPDATE SET "
+        "bet=excluded.bet, currency=excluded.currency, "
+        "side_pairs=excluded.side_pairs, side_21_3=excluded.side_21_3",
+        (player, bet, currency, side_pairs, side_21_3, int(time.time())))
+    view = waitlist_view(c, player)
+    return {"ok": True, "position": view["your_position"], "waitlist": view,
+            "note": "No escrow until you are seated. Veterans (most hands "
+                    "played) are seated first when seats open."}
+
+
+def leave_waitlist(c, player=GUEST):
+    cur = c.execute("DELETE FROM waitlist WHERE player=?", (player,))
+    return {"ok": True, "removed": bool(cur.rowcount),
+            "waitlist": waitlist_view(c, player)}
+
+
+def _promote_waitlist(c):
+    """Seat waitlisted players in priority order into open seats.
+    Escrow happens now; insufficient balance skips + drops that player."""
+    seated, dropped = [], []
+    if GAME["phase"] != "betting":
+        return seated
+    for r, hands, _created in list(_waitlist_rows(c)):
+        if len(GAME["seats"]) >= MAX_SEATS:
+            break
+        if _seat_of(r["player"])[1] is not None:
+            c.execute("DELETE FROM waitlist WHERE player=?", (r["player"],))
+            continue
+        total = r["bet"] + r["side_pairs"] + r["side_21_3"]
+        if balances(c, r["player"])[r["currency"]] < total:
+            c.execute("DELETE FROM waitlist WHERE player=?", (r["player"],))
+            dropped.append(_short_label(r["player"], c))
+            continue
+        c.execute("DELETE FROM waitlist WHERE player=?", (r["player"],))
+        _seat_player(c, r["bet"], r["currency"], r["player"],
+                     r["side_pairs"], r["side_21_3"])
+        seated.append(_short_label(r["player"], c))
+    if seated or dropped:
+        parts = []
+        if seated:
+            parts.append("Waitlist seated by history priority: "
+                         + ", ".join(seated) + ".")
+        if dropped:
+            parts.append("Waitlist dropped (insufficient balance): "
+                         + ", ".join(dropped) + ".")
+        GAME["message"] = (GAME.get("message", "") + " " +
+                           " ".join(parts)).strip()
+        save_game(c)
+    return seated
+
+
+def _maybe_promote_after_settle(c):
+    """Round settled: if anyone waits, open the next round and seat them
+    in history-priority order. Empty waitlist keeps the done display."""
+    try:
+        waiting = c.execute("SELECT COUNT(*) FROM waitlist").fetchone()[0]
+    except Exception:
+        return
+    if not waiting or GAME["phase"] != "done":
+        return
+    _settle_rail_bets(c)
+    GAME.update(phase="betting", dealer=[], seats=[], active_seat=0)
+    _promote_waitlist(c)
+    save_game(c)
 
 
 # --------------------------------------------------------------------------
@@ -2525,7 +2967,7 @@ def table_npub():
 def publish_result(net, total_bet, player=GUEST, currency="play", message=""):
     if not NOSTR_PUBLISH:
         return
-    who = "a guest" if player == GUEST else nostr_lib.npub_encode(player)[:20] + "..."
+    who = "a guest" if not _is_pubkey(player) else nostr_lib.npub_encode(player)[:20] + "..."
     outcome = f"won {net} sats" if net > 0 else (f"lost {-net} sats" if net < 0 else "pushed")
     content = (
         f"21 Sats Blackjack: {who} {outcome} on a {total_bet}-sat "
@@ -2534,7 +2976,7 @@ def publish_result(net, total_bet, player=GUEST, currency="play", message=""):
         "#21sats #blackjack #lightning #nostr"
     )
     tags = [["t", "21sats"], ["t", "blackjack"], ["t", "lightning"]]
-    if player != GUEST:
+    if _is_pubkey(player):
         tags.append(["p", player])
     event = nostr_lib.sign_event(table_secret(), 1, content, tags)
 
@@ -2551,14 +2993,17 @@ def publish_result(net, total_bet, player=GUEST, currency="play", message=""):
 
 def current_player(handler, c):
     token = handler.headers.get("X-Session-Token", "")
-    if not token:
-        return GUEST
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
-    row = c.execute(
-        "SELECT pubkey FROM sessions WHERE token_hash=? AND expires>?",
-        (token_hash, int(time.time())),
-    ).fetchone()
-    return row["pubkey"] if row else GUEST
+    if token:
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        row = c.execute(
+            "SELECT pubkey FROM sessions WHERE token_hash=? AND expires>?",
+            (token_hash, int(time.time())),
+        ).fetchone()
+        if row:
+            return row["pubkey"]
+    guest_player = _guest_player_for_token(
+        c, handler.headers.get("X-Guest-Token", ""))
+    return guest_player or GUEST
 
 
 def nostr_challenge(c):
@@ -2571,7 +3016,7 @@ def nostr_challenge(c):
     }
 
 
-def nostr_login(c, event):
+def nostr_login(c, event, guest_token=None):
     if not isinstance(event, dict) or event.get("kind") != 22242:
         raise ValueError("login event must be kind 22242")
     if abs(int(time.time()) - int(event.get("created_at", 0))) > 300:
@@ -2591,11 +3036,14 @@ def nostr_login(c, event):
         (hashlib.sha256(token.encode()).hexdigest(), pubkey,
          int(time.time()) + 30 * 24 * 3600),
     )
+    migrated = migrate_guest_to_nostr(c, guest_token, pubkey)
     return {
         "session_token": token,
         "pubkey": pubkey,
         "npub": nostr_lib.npub_encode(pubkey),
         "balances": balances(c, pubkey),
+        "migrated_guest": migrated,
+        "display_name": _display_name(c, pubkey),
     }
 
 
@@ -2648,8 +3096,9 @@ class Handler(BaseHTTPRequestHandler):
                     with db() as c:
                         state = public_state(c)
                     self.send_json({
-                        "ok": True, "service": "21-sats-blackjack", "version": 5,
-                        "private_table": True, "access_code_required": bool(TABLE_ACCESS_CODE),
+                        "ok": True, "service": "21-sats-blackjack", "version": 6,
+                        "private_table": True,
+                        "access_code_required": bool(TABLE_ACCESS_CODE),
                         "mock_lnbits": MOCK_LNBITS,
                         "cashier_configured": state["cashier"]["configured"],
                         "cashu": state["cashu"],
@@ -2657,6 +3106,7 @@ class Handler(BaseHTTPRequestHandler):
                         "nostr_relays": len(NOSTR_RELAYS),
                         "table_npub": table_npub(),
                         "phase": state["phase"],
+                        "transparency": state["transparency"],
                     })
                 elif path == "/api/chat":
                     with db() as c:
@@ -2664,6 +3114,12 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == "/api/rail/history":
                     with db() as c:
                         self.send_json(rail_history(c, current_player(self, c)))
+                elif path == "/api/wall":
+                    with db() as c:
+                        self.send_json(wall_of_fame(c, current_player(self, c)))
+                elif path == "/api/waitlist":
+                    with db() as c:
+                        self.send_json(waitlist_view(c, current_player(self, c)))
                 elif path == "/api/leaderboard":
                     with db() as c:
                         self.send_json(leaderboard(c))
@@ -2740,8 +3196,32 @@ class Handler(BaseHTTPRequestHandler):
             body = self.read_json()
             with LOCK, db() as c:
                 player = current_player(self, c)
-                if path == "/api/nostr/login":
-                    result = nostr_login(c, body.get("event"))
+                if path == "/api/guest":
+                    result = create_guest_token(c)
+                elif path == "/api/tip":
+                    result = send_tip(c, body.get("seat"), body.get("player"),
+                                      body.get("amount"),
+                                      body.get("currency", "play"),
+                                      body.get("message", ""), player)
+                    result["state"] = public_state(c, player)
+                elif path == "/api/profile":
+                    result = set_display_name(c, body.get("display_name"), player)
+                elif path == "/api/waitlist":
+                    result = join_waitlist(c, body.get("bet"),
+                                           body.get("currency", "play"),
+                                           player, body.get("side_pairs", 0),
+                                           body.get("side_21_3", 0))
+                elif path == "/api/waitlist/promote":
+                    if GAME["phase"] == "done":
+                        _maybe_promote_after_settle(c)
+                    elif GAME["phase"] == "betting":
+                        _promote_waitlist(c)
+                    result = public_state(c, player)
+                elif path == "/api/nostr/login":
+                    result = nostr_login(
+                        c, body.get("event"),
+                        body.get("guest_token") or
+                        self.headers.get("X-Guest-Token", ""))
                 elif path == "/api/nostr/logout":
                     token = self.headers.get("X-Session-Token", "")
                     c.execute("DELETE FROM sessions WHERE token_hash=?",
@@ -2825,7 +3305,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with LOCK, db() as c:
                 player = current_player(self, c)
-                if path.startswith("/api/comments/"):
+                if path == "/api/waitlist":
+                    result = leave_waitlist(c, player)
+                elif path.startswith("/api/comments/"):
                     result = delete_comment(c, int(path.rsplit("/", 1)[1]), player)
                 else:
                     return self.send_json({"error": "not found"}, 404)
@@ -2841,7 +3323,7 @@ def main():
     init_db()
     load_game()
     server = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
-    print(f"21 Sats Blackjack v5 listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
+    print(f"21 Sats Blackjack v6 listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
     server.serve_forever()
 
 

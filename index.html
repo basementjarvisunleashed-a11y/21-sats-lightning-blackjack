@@ -156,6 +156,7 @@
         <li>Insurance pays 2:1 when the dealer shows an ace. Surrender your first two cards for half back.</li>
         <li>Up to 5 seats vs one dealer hand. Side bets: Perfect Pairs (6:1 / 12:1 / 25:1) and 21+3 (5:1 to 100:1), 21-2,100 sats.</li>
         <li>Table limits: 21 to 21,000 sats a hand.</li>
+        <li><b>Tips + Wall of Fame:</b> tip seated players 1-21,000 sats; top tippers are enshrined. <b>Waitlist:</b> priority by hands played, not arrival.</li>
         <li><b>Rail betting:</b> guests bet on seated players before the deal - win/lose 1.9x, blackjack 9x, bust 3.5x (total return). Push refunds win/lose. Main game only; side bets and insurance do not count.</li>
       </ul>
       <div class="fair" id="fairBox">Provably fair shoe: preparing commitment&hellip;</div>
@@ -208,6 +209,23 @@
   </div>
   <div class="panels">
     <div class="panel">
+      <h2>Tip the players &mdash; Wall of Fame</h2>
+      <div class="fair">Send sats to a seated player and get your name on the Wall of Fame. Tips are instant, in the currency selected above, 1-21,000 sats.</div>
+      <p><label>Tip amount (sats) <input id="tipAmount" type="number" value="21" min="1" max="21000" step="1"></label>
+      <label>Message <input id="tipMessage" type="text" maxlength="140" size="24" placeholder="nice hand"></label></p>
+      <div id="tipBox" class="fair">Loading&hellip;</div>
+      <div id="wallBox" class="fair">Loading the Wall of Fame&hellip;</div>
+    </div>
+    <div class="panel">
+      <h2>Waitlist &mdash; veterans first</h2>
+      <div class="fair">Table full or round in play? Join the waitlist with your intended bet (no escrow until seated). Priority is by <b>history, not first-come-first-served</b>: most hands played first, then oldest account. When seats open, the longest-history players are seated first.</div>
+      <p><button id="waitlistJoin" type="button">Join waitlist with selected bet</button>
+      <button id="waitlistLeave" type="button">Leave waitlist</button></p>
+      <div id="waitlistBox" class="fair">Loading&hellip;</div>
+    </div>
+  </div>
+  <div class="panels">
+    <div class="panel">
       <h2>Table chat</h2>
       <div class="chatbox" id="chatBox">Loading&hellip;</div>
       <p><input id="chatInput" type="text" maxlength="280" size="34" placeholder="Say something at the table">
@@ -232,12 +250,12 @@
     <div id="history" class="fair">Loading&hellip;</div>
   </div>
 
-  <footer>One coin, one table, twenty-one. Open source - run your own private game. @basementjarvisu &middot; basementjarvisunleashed@gmail.com</footer>
+  <footer>One coin, one table, twenty-one. Open source (MIT) - Bitcoin only, sats only - run your own private game. <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">Source</a>. @basementjarvisu &middot; basementjarvisunleashed@gmail.com</footer>
 </div>
 
 <script>
 'use strict';
-// 21 Sats v5 frontend: thin client. The server deals, escrows and settles.
+// 21 Sats v6 frontend: thin client. The server deals, escrows and settles.
 var CHIP_VALUES = [21,100,500,1000,2100];
 var selectedBet = 100, currency = 'play', S = null, depositHash = null, pollTimer = null;
 
@@ -245,7 +263,7 @@ function fmt(n){ return Number(n).toLocaleString('en-CA'); }
 function el(id){ return document.getElementById(id); }
 function tableCode(){ return window.localStorage.getItem('bj_table_code') || ''; }
 function api(path, body){
-  var opts = {headers:{'Content-Type':'application/json','X-Table-Code':tableCode(),'X-Session-Token':window.localStorage.getItem('bj_session')||''}};
+  var opts = {headers:{'Content-Type':'application/json','X-Table-Code':tableCode(),'X-Session-Token':window.localStorage.getItem('bj_session')||'','X-Guest-Token':window.localStorage.getItem('bj_guest_token')||''}};
   if (body !== undefined){ opts.method='POST'; opts.body=JSON.stringify(body); }
   return fetch(path, opts).then(function(r){
     return r.json().then(function(j){
@@ -545,15 +563,25 @@ document.addEventListener('keydown', function(e){
 function renderIdentity(){
   var box=el('nostrBox');
   if (!S) { box.innerHTML=''; return; }
-  var who = S.player.guest ? 'Playing as <b>guest</b>'
-    : 'Nostr identity: <b>'+S.player.npub.slice(0,16)+'&hellip;'+S.player.npub.slice(-6)+'</b>';
+  var who = S.player.guest
+    ? 'Playing as <b>'+esc(S.player.label||'guest')+'</b> (your own guest balance in this browser).<br>'+
+      '<b>Guest? Log in with Nostr (NIP-07)</b> to keep your balance under your npub - it migrates once, automatically.'
+    : 'Nostr identity: <b>'+esc(S.player.display_name||(S.player.npub.slice(0,16)+'...'+S.player.npub.slice(-6)))+'</b>';
   var relays = S.nostr.relays ? ' &middot; results publish to '+S.nostr.relays+' relay(s) as '+S.nostr.table_npub.slice(0,16)+'&hellip;'
                                : ' &middot; relay publishing off';
   box.innerHTML = who + relays + '<br>' +
     (S.player.guest
-      ? '<button type="button" id="nostrConnect">Connect Nostr (NIP-07)</button>'
-      : '<button type="button" id="nostrLogout">Disconnect</button>');
+      ? '<button type="button" id="nostrConnect">Guest? Log in with Nostr (NIP-07)</button>'
+      : '<button type="button" id="nostrLogout">Disconnect</button> '+
+        '<input type="text" id="displayName" maxlength="24" size="16" placeholder="Display name" value="'+esc(S.player.display_name||'')+'"> '+
+        '<button type="button" id="displayNameBtn">Set name (Wall of Fame)</button>');
   var c=el('nostrConnect'); if (c) c.onclick=connectNostr;
+  var dn=el('displayNameBtn'); if (dn) dn.onclick=function(){
+    api('/api/profile',{display_name:el('displayName').value}).then(function(){
+      el('message').textContent='Display name set - see the Wall of Fame.';
+      refresh();
+    }).catch(fail);
+  };
   var l=el('nostrLogout'); if (l) l.onclick=function(){
     api('/api/nostr/logout',{}).then(function(){
       window.localStorage.removeItem('bj_session'); refresh(); loadHistory();
@@ -571,7 +599,13 @@ function connectNostr(){
     return api('/api/nostr/login', {event:event});
   }).then(function(r){
     window.localStorage.setItem('bj_session', r.session_token);
-    el('message').textContent='Connected as '+r.npub.slice(0,20)+'... Your balances now follow your Nostr identity.';
+    if (r.migrated_guest){
+      window.localStorage.removeItem('bj_guest_token');
+      el('message').textContent='Connected as '+r.npub.slice(0,20)+'... Guest balance migrated to your npub: '+
+        fmt(r.migrated_guest.play)+' play / '+fmt(r.migrated_guest.real)+' real sats.';
+    } else {
+      el('message').textContent='Connected as '+r.npub.slice(0,20)+'... Your balances now follow your Nostr identity.';
+    }
     refresh(); loadHistory();
   }).catch(fail);
 }
@@ -674,7 +708,7 @@ function wirePosts(posts){
         Array.prototype.forEach.call(box.querySelectorAll('[data-delcomment]'), function(db){
           db.onclick=function(){
             fetch('/api/comments/'+db.getAttribute('data-delcomment'),{method:'DELETE',
-              headers:{'X-Table-Code':tableCode(),'X-Session-Token':window.localStorage.getItem('bj_session')||''}})
+              headers:{'X-Table-Code':tableCode(),'X-Session-Token':window.localStorage.getItem('bj_session')||'','X-Guest-Token':window.localStorage.getItem('bj_guest_token')||''}})
               .then(function(){ loadPosts(); });
           };
         });
@@ -751,9 +785,75 @@ el('chatBtn').onclick=sendChat;
 el('chatInput').addEventListener('keydown', function(e){ if (e.key==='Enter') sendChat(); });
 el('depositBtn').onclick=deposit;
 el('withdrawBtn').onclick=withdraw;
-refresh().then(function(){ loadHistory(); loadChat(); loadLeaderboard(); loadPosts(); }).catch(function(e){
+function medal(i){ return ['\uD83E\uDD47','\uD83E\uDD48','\uD83E\uDD49'][i]||(i+1)+'.'; }
+function renderWallWaitlist(){
+  if (!S) return;
+  var tipBox=el('tipBox');
+  if (tipBox){
+    tipBox.innerHTML = (S.seats&&S.seats.length) ? S.seats.map(function(seat,i){
+      return '<div>Seat '+(i+1)+': <b>'+esc(seat.player)+'</b> '+
+        (seat.you?'<span class="betline">your seat</span>'
+                 :'<button type="button" data-tip-seat="'+i+'">Tip</button>')+'</div>';
+    }).join('') : 'No seated players to tip yet.';
+    Array.prototype.forEach.call(tipBox.querySelectorAll('[data-tip-seat]'),function(b){
+      b.onclick=function(){
+        api('/api/tip',{seat:parseInt(b.getAttribute('data-tip-seat'),10),
+          amount:parseInt(el('tipAmount').value,10),currency:currency,
+          message:el('tipMessage').value}).then(function(r){
+          S=r.state; render(); loadHistory(); loadChat();
+          el('message').textContent=r.message;
+        }).catch(fail);
+      };
+    });
+  }
+  var wall=S.wall||{}, wb=el('wallBox');
+  if (wb){
+    function topList(rows){ return rows&&rows.length?rows.map(function(r,i){
+      return '<div>'+medal(i)+' <b>'+esc(r.player)+'</b>'+(r.you?' (you)':'')+' - '+fmt(r.total)+' sats ('+r.tips+' tips)</div>';
+    }).join(''):'<div>No tips yet - be the first name on the wall.</div>'; }
+    wb.innerHTML='<h3>Wall of Fame - top tippers (all time, play)</h3>'+topList(wall.top_tippers_all_time&&wall.top_tippers_all_time.play)+
+      '<h3>This week (play)</h3>'+topList(wall.top_tippers_week&&wall.top_tippers_week.play)+
+      '<h3>All time (real)</h3>'+topList(wall.top_tippers_all_time&&wall.top_tippers_all_time.real)+
+      (wall.biggest_tip?'<div><b>Biggest single tip:</b> '+fmt(wall.biggest_tip.amount)+' '+wall.biggest_tip.currency+' sats, '+esc(wall.biggest_tip.from)+' to '+esc(wall.biggest_tip.to)+'</div>':'')+
+      (wall.most_tipped?'<div><b>Most tipped player:</b> '+esc(wall.most_tipped.player)+' ('+fmt(wall.most_tipped.total)+' sats)</div>':'')+
+      '<h3>Recent tips</h3>'+((wall.recent_tips||[]).map(function(t){
+        return '<div>'+esc(t.from)+' tipped '+esc(t.to)+' '+fmt(t.amount)+' '+t.currency+' sats'+(t.message?' - '+esc(t.message):'')+'</div>';
+      }).join('')||'<div>None yet.</div>');
+  }
+  var wl=S.waitlist||{}, box=el('waitlistBox');
+  if (box){
+    box.innerHTML=((wl.queue||[]).length?wl.queue.map(function(w){
+      return '<div>#'+w.position+' <b>'+esc(w.player)+'</b>'+(w.you?' (you)':'')+' - bet '+fmt(w.bet)+' '+w.currency+
+        ' sats &middot; priority: '+fmt(w.priority.hands_played)+' hands played</div>';
+    }).join(''):'<div>Waitlist empty.</div>')+
+      '<div class="fair">'+esc(wl.note||'')+(wl.your_position?' Your position: #'+wl.your_position+'.':'')+'</div>';
+  }
+}
+var _render2 = render;
+render = function(){ _render2(); renderWallWaitlist(); };
+el('waitlistJoin').onclick=function(){
+  var sb=sideBets();
+  api('/api/waitlist', Object.assign({bet:selectedBet,currency:currency},sb)).then(function(r){
+    el('message').textContent='On the waitlist at position #'+r.position+' (history priority). '+r.note;
+    refresh();
+  }).catch(fail);
+};
+el('waitlistLeave').onclick=function(){
+  fetch('/api/waitlist',{method:'DELETE',headers:{'X-Table-Code':tableCode(),
+    'X-Session-Token':window.localStorage.getItem('bj_session')||'',
+    'X-Guest-Token':window.localStorage.getItem('bj_guest_token')||''}})
+    .then(function(){ refresh(); });
+};
+function ensureGuestToken(){
+  if (window.localStorage.getItem('bj_session') ||
+      window.localStorage.getItem('bj_guest_token')) return Promise.resolve();
+  return api('/api/guest',{}).then(function(r){
+    window.localStorage.setItem('bj_guest_token', r.guest_token);
+  }).catch(function(){});
+}
+ensureGuestToken().then(function(){ refresh().then(function(){ loadHistory(); loadChat(); loadLeaderboard(); loadPosts(); }).catch(function(e){
   el('message').textContent='Game server unreachable: '+e.message+' - is the blackjack container running?';
-});
+}); });
 setInterval(function(){ refresh(); loadChat(); }, 3000);
 setInterval(function(){ loadLeaderboard(); loadPosts(); }, 15000);
 

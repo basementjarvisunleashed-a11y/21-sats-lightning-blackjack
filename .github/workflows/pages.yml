@@ -1,0 +1,26 @@
+# HGX Arcade Pages: deploy website/ static site
+name: GitHub Pages (static play page)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [website/**, play-offline.html, .github/workflows/pages.yml]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage static play page
+        run: |
+          mkdir -p _site
+          cp -r website/* _site/
+          cp play-offline.html _site/play-offline.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4

@@ -267,7 +267,7 @@ class BlackjackV2Test(unittest.TestCase):
         _, ph = api("/api/history", token=p2)
         self.assertEqual(gh["hands"][0]["net"], guest_seat["net"])
         self.assertEqual(ph["hands"][0]["net"], p2_seat["net"])
-        self.assertEqual(s["version"], 12)
+        self.assertEqual(s["version"], 13)
 
     def test_v3_seat_limit(self):
         api("/api/faucet", {})
@@ -326,9 +326,9 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v4_flex_comments_likes_standings(self):
         # health/state version + social config
         _, h = api("/api/health")
-        self.assertEqual(h["version"], 12)
+        self.assertEqual(h["version"], 13)
         _, st = api("/api/state")
-        self.assertEqual(st["version"], 12)
+        self.assertEqual(st["version"], 13)
         self.assertIn("table_name", st["social"])
         self.assertTrue(st["social"]["x_handle"].startswith("@"))
         # settle a hand, flex it
@@ -414,7 +414,7 @@ class BlackjackV2Test(unittest.TestCase):
             self.play_hand()
         status, s = api("/api/seat", {"bet": 100, "currency": "play"}, seated)
         self.assertEqual(status, 200, s)
-        self.assertEqual(s["version"], 12)
+        self.assertEqual(s["version"], 13)
         self.assertTrue(s["rail"]["open"])
         self.assertEqual(s["rail"]["odds"]["blackjack"], 9.0)
         _, guest_before = api("/api/state")
@@ -480,7 +480,7 @@ class BlackjackV2Test(unittest.TestCase):
         self.assertEqual(g["balances"]["play"], 21000)
         status, st = api("/api/state", guest_token=gt)
         self.assertTrue(st["player"]["guest_token_identity"])
-        self.assertEqual(st["version"], 12)
+        self.assertEqual(st["version"], 13)
         # seat the shared guest, tip them from the token guest
         status, s = api("/api/seat", {"bet": 100, "currency": "play"})
         if status != 200:  # table busy from earlier test: settle/clear first
@@ -558,7 +558,7 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v7_proof_public_endpoints(self):
         import hashlib as hl
         status, s = api("/api/state")
-        self.assertEqual(s["version"], 12)
+        self.assertEqual(s["version"], 13)
         self.assertTrue(s["game"]["name"].startswith("Block 980,429"), s["game"])
         self.assertEqual(len(s["shoe"]["commitment"]), 64)
         self.assertIn("entropy", s["shoe"])
@@ -568,7 +568,7 @@ class BlackjackV2Test(unittest.TestCase):
         # proof endpoints need no login/code
         status, proof = api("/api/proof")
         self.assertEqual(status, 200)
-        self.assertEqual(proof["version"], 12)
+        self.assertEqual(proof["version"], 13)
         self.assertIn("chains", proof)
         status, v = api("/api/proof/verify-chain")
         self.assertTrue(v["ok"], v)
@@ -681,7 +681,7 @@ class BlackjackV2Test(unittest.TestCase):
 
     def test_v11_health_odds_config(self):
         status, h = api("/api/health")
-        self.assertEqual(h["version"], 12)
+        self.assertEqual(h["version"], 13)
         self.assertGreaterEqual(h["feature_registry_count"], 100)
         self.assertIn(h["table_config"]["variant"],
                       ("classic", "speed", "infinite", "salon"))
@@ -827,7 +827,7 @@ class AccessCodeTest(unittest.TestCase):
                 self.assertEqual(e.code, 401)
             # proof is public to viewers: no code needed
             with urllib.request.urlopen(base + "/api/proof", timeout=5) as r:
-                self.assertEqual(json.loads(r.read())["version"], 12)
+                self.assertEqual(json.loads(r.read())["version"], 13)
             with urllib.request.urlopen(base + "/api/proof/verify-chain", timeout=5) as r:
                 self.assertTrue(json.loads(r.read())["ok"])
             # wrong code -> 401, right code -> 200
@@ -1710,7 +1710,7 @@ class V8HttpTest(unittest.TestCase):
                 except Exception:
                     pass
                 time.sleep(0.2)
-            self.assertEqual(health["version"], 12)
+            self.assertEqual(health["version"], 13)
             self.assertEqual(health["access"]["mode"], "anyone")
             # node-check public summary: local tip + mock LND passes
             status, check = call("/api/dealer/node-check")
@@ -2056,7 +2056,7 @@ class V9HttpTest(unittest.TestCase):
                 except Exception:
                     pass
                 time.sleep(0.2)
-            self.assertEqual(health["version"], 12)
+            self.assertEqual(health["version"], 13)
             self.assertTrue(health["registry"]["genesis"])
             self.assertEqual(health["lobby_url"], "/")
             self.assertEqual(health["table_url"], "/blackjack")
@@ -2163,7 +2163,7 @@ class V10LobbyFirstParityTest(unittest.TestCase):
         sv = self.sv
         with sv.db() as c:
             cat = sv.games_catalog(c)
-            self.assertEqual(cat["version"], 12)
+            self.assertEqual(cat["version"], 13)
             ids = [g["id"] for g in cat["games"]]
             self.assertEqual(ids, ["blackjack", "poker", "roulette",
                                    "dice"])
@@ -2351,7 +2351,7 @@ class V10HundredFeaturesTest(unittest.TestCase):
             fees = sv.fee_estimate()
             self.assertIn("available", fees)
             m = sv.metrics(c)
-            self.assertEqual(m["version"], 12)
+            self.assertEqual(m["version"], 13)
             c.commit()
 
     def test_maintenance_and_announce(self):
@@ -2924,7 +2924,7 @@ class V11Tier1UnitTest(unittest.TestCase):
 
     def test_registry_and_version(self):
         sv = self.sv
-        self.assertEqual(sv.VERSION, 12)
+        self.assertEqual(sv.VERSION, 13)
         self.assertGreaterEqual(len(sv.FEATURE_REGISTRY), 100)
         ids = {f[0] for f in sv.FEATURE_REGISTRY}
         for fid in ("multi_hand_solo", "infinite_shared_hand",

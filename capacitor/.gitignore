@@ -1,0 +1,17 @@
+# Capacitor build output + signing material — never commit.
+# Scrub rule: no certificates, provisioning profiles, API keys, or
+# push credentials in this repo, ever (see ../docs/IOS.md).
+node_modules/
+ios/App/App/public/
+ios/App/Pods/
+ios/DerivedData/
+*.xcarchive
+*.ipa
+*.p12
+*.cer
+*.mobileprovision
+*.p8
+AuthKey_*.p8
+.env
+.env.*
+!.env.example

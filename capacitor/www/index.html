@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<!-- HGX Arcade — Capacitor shell: bundled dealer picker.
+     The game is server-authoritative on the dealer's laptop/node;
+     this page only chooses WHICH table the WKWebView opens.
+     Genesis is the default; any dealer funnel/local URL works.
+     WKWebView cannot load .onion — stated plainly, never faked. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HGX Arcade — Choose your table</title>
+<meta name="color-scheme" content="dark">
+<style>
+:root{
+ --bg0:#060607;--bg1:#0b0b0e;--glass:rgba(22,22,29,.66);--glass2:rgba(30,30,40,.55);
+ --stroke:rgba(255,255,255,.09);--stroke-gold:rgba(247,147,26,.38);
+ --gold:#f7931a;--gold2:#ffb54d;--gold3:#ffd9a0;
+ --text:#f7f3ea;--muted:#b3ab9c;--red:#ff9d9d;
+ --r-m:18px;--r-l:26px;--sh-2:0 14px 38px rgba(0,0,0,.55);
+ --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;font-family:var(--font);color:var(--text);line-height:1.55;
+ -webkit-font-smoothing:antialiased;
+ background:
+  radial-gradient(900px 520px at 72% -12%,rgba(247,147,26,.20),transparent 62%),
+  radial-gradient(700px 500px at -12% 30%,rgba(64,120,180,.13),transparent 60%),
+  linear-gradient(180deg,var(--bg1),var(--bg0) 60%,#040405);
+ padding:calc(20px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right))
+         calc(28px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+main{max-width:560px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:12px;margin:18px 2px 6px}
+.coin{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
+ font-size:30px;font-weight:900;color:#fff;transform:rotate(-8deg);flex:0 0 auto;
+ background:radial-gradient(circle at 32% 26%,#ffd9a0,var(--gold) 52%,#b96a08 92%);
+ box-shadow:0 0 0 2px rgba(255,217,160,.5),0 8px 22px rgba(247,147,26,.45),
+  inset 0 -7px 13px rgba(0,0,0,.32),inset 0 5px 9px rgba(255,255,255,.35)}
+.brand b{font-size:24px;letter-spacing:-.03em}
+.brand b i{font-style:normal;color:var(--gold)}
+.brand small{display:block;color:var(--muted);font-size:11px;font-weight:700;
+ letter-spacing:.14em;text-transform:uppercase}
+h1{font-size:clamp(1.9rem,7vw,2.6rem);line-height:1.08;letter-spacing:-.03em;margin:.7em 0 .3em}
+h1 span{background:linear-gradient(120deg,var(--gold3),var(--gold) 55%,#c96f06);
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{color:var(--muted);margin:0 0 22px}
+.card{background:linear-gradient(180deg,var(--glass2),var(--glass));
+ border:1px solid var(--stroke);border-radius:var(--r-l);padding:20px;margin-bottom:14px;
+ backdrop-filter:blur(18px) saturate(1.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);
+ box-shadow:var(--sh-2),inset 0 1px 0 rgba(255,255,255,.07)}
+.card h2{margin:0 0 6px;font-size:1.1rem;letter-spacing:-.02em}
+.card p{color:var(--muted);margin:0 0 14px;font-size:14.5px}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
+ min-height:54px;padding:14px 22px;border-radius:999px;border:0;cursor:pointer;
+ font:inherit;font-size:16px;font-weight:800;text-decoration:none;
+ transition:transform .18s cubic-bezier(.22,.9,.28,1),border-color .2s}
+.btn.primary{color:#1a1002;background:linear-gradient(145deg,var(--gold3),var(--gold));
+ box-shadow:0 10px 30px rgba(247,147,26,.32)}
+.btn.glass{color:var(--text);background:rgba(255,255,255,.06);border:1px solid var(--stroke)}
+.btn:active{transform:scale(.985)}
+label{display:block;font-weight:800;margin-bottom:8px}
+input{width:100%;min-height:52px;padding:12px 16px;border-radius:14px;
+ font:inherit;font-size:16px;color:var(--text);
+ background:rgba(255,255,255,.06);border:1px solid var(--stroke);margin-bottom:12px}
+input::placeholder{color:#8a8375}
+:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.err{color:var(--red);font-weight:700;min-height:1.4em;margin:10px 0 0;font-size:14.5px}
+.note{color:var(--muted);font-size:13.5px;margin:18px 2px 0}
+.note code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;
+ background:rgba(255,255,255,.07);border:1px solid var(--stroke);
+ padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+.remember{display:flex;gap:10px;align-items:center;color:var(--muted);
+ font-size:14px;margin:0 0 14px;font-weight:600}
+.remember input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--gold)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+ <div class="brand">
+  <span class="coin" aria-hidden="true">₿</span>
+  <span><b>HGX <i>Arcade</i></b><small>Your keys · Your node</small></span>
+ </div>
+
+ <h1>Choose your <span>table.</span></h1>
+ <p class="lede">Every game runs on a dealer's own laptop and Bitcoin node —
+ this shell just opens the table you pick. No central casino, no custodial
+ account.</p>
+
+ <section class="card" aria-labelledby="genesis-h">
+  <h2 id="genesis-h">⚡ Genesis Table</h2>
+  <p>The first HGX Arcade table: world lobby + 21 Sats Lightning Blackjack,
+  live while its dealer's laptop and node are up.</p>
+  <button class="btn primary" id="play-genesis" type="button">Play at Genesis</button>
+ </section>
+
+ <section class="card" aria-labelledby="custom-h">
+  <h2 id="custom-h">🏠 Your dealer's table</h2>
+  <p>Running your own table, or playing at a friend's? Enter its HTTPS
+  funnel address (or a LAN address during development).</p>
+  <form id="custom-form" novalidate>
+   <label for="dealer-url">Dealer table URL</label>
+   <input id="dealer-url" name="dealer-url" type="url" inputmode="url"
+    autocomplete="url" autocapitalize="none" spellcheck="false"
+    placeholder="https://your-table.example.ts.net/">
+   <label class="remember"><input type="checkbox" id="remember" checked>
+    Remember this table on this device</label>
+   <button class="btn glass" type="submit">Open this table</button>
+   <p class="err" id="err" role="alert"></p>
+  </form>
+ </section>
+
+ <p class="note"><strong>Honest limit:</strong> this native shell uses
+ WKWebView, which <strong>cannot load <code>.onion</code> addresses</strong>.
+ For the Genesis onion table, use Tor Browser on the onion address from the
+ website, or the HTTPS funnel above. Identity inside the app is NIP-46 or
+ guest — Safari signer extensions do not run in native shells either.</p>
+ <p class="note">Open source (MIT) ·
+ <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack"
+    style="color:var(--gold2)">github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack</a></p>
+</main>
+
+<script>
+(function(){
+"use strict";
+var GENESIS="https://hgx.tailde0a74.ts.net/";
+var KEY="hgx-arcade-dealer-url";
+var input=document.getElementById("dealer-url");
+var err=document.getElementById("err");
+
+function haptic(){
+ /* Real Taptic feedback exists only in the native shell; guarded so
+    this page also works in a plain browser during development. */
+ try{
+  var H=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Haptics;
+  if(H&&H.impact)H.impact({style:"MEDIUM"});
+ }catch(e){/* no haptics: visual feedback only */}
+}
+function openTable(url){
+ haptic();
+ /* Same-WebView navigation: the table is the app from here.
+    Back navigation returns to this picker via the native shell. */
+ window.location.href=url;
+}
+document.getElementById("play-genesis").addEventListener("click",function(){
+ openTable(GENESIS);
+});
+
+/* Restore a remembered dealer (this device only; never synced). */
+try{
+ var saved=window.localStorage.getItem(KEY);
+ if(saved)input.value=saved;
+}catch(e){/* storage unavailable: picker still works */}
+
+document.getElementById("custom-form").addEventListener("submit",function(ev){
+ ev.preventDefault();
+ err.textContent="";
+ var raw=input.value.trim();
+ if(!raw){err.textContent="Enter a dealer table URL first.";input.focus();return;}
+ if(!/^https?:\/\//i.test(raw))raw="https://"+raw;
+ var url;
+ try{url=new URL(raw);}catch(e){
+  err.textContent="That does not look like a valid URL.";input.focus();return;
+ }
+ if(/\.onion$/i.test(url.hostname)){
+  err.textContent="WKWebView cannot load .onion addresses. Use the dealer's "+
+   "HTTPS funnel address here, or open the onion table in Tor Browser.";
+  input.focus();return;
+ }
+ var isLocal=/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(url.hostname)||
+  /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname);
+ if(url.protocol!=="https:"&&!isLocal){
+  err.textContent="Use an https:// address (plain http is only allowed for "+
+   "localhost / LAN development tables).";
+  input.focus();return;
+ }
+ try{
+  if(document.getElementById("remember").checked)
+   window.localStorage.setItem(KEY,url.href);
+  else window.localStorage.removeItem(KEY);
+ }catch(e){/* remembering is optional */}
+ openTable(url.href);
+});
+})();
+</script>
+</body>
+</html>

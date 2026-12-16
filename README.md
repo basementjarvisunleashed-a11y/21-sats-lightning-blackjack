@@ -7,12 +7,12 @@ the dealer's own laptop / local setup, next to their own Bitcoin Core
 + LND. Bitcoin only, sats only, MIT, transparent website + git, every
 version accessible.
 
-![status](https://img.shields.io/badge/status-v12%20nostr-brightgreen)
+![status](https://img.shields.io/badge/status-v13%20iphone%2Bipad-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
-![features](https://img.shields.io/badge/features-152%20live-f7931a)
+![features](https://img.shields.io/badge/features-172%20live-f7931a)
 
 ## Contents
 
@@ -79,7 +79,7 @@ Stable URL scheme — adding a game is data, not redesign:
 | `/blackjack` (alias `/table`) | 21 Sats Lightning Blackjack |
 | `/<game>` | future games (Poker, Roulette, Dice are catalogued coming-soon) |
 | `/api/games` | games catalog (catalog-driven lobby) |
-| `/api/features` | feature-parity matrix + 152-feature registry |
+| `/api/features` | feature-parity matrix + 172-feature registry |
 | `/api/registry/games` | hosted tables, public + private |
 | `/api/health`, `/status`, `/api/metrics` | health + metrics |
 | `/offline`, `/manifest.webmanifest`, `/sw.js` | PWA + offline play |
@@ -90,7 +90,7 @@ Stable URL scheme — adding a game is data, not redesign:
   feature-parity requirement, run on your own laptop/node/LND).
 - **Game SDK:** [docs/SDK.md](docs/SDK.md) ·
   plugin manifest schema at `GET /api/plugins/schema`.
-- **152 features, all live:** [docs/FEATURES-100.md](docs/FEATURES-100.md)
+- **172 features, all live:** [docs/FEATURES-100.md](docs/FEATURES-100.md)
   — the v10 hundred plus the v11 Tier-1 pack below.
 - **Feature parity:** every feature works in ALL settings —
   anyone + invite (invited), guest + NIP-07, play + real sats,
@@ -102,6 +102,17 @@ Stable URL scheme — adding a game is data, not redesign:
   coverage areas, fresh-clone boot verification. CI runs the suites
   on every push (`.github/workflows/ci.yml`).
 
+
+### v13 iPhone + iPad + website
+
+Installable PWA masterpiece: PNG icon/splash set, Add to Home Screen
+coach, safe-area hardening, one-thumb iPhone table, iPad split-view
+table + lobby grid, offline shell v2 (/api never cached), one-time
+session handoff Safari<->installed app, NIP-46-first iOS identity,
+Web Push + badging + wake lock (installed app + HTTPS only),
+design-matched website, Capacitor shell in `capacitor/` +
+[docs/IOS.md](docs/IOS.md) with honest App Store gates (5.3.4).
+172 live features, 151 tests.
 
 ### v12 NOSTR release
 
@@ -155,7 +166,7 @@ honest gates, local/world).
     timer, dealer-funded promo pool with a hash-chained public ledger
     (claims pay only while the pool covers them — no fake money).
 
-Registry: **152 live features** (`GET /api/features`). Tests: **142**
+Registry: **172 live features** (`GET /api/features`). Tests: **151**
 (103 + 19). Health version **11**.
 
 ## Money rails
@@ -208,7 +219,7 @@ guardians, 3-of-4) are built in.
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Support](SUPPORT.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
-Every version v1–v12 stays accessible by commit/zip — see
+Every version v1–v13 stays accessible by commit/zip — see
 [docs/VERSIONS.md](docs/VERSIONS.md). History is append-only.
 
 ## License

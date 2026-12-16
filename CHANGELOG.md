@@ -1,5 +1,12 @@
 # Changelog
 
+## v13.0.0 — 2026-12-16 (iPhone + iPad + website, health version 13)
+
+PNG icons/splash, install coach, safe-area, one-thumb iPhone table,
+iPad split layout, offline shell v2, session handoff, NIP-46-first
+iOS identity, Web Push/badging/wake lock, design-matched website,
+Capacitor shell + docs/IOS.md. 172 live features, 151 tests.
+
 ## v12.0.0 — 2026-12-16 (NOSTR release, health version 12)
 
 All Nostr features in Blackjack, other games with Nostr, platform

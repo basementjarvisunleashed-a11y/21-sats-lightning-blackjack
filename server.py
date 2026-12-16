@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-21 Sats - Lightning Blackjack v12 NOSTR server (HGX Arcade Tier-1:
+21 Sats - Lightning Blackjack v13 iPhone+iPad+website server (HGX Arcade Tier-1:
 multi-hand solo, speed/pre-decisions/autopilot, infinite shared
 hand, limit tiers/variants, extra side bets with published RTP,
 live stats + 200-round history, provably-fair drawer + client
@@ -155,8 +155,8 @@ SOURCE_URL = os.environ.get(
 # BLOCK_TIP_HEIGHT / BLOCK_TIP_HASH env override = test hook / offline pin.
 BLOCK_TIP_URL = os.environ.get("BLOCK_TIP_URL", "https://mempool.space/api").rstrip("/")
 BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
-VERSION = 12
-API_VERSION = 12  # stable API contract version (docs/PLATFORM.md)
+VERSION = 13
+API_VERSION = 13  # stable API contract version (docs/PLATFORM.md)
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
     X_HANDLE = "@" + X_HANDLE
@@ -1197,7 +1197,55 @@ def _public_seat(s, player, c=None):
     }
 
 
+def player_stats(c, player=GUEST):
+    """The caller's OWN record from settled hands (solo + multiplayer),
+    never the shared table totals. Hands counts settled sub-hands."""
+    rows = c.execute("SELECT net, detail FROM hands WHERE player=?",
+                     (player,)).fetchall()
+    wins = losses = pushes = blackjacks = hands = 0
+    for r in rows:
+        try:
+            detail = json.loads(r["detail"] or "{}")
+        except Exception:
+            detail = {}
+        subs = detail.get("hands") or [{}]
+        hands += len(subs)
+        blackjacks += sum(1 for h in subs
+                          if h.get("result") == "BLACKJACK")
+        if r["net"] > 0:
+            wins += 1
+        elif r["net"] < 0:
+            losses += 1
+        else:
+            pushes += 1
+    return {"hands": hands, "wins": wins, "losses": losses,
+            "pushes": pushes, "blackjacks": blackjacks,
+            "settled_rounds": len(rows)}
+
+
+def _enforce_turn_deadline(c):
+    """A multiplayer round must never freeze on an idle seat: once the
+    published turn deadline passes, any state poll applies the honest
+    decision (stand 12+, hit <=11, decline insurance) and advances.
+    Solo hands are never auto-played."""
+    if GAME.get("mode") == "solo":
+        return
+    for _ in range(50):
+        if GAME.get("phase") not in ("player", "insurance"):
+            return
+        deadline = GAME.get("turn_deadline_ts")
+        # Legacy rounds dealt before deadlines existed have none:
+        # treat a missing deadline in player/insurance as expired.
+        if deadline and int(time.time()) < deadline:
+            return
+        try:
+            honest_decision(c)
+        except Exception:
+            return
+
+
 def public_state(c, player=GUEST):
+    _enforce_turn_deadline(c)
     hide_hole = GAME["phase"] in ("player", "insurance")
     dealer = []
     for i, card in enumerate(GAME["dealer"]):
@@ -1249,7 +1297,8 @@ def public_state(c, player=GUEST):
         "active": view["active_hand"] if view else 0,
         "insurance_bet": view["insurance_bet"] if view else 0,
         "message": GAME["message"],
-        "stats": GAME["stats"],
+        "stats": player_stats(c, player),
+        "table_stats": GAME["stats"],
         "balances": balances(c, player),
         "player": {
             "pubkey": player if _is_pubkey(player) else None,
@@ -6705,6 +6754,8 @@ def metrics(c):
 
 
 CHANGELOG = [
+    {"version": 13, "name": "iPhone + iPad + website",
+     "notes": "PNG icons/splash, install coach, safe-area, one-thumb iPhone table, iPad split layout, offline shell v2, session handoff, NIP-46-first iOS identity, Web Push/badging/wake lock, design-matched website, Capacitor shell + docs/IOS.md"},
     {"version": 12, "name": "NOSTR release",
      "notes": "relay layer + NIP-44, all-signer login NIP-07/46/55/read-only, profiles/follows, registry over relays, badges/standings/proof events, gift-wrapped DM invites, NIP-53 live table chat, zaps/nutzaps honest gates, /api/nostr compliance matrix"},
     {"version": 11, "name": "Tier-1 table pack",
@@ -8522,6 +8573,380 @@ def v11_player_view(c, player):
     }
 
 
+
+# --------------------------------------------------------------------------
+# v13 iPhone + iPad + website: PNG icons/splash (stdlib-generated),
+# offline shell v2, Web Push (VAPID + RFC8291, pure stdlib), session
+# handoff Safari<->installed app, iOS identity ordering info.
+# --------------------------------------------------------------------------
+import struct as _struct
+import zlib as _zlib
+
+SPLASH_SIZES = {(750,1334),(828,1792),(1125,2436),(1170,2532),(1179,2556),
+                (1242,2688),(1284,2778),(1290,2796),(1320,2868),
+                (1206,2622),(1242,2208),(1668,2224),(1536,2048),(1620,2160),(1640,2360),(1668,2388),
+                (2048,2732),(2064,2752)}
+_ICON_CACHE = {}
+
+
+def _png_chunk(tag, data):
+    return (_struct.pack(">I", len(data)) + tag + data +
+            _struct.pack(">I", _zlib.crc32(tag + data) & 0xffffffff))
+
+
+def _coin_png(w, h, maskable=False):
+    """Premium coin art PNG (span-filled, fast): dark field, orange
+    gradient coin, white Bitcoin B from rect spans."""
+    key = (w, h, maskable)
+    if key in _ICON_CACHE:
+        return _ICON_CACHE[key]
+    cx, cy = w / 2, h / 2
+    r = min(w, h) * (0.34 if maskable else 0.40)
+    rows = []
+    for y in range(h):
+        bg = bytes((10, 10, 14))
+        row = bytearray(b"\x00" + bg * w)
+        dy = y - cy
+        if abs(dy) < r:
+            half = (r * r - dy * dy) ** 0.5
+            x0, x1 = int(cx - half), int(cx + half)
+            t = max(0.0, min(1.0, (cy - y + r) / (2 * r)))
+            coin = bytes((int(205 + 42 * t), int(120 + 40 * t),
+                          int(10 + 30 * t)))
+            row[1 + x0 * 3:1 + x1 * 3] = coin * (x1 - x0)
+            rim = bytes((255, 217, 160))
+            row[1 + x0 * 3:1 + (x0 + max(2, int(r * 0.02))) * 3] = \
+                rim * max(2, int(r * 0.02))
+            row[1 + (x1 - max(2, int(r * 0.02))) * 3:1 + x1 * 3] = \
+                rim * max(2, int(r * 0.02))
+            v = dy / r
+            spans = []
+            if -0.55 < v < 0.55:
+                spans.append((-0.34, -0.14))
+            if -0.68 < v < -0.5 or 0.5 < v < 0.68:
+                spans += [(-0.24, -0.17), (-0.06, 0.01)]
+            if -0.55 < v < -0.06:
+                spans.append((-0.14, 0.34))
+                if -0.42 < v < -0.19:
+                    spans.append((0.20, 0.34))
+            if -0.06 < v < 0.55:
+                spans.append((-0.14, 0.40))
+                if 0.07 < v < 0.42:
+                    spans.append((0.26, 0.40))
+            # bowl counters repaint coin colour over the white bowl
+            white = b"\xff\xff\xff"
+            for a, b in spans:
+                xa, xb = int(cx + a * r), int(cx + b * r)
+                row[1 + xa * 3:1 + xb * 3] = white * (xb - xa)
+            for a, b, va, vb in ((-0.02, 0.20, -0.42, -0.19),
+                                 (-0.02, 0.26, 0.07, 0.42)):
+                if va < v < vb:
+                    xa, xb = int(cx + a * r), int(cx + b * r)
+                    row[1 + xa * 3:1 + xb * 3] = coin * (xb - xa)
+        rows.append(bytes(row))
+    raw = b"".join(rows)
+    png = (b"\x89PNG\r\n\x1a\n" +
+           _png_chunk(b"IHDR", _struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) +
+           _png_chunk(b"IDAT", _zlib.compress(raw, 6)) +
+           _png_chunk(b"IEND", b""))
+    _ICON_CACHE[key] = png
+    return png
+
+
+# --- P-256 + ES256 (VAPID) + AES-128-GCM (RFC8291 web push), stdlib only
+_P256_P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff
+_P256_A = _P256_P - 3
+_P256_B = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b
+_P256_G = (0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296,
+           0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5)
+_P256_N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
+
+
+def _p256_add(p, q):
+    if p is None:
+        return q
+    if q is None:
+        return p
+    x1, y1 = p; x2, y2 = q
+    if x1 == x2 and (y1 + y2) % _P256_P == 0:
+        return None
+    if p == q:
+        m = (3 * x1 * x1 + _P256_A) * pow(2 * y1, -1, _P256_P) % _P256_P
+    else:
+        m = (y2 - y1) * pow(x2 - x1, -1, _P256_P) % _P256_P
+    x3 = (m * m - x1 - x2) % _P256_P
+    return x3, (m * (x1 - x3) - y1) % _P256_P
+
+
+def _p256_mul(k, p=_P256_G):
+    r = None
+    while k:
+        if k & 1:
+            r = _p256_add(r, p)
+        p = _p256_add(p, p); k >>= 1
+    return r
+
+
+def _b64u(b):
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def _b64ud(s):
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def vapid_keys(c):
+    raw = kv_get(c, "vapid_keys")
+    if raw:
+        d = json.loads(raw)
+        return int(d["d"], 16), _b64ud(d["pub"])
+    d = secrets.randbelow(_P256_N - 1) + 1
+    x, y = _p256_mul(d)
+    pub = b"\x04" + x.to_bytes(32, "big") + y.to_bytes(32, "big")
+    kv_set(c, "vapid_keys", json.dumps({"d": format(d, "x"),
+                                        "pub": _b64u(pub)}))
+    return d, pub
+
+
+def _es256_sign(d, msg):
+    z = int.from_bytes(hashlib.sha256(msg).digest(), "big")
+    while True:
+        k = secrets.randbelow(_P256_N - 1) + 1
+        r = _p256_mul(k)[0] % _P256_N
+        if r:
+            s = pow(k, -1, _P256_N) * (z + r * d) % _P256_N
+            if s:
+                return r.to_bytes(32, "big") + s.to_bytes(32, "big")
+
+
+# AES-128 (encrypt block) + GCM, compact pure python.
+def _aes_sbox():
+    p = q = 1; sbox = [0] * 256
+    while True:
+        p = p ^ ((p << 1) & 0xff) ^ (0x1b if p & 0x80 else 0)
+        q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 0xff
+        if q & 0x80:
+            q ^= 0x09
+        x = q; s = q
+        for _ in range(4):
+            x = ((x << 1) | (x >> 7)) & 0xff; s ^= x
+        sbox[p] = (s ^ 0x63) & 0xff
+        if p == 1:
+            break
+    sbox[0] = 0x63
+    return sbox
+
+
+_SBOX = _aes_sbox()
+_RCON = [1, 2, 4, 8, 16, 32, 64, 128, 27, 54]
+
+
+def _aes128_block(key, block):
+    s = [b ^ k for b, k in zip(block, key)]
+    rk = list(key)
+    for rnd in range(1, 11):
+        s = [_SBOX[b] for b in s]
+        s = [s[0], s[5], s[10], s[15], s[4], s[9], s[14], s[3],
+             s[8], s[13], s[2], s[7], s[12], s[1], s[6], s[11]]
+        if rnd < 10:
+            def xt(a):
+                return ((a << 1) ^ (0x1b if a & 0x80 else 0)) & 0xff
+            for i in range(0, 16, 4):
+                a = s[i:i + 4]
+                s[i:i + 4] = [xt(a[0]) ^ xt(a[1]) ^ a[1] ^ a[2] ^ a[3],
+                              a[0] ^ xt(a[1]) ^ xt(a[2]) ^ a[2] ^ a[3],
+                              a[0] ^ a[1] ^ xt(a[2]) ^ xt(a[3]) ^ a[3],
+                              xt(a[0]) ^ a[0] ^ a[1] ^ a[2] ^ xt(a[3])]
+        # key expansion one round
+        t = rk[-4:]
+        t = [_SBOX[t[1]] ^ _RCON[rnd - 1], _SBOX[t[2]], _SBOX[t[3]],
+             _SBOX[t[0]]]
+        for i in range(16):
+            rk.append(rk[-16] ^ (t[i] if i < 4 else rk[-4]))
+        s = [b ^ k for b, k in zip(s, rk[-16:])]
+    return bytes(s)
+
+
+def _ghash(h, data):
+    def mul(x, y):
+        z = v = 0
+        v = y
+        for i in range(128):
+            if (x >> (127 - i)) & 1:
+                z ^= v
+            v = (v >> 1) ^ (0xe1000000000000000000000000000000
+                             if v & 1 else 0)
+        return z
+    hint = int.from_bytes(h, "big"); y = 0
+    for i in range(0, len(data), 16):
+        blk = data[i:i + 16].ljust(16, b"\x00")
+        y = mul(y ^ int.from_bytes(blk, "big"), hint)
+    return y.to_bytes(16, "big")
+
+
+def _aes_gcm_encrypt(key, nonce, plain):
+    h = _aes128_block(key, bytes(16))
+    j0 = nonce + b"\x00\x00\x00\x01"
+    out = bytearray(); ctr = 2
+    for i in range(0, len(plain), 16):
+        ks = _aes128_block(key, nonce + ctr.to_bytes(4, "big")); ctr += 1
+        out += bytes(a ^ b for a, b in zip(plain[i:i + 16], ks))
+    lens = (0).to_bytes(8, "big") + (len(plain) * 8).to_bytes(8, "big")
+    s = _ghash(h, bytes(out) + b"\x00" * (-len(out) % 16) + lens)
+    tag = bytes(a ^ b for a, b in zip(s, _aes128_block(key, j0)))
+    return bytes(out) + tag
+
+
+def _hkdf(salt, ikm, info, length):
+    prk = hmac.new(salt, ikm, hashlib.sha256).digest()
+    out = b""; t = b""; i = 1
+    while len(out) < length:
+        t = hmac.new(prk, t + info + bytes([i]), hashlib.sha256).digest()
+        out += t; i += 1
+    return out[:length]
+
+
+def webpush_send(c, sub, payload):
+    """RFC8291 aes128gcm push. Returns HTTP status or raises."""
+    endpoint = sub["endpoint"]
+    ua_pub = _b64ud(sub["keys"]["p256dh"])
+    auth = _b64ud(sub["keys"]["auth"])
+    ua = (int.from_bytes(ua_pub[1:33], "big"),
+          int.from_bytes(ua_pub[33:65], "big"))
+    eph = secrets.randbelow(_P256_N - 1) + 1
+    ex, ey = _p256_mul(eph)
+    eph_pub = b"\x04" + ex.to_bytes(32, "big") + ey.to_bytes(32, "big")
+    shared = _p256_mul(eph, ua)[0].to_bytes(32, "big")
+    ikm = _hkdf(auth, shared, b"WebPush: info\x00" + ua_pub + eph_pub, 32)
+    salt = secrets.token_bytes(16)
+    cek = _hkdf(salt, ikm, b"Content-Encoding: aes128gcm\x00", 16)
+    nonce = _hkdf(salt, ikm, b"Content-Encoding: nonce\x00", 12)
+    body = salt + (4096).to_bytes(4, "big") + bytes([65]) + eph_pub + \
+        _aes_gcm_encrypt(cek, nonce, payload + b"\x02")
+    d, pub = vapid_keys(c)
+    origin = re.match(r"https://[^/]+", endpoint).group(0)
+    header = _b64u(json.dumps({"typ": "JWT", "alg": "ES256"}).encode())
+    claims = _b64u(json.dumps({"aud": origin,
+                               "exp": int(time.time()) + 3600,
+                               "sub": "mailto:basementjarvisunleashed@gmail.com"}
+                              ).encode())
+    jwt = header + "." + claims + "." + _b64u(
+        _es256_sign(d, (header + "." + claims).encode()))
+    req = urllib.request.Request(endpoint, data=body, method="POST",
+                                 headers={
+        "Content-Encoding": "aes128gcm", "Content-Type":
+        "application/octet-stream", "TTL": "86400",
+        "Authorization": f"vapid t={jwt}, k={_b64u(pub)}"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+def push_subscribe(c, player, sub):
+    if player == GUEST:
+        raise ValueError("log in (guest token or NIP) before push")
+    if not isinstance(sub, dict) or not str(
+            sub.get("endpoint", "")).startswith("https://") or \
+            not sub.get("keys", {}).get("p256dh") or \
+            not sub.get("keys", {}).get("auth"):
+        raise ValueError("invalid push subscription")
+    key = "push_sub:" + hashlib.sha256(
+        sub["endpoint"].encode()).hexdigest()
+    kv_set(c, key, json.dumps({"player": player, "sub": sub,
+                               "ts": int(time.time())}))
+    return {"ok": True, "note": "push works in the installed Home "
+            "Screen app over HTTPS; onion/Safari-tab origins cannot push"}
+
+
+def push_notify(c, player, title, body, url="/blackjack"):
+    sent = 0; failed = 0
+    for row in c.execute("SELECT key, value FROM kv WHERE key LIKE "
+                         "'push_sub:%'").fetchall():
+        rec = json.loads(row["value"])
+        if rec.get("player") != player:
+            continue
+        try:
+            status = webpush_send(c, rec["sub"], json.dumps(
+                {"title": title, "body": body, "url": url}).encode())
+            if status in (200, 201, 202):
+                sent += 1
+            else:
+                failed += 1
+                if status in (404, 410):
+                    c.execute("DELETE FROM kv WHERE key=?", (row["key"],))
+        except Exception:
+            failed += 1
+    return {"sent": sent, "failed": failed}
+
+
+def session_handoff_create(c, player):
+    if player == GUEST:
+        raise ValueError("create a guest identity or log in first")
+    code = "".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789")
+                   for _ in range(8))
+    kv_set(c, "handoff:" + hashlib.sha256(code.encode()).hexdigest(),
+           json.dumps({"player": player,
+                       "exp": int(time.time()) + 600}))
+    return {"code": code, "expires_in_s": 600,
+            "note": "enter this one-time code in the installed app "
+                    "(or other browser) within 10 minutes; single use"}
+
+
+def session_handoff_redeem(c, code):
+    key = "handoff:" + hashlib.sha256(
+        str(code or "").strip().upper().encode()).hexdigest()
+    raw = kv_get(c, key)
+    if not raw:
+        raise ValueError("unknown handoff code")
+    c.execute("DELETE FROM kv WHERE key=?", (key,))
+    rec = json.loads(raw)
+    if rec["exp"] < int(time.time()):
+        raise ValueError("handoff code expired")
+    player = rec["player"]
+    if isinstance(player, str) and player.startswith("guest:"):
+        token = secrets.token_urlsafe(32)
+        c.execute("INSERT INTO guest_tokens (token_hash, player, created) "
+                  "VALUES (?,?,?)",
+                  (hashlib.sha256(token.encode()).hexdigest(), player,
+                   int(time.time())))
+        return {"guest_token": token, "player": player,
+                "balances": balances(c, player)}
+    ensure_player(c, player)
+    token = secrets.token_urlsafe(32)
+    c.execute("INSERT INTO sessions (token_hash, pubkey, expires) "
+              "VALUES (?,?,?)",
+              (hashlib.sha256(token.encode()).hexdigest(), player,
+               int(time.time()) + 30 * 24 * 3600))
+    return {"session_token": token, "pubkey": player,
+            "npub": nostr_lib.npub_encode(player),
+            "balances": balances(c, player)}
+
+
+def ios_info():
+    return {
+        "version": VERSION, "platform": "iPhone + iPad + website",
+        "install": "Safari Share -> Add to Home Screen (manual only; "
+                   "no install prompt exists on iOS)",
+        "identity_order": ["NIP-46 nostrconnect/bunker (Clave/Aegis/"
+                           "Signstr) - works in installed app",
+                           "guest instant",
+                           "NIP-07 extension (Safari tab only; "
+                           "extensions do not run in Home Screen apps)"],
+        "push": "Web Push + badging: installed app + HTTPS origin only "
+                "(iOS 16.4+); onion cannot push",
+        "wake_lock": "screen wake lock during live hand where supported",
+        "haptics": "not available in iOS web; Capacitor shell only",
+        "app_store": "real-money gaming needs licensing per territory "
+                     "(guideline 5.3.4); PWA + self-built Capacitor "
+                     "are the open routes; no submission made",
+        "icons": ["/icon-180.png", "/icon-192.png", "/icon-512.png",
+                  "/icon-maskable-512.png"],
+        "docs": "docs/IOS.md",
+    }
+
+
 # (id, category, name, where) - all live.
 FEATURE_REGISTRY = [
     ("lobby_search", "lobby", "Table search", "lobby toolbar"),
@@ -8676,6 +9101,26 @@ FEATURE_REGISTRY = [
     ("nostr_entities", "platform", "NIP-19 nprofile/nevent/naddr + nostr: links", "lobby + table"),
     ("nostr_offline_queue", "platform", "Offline publish queue with retry/dedupe", "/api/nostr/queue/flush"),
     ("nostr_cross_game_rep", "platform", "Cross-game identity/reputation/badges by npub", "lobby profile"),
+    ("ios_pwa_icons", "platform", "iOS PNG icon set + apple-touch-icon", "/icon-180.png"),
+    ("ios_splash", "platform", "apple-touch-startup-image splash set", "/splash/<W>x<H>.png"),
+    ("ios_install_coach", "lobby", "Add to Home Screen install coach", "lobby + table"),
+    ("iphone_one_thumb", "table", "iPhone one-thumb portrait table", "table <=640px"),
+    ("ipad_split_table", "table", "iPad split-view table + right rail", "table >=1024px"),
+    ("ipad_lobby_grid", "lobby", "iPad lobby grid + sidebar nav", "lobby >=1024px"),
+    ("safe_area_hardening", "platform", "Safe-area all insets + svh/dvh", "lobby + table CSS"),
+    ("offline_shell_v2", "platform", "Offline shell SWR, /api network-only", "/sw.js"),
+    ("session_handoff", "platform", "One-time session handoff Safari<->installed", "/api/session/handoff"),
+    ("ios_identity_order", "lobby", "iOS identity NIP-46 first, guest, NIP-07 tab-only", "lobby identity + /api/ios"),
+    ("web_push", "platform", "Web Push VAPID RFC8291 installed-app", "/api/push/*"),
+    ("badging_api", "platform", "App badging for pending invites", "installed app"),
+    ("wake_lock", "table", "Screen wake lock during live hand", "table"),
+    ("keyboard_shim", "table", "visualViewport keyboard shim, 16px inputs", "table + lobby"),
+    ("website_design_matched", "platform", "Website on shared design system", "website/ GitHub Pages"),
+    ("website_install_funnel", "platform", "Device-aware install funnel + QR", "website/"),
+    ("capacitor_shell", "platform", "Capacitor iOS shell project (open source)", "capacitor/"),
+    ("ios_docs", "platform", "iOS build + App Store honest gates doc", "docs/IOS.md"),
+    ("ios_info_api", "platform", "iOS platform facts API", "/api/ios"),
+    ("multitasking_degrade", "platform", "Split View/Slide Over narrow degradation", "container queries"),
 ]
 assert len(FEATURE_REGISTRY) >= 100, len(FEATURE_REGISTRY)
 assert len({f[0] for f in FEATURE_REGISTRY}) == len(FEATURE_REGISTRY)
@@ -8857,7 +9302,37 @@ class Handler(BaseHTTPRequestHandler):
                         b'font-weight="900" text-anchor="middle" fill="#ffffff" '
                         b'font-family="Arial" transform="rotate(-8 256 256)">'
                         b'&#8383;</text></svg>', "image/svg+xml")
+                elif path in ("/icon-180.png", "/icon-192.png",
+                              "/icon-512.png", "/icon-maskable-512.png",
+                              "/favicon-32.png", "/apple-touch-icon.png"):
+                    size = {"180": 180, "192": 192, "512": 512,
+                            "32": 32}.get(
+                                re.search(r"(\d+)\.png", path).group(1)
+                                if re.search(r"(\d+)\.png", path) else "180",
+                                180)
+                    self.send_bytes(_coin_png(
+                        size, size, maskable="maskable" in path),
+                        "image/png")
+                elif path.startswith("/splash/") and \
+                        path.endswith(".png"):
+                    m = re.match(r"/splash/(\d+)x(\d+)\.png", path)
+                    if not m or (int(m.group(1)), int(m.group(2))) \
+                            not in SPLASH_SIZES and \
+                            (int(m.group(2)), int(m.group(1))) \
+                            not in SPLASH_SIZES:
+                        raise ValueError("unknown splash size")
+                    self.send_bytes(_coin_png(int(m.group(1)),
+                                              int(m.group(2))),
+                                    "image/png")
+                elif path == "/api/ios":
+                    self.send_json(ios_info())
+                elif path == "/api/push/vapid":
+                    with db() as c:
+                        _d, pub = vapid_keys(c)
+                    self.send_json({"public_key": _b64u(pub),
+                                    "note": "installed app + HTTPS only"})
                 elif path == "/manifest.webmanifest":
+
                     self.send_json({
                         "name": "HGX Arcade - 21 Sats Bitcoin Games",
                         "short_name": "HGX Arcade",
@@ -8870,10 +9345,16 @@ class Handler(BaseHTTPRequestHandler):
                         "categories": ["games", "entertainment", "finance"],
                         "background_color": "#060607",
                         "theme_color": "#0b0b0e",
-                        "icons": [{"src": "/favicon.svg",
-                                   "sizes": "any",
-                                   "type": "image/svg+xml",
-                                   "purpose": "any maskable"}],
+                        "icons": [
+                            {"src": "/icon-192.png", "sizes": "192x192",
+                             "type": "image/png", "purpose": "any"},
+                            {"src": "/icon-512.png", "sizes": "512x512",
+                             "type": "image/png", "purpose": "any"},
+                            {"src": "/icon-maskable-512.png",
+                             "sizes": "512x512", "type": "image/png",
+                             "purpose": "maskable"},
+                            {"src": "/favicon.svg", "sizes": "any",
+                             "type": "image/svg+xml", "purpose": "any"}],
                         "shortcuts": [
                             {"name": "Play solo vs dealer",
                              "url": "/blackjack?solo=1"},
@@ -8882,14 +9363,41 @@ class Handler(BaseHTTPRequestHandler):
                              "url": "/blackjack#cashier"}]})
                 elif path == "/sw.js":
                     self.send_bytes(
-                        b"const C='hgx-arcade-v12';"
-                        b"self.addEventListener('install',e=>{"
-                        b"e.waitUntil(caches.open(C).then(c=>c.addAll("
-                        b"['/','/blackjack','/offline','/favicon.svg'])))});"
-                        b"self.addEventListener('fetch',e=>{"
-                        b"if(e.request.method!=='GET')return;"
-                        b"e.respondWith(fetch(e.request).catch(()=>"
-                        b"caches.match(e.request)))})",
+                        ("const C='hgx-arcade-v13';"
+                         "const SHELL=['/','/blackjack','/offline',"
+                         "'/icon-180.png','/icon-192.png','/favicon.svg',"
+                         "'/manifest.webmanifest'];"
+                         "self.addEventListener('install',e=>{e.waitUntil("
+                         "caches.open(C).then(c=>c.addAll(SHELL))"
+                         ".then(()=>self.skipWaiting()))});"
+                         "self.addEventListener('activate',e=>{e.waitUntil("
+                         "caches.keys().then(ks=>Promise.all(ks.filter("
+                         "k=>k!==C).map(k=>caches.delete(k))))"
+                         ".then(()=>self.clients.claim()))});"
+                         "self.addEventListener('fetch',e=>{"
+                         "const u=new URL(e.request.url);"
+                         "if(e.request.method!=='GET')return;"
+                         "if(u.pathname.startsWith('/api/'))return;"
+                         "e.respondWith(caches.match(e.request).then(hit=>{"
+                         "const net=fetch(e.request).then(r=>{"
+                         "if(r.ok){const cp=r.clone();caches.open(C)"
+                         ".then(c=>c.put(e.request,cp));}return r;})"
+                         ".catch(()=>hit||caches.match('/offline'));"
+                         "return hit||net;}))});"
+                         "self.addEventListener('push',e=>{let d={};"
+                         "try{d=e.data.json()}catch(_){d={body:e.data&&"
+                         "e.data.text()}}e.waitUntil(self.registration."
+                         "showNotification(d.title||'HGX Arcade',"
+                         "{body:d.body||'',icon:'/icon-192.png',"
+                         "badge:'/icon-192.png',data:{url:d.url||"
+                         "'/blackjack'}}))});"
+                         "self.addEventListener('notificationclick',e=>{"
+                         "e.notification.close();e.waitUntil(clients."
+                         "matchAll({type:'window'}).then(cs=>{"
+                         "const u=e.notification.data.url;"
+                         "for(const c of cs){if('focus'in c){c.navigate(u);"
+                         "return c.focus();}}return clients.openWindow(u);"
+                         "}))});").encode(),
                         "text/javascript")
                 elif path == "/offline":
                     offline = STATIC_INDEX.parent / "play-offline.html"
@@ -9354,6 +9862,22 @@ class Handler(BaseHTTPRequestHandler):
                     result = contribute_entropy(c, body.get("seed"), player)
                 elif path == "/api/guest":
                     result = create_guest_token(c)
+                elif path == "/api/session/handoff":
+                    result = session_handoff_create(c, player)
+                elif path == "/api/session/redeem":
+                    result = session_handoff_redeem(c, body.get("code"))
+                elif path == "/api/push/subscribe":
+                    result = push_subscribe(c, player,
+                                            body.get("subscription"))
+                elif path == "/api/push/unsubscribe":
+                    ep = str(body.get("endpoint") or "")
+                    c.execute("DELETE FROM kv WHERE key=?",
+                              ("push_sub:" + hashlib.sha256(
+                                  ep.encode()).hexdigest(),))
+                    result = {"ok": True}
+                elif path == "/api/push/test":
+                    result = push_notify(c, player, "HGX Arcade",
+                                         "Push is working, sir.")
                 elif path == "/api/tip":
                     result = send_tip(c, body.get("seat"), body.get("player"),
                                       body.get("amount"),

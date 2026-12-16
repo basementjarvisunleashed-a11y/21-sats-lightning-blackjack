@@ -1,0 +1,34 @@
+# HGX Arcade CI: tests + registry count + fresh-boot smoke
+name: CI
+on: [push, pull_request]
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile check (stdlib only, no installs)
+        run: python3 -m py_compile server.py nostr.py qr.py tests/test_server.py tests/test_scenarios.py
+      - name: Integration + unit tests
+        run: python3 tests/test_server.py
+      - name: Scenario tests
+        run: python3 tests/test_scenarios.py
+      - name: Feature registry count = 100 live
+        run: |
+          python3 - <<'PY'
+          import server
+          assert len(server.FEATURE_REGISTRY) == 100
+          assert len({f[0] for f in server.FEATURE_REGISTRY}) == 100
+          print("registry: 100 live features")
+          PY
+      - name: Fresh boot smoke test
+        run: |
+          DATA_DIR=$(mktemp -d) PORT=2199 MOCK_LNBITS=1 python3 server.py &
+          sleep 3
+          curl -sf http://127.0.0.1:2199/ | grep -q "HGX Arcade"
+          curl -sf http://127.0.0.1:2199/blackjack | grep -q "Lightning Blackjack"
+          curl -sf http://127.0.0.1:2199/api/games | grep -q '"blackjack"'
+          curl -sf http://127.0.0.1:2199/api/features | grep -q '"registry_count": 100'
+          echo "boot smoke: OK"

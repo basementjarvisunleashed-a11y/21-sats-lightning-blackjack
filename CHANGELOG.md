@@ -1,5 +1,24 @@
 # Changelog
 
+## v8.0.0 — 2026-12-16
+
+Sovereignty + federation.
+
+- **Anyone or invite-only, per game:** dealer setting; invite codes
+  hashed at rest, revocable, expiring; non-invited viewers still see
+  all state and proof — transparency never closes.
+- **Dealer runs Bitcoin Core + LND locally:** live node-check
+  (own mempool/Core tip + LND via cashier or direct REST), PASS/FAIL
+  attestation public; real sats gated on the dealer's own node.
+  Best practice for players: run your own node + LND and verify the
+  block height against it.
+- **Start a Fedi inside the game:** founding wizard for exactly
+  4 trusted guardians, 3-of-4, NIP-07 invites/accepts, DKG checklist,
+  per-guardian compose snippet, hash-chained founding transcript;
+  completed federation links in-game. The game coordinates founding;
+  DKG/consensus run in fedimintd, honestly stated.
+- 73 tests.
+
 ## v7.0.0 — 2026-12-16
 
 The proof version. Don't trust the table — verify it.

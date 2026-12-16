@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration tests for 21 Sats Blackjack v7 PROOF (mock LNbits)."""
+"""Integration tests for 21 Sats Blackjack v8 (mock LNbits)."""
 import json
 import os
 import random
@@ -261,7 +261,7 @@ class BlackjackV2Test(unittest.TestCase):
         _, ph = api("/api/history", token=p2)
         self.assertEqual(gh["hands"][0]["net"], guest_seat["net"])
         self.assertEqual(ph["hands"][0]["net"], p2_seat["net"])
-        self.assertEqual(s["version"], 7)
+        self.assertEqual(s["version"], 8)
 
     def test_v3_seat_limit(self):
         api("/api/faucet", {})
@@ -320,9 +320,9 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v4_flex_comments_likes_standings(self):
         # health/state version + social config
         _, h = api("/api/health")
-        self.assertEqual(h["version"], 7)
+        self.assertEqual(h["version"], 8)
         _, st = api("/api/state")
-        self.assertEqual(st["version"], 7)
+        self.assertEqual(st["version"], 8)
         self.assertIn("table_name", st["social"])
         self.assertTrue(st["social"]["x_handle"].startswith("@"))
         # settle a hand, flex it
@@ -408,7 +408,7 @@ class BlackjackV2Test(unittest.TestCase):
             self.play_hand()
         status, s = api("/api/seat", {"bet": 100, "currency": "play"}, seated)
         self.assertEqual(status, 200, s)
-        self.assertEqual(s["version"], 7)
+        self.assertEqual(s["version"], 8)
         self.assertTrue(s["rail"]["open"])
         self.assertEqual(s["rail"]["odds"]["blackjack"], 9.0)
         _, guest_before = api("/api/state")
@@ -474,7 +474,7 @@ class BlackjackV2Test(unittest.TestCase):
         self.assertEqual(g["balances"]["play"], 21000)
         status, st = api("/api/state", guest_token=gt)
         self.assertTrue(st["player"]["guest_token_identity"])
-        self.assertEqual(st["version"], 7)
+        self.assertEqual(st["version"], 8)
         # seat the shared guest, tip them from the token guest
         status, s = api("/api/seat", {"bet": 100, "currency": "play"})
         if status != 200:  # table busy from earlier test: settle/clear first
@@ -552,7 +552,7 @@ class BlackjackV2Test(unittest.TestCase):
     def test_v7_proof_public_endpoints(self):
         import hashlib as hl
         status, s = api("/api/state")
-        self.assertEqual(s["version"], 7)
+        self.assertEqual(s["version"], 8)
         self.assertTrue(s["game"]["name"].startswith("Block 980,429"), s["game"])
         self.assertEqual(len(s["shoe"]["commitment"]), 64)
         self.assertIn("entropy", s["shoe"])
@@ -562,7 +562,7 @@ class BlackjackV2Test(unittest.TestCase):
         # proof endpoints need no login/code
         status, proof = api("/api/proof")
         self.assertEqual(status, 200)
-        self.assertEqual(proof["version"], 7)
+        self.assertEqual(proof["version"], 8)
         self.assertIn("chains", proof)
         status, v = api("/api/proof/verify-chain")
         self.assertTrue(v["ok"], v)
@@ -679,7 +679,7 @@ class AccessCodeTest(unittest.TestCase):
                 self.assertEqual(e.code, 401)
             # proof is public to viewers: no code needed
             with urllib.request.urlopen(base + "/api/proof", timeout=5) as r:
-                self.assertEqual(json.loads(r.read())["version"], 7)
+                self.assertEqual(json.loads(r.read())["version"], 8)
             with urllib.request.urlopen(base + "/api/proof/verify-chain", timeout=5) as r:
                 self.assertTrue(json.loads(r.read())["ok"])
             # wrong code -> 401, right code -> 200
@@ -1263,6 +1263,404 @@ class V7ProofUnitTest(unittest.TestCase):
                 os.environ["BLOCK_TIP_HASH"] = saved_hash
         # env override = test hook
         self.assertEqual(sv.fetch_block_tip()["height"], 980429)
+
+
+class V8UnitTest(unittest.TestCase):
+    """v8: access modes, dealer node gate, fedi founding (module level)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import server as sv
+        import nostr as nostr_lib
+        cls.sv = sv
+        cls.nostr = nostr_lib
+        cls.saved_dir = sv.DATA_DIR
+        cls.saved_shoe = sv.SHOE
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.sv.DATA_DIR = cls.saved_dir
+        cls.sv.SHOE = cls.saved_shoe
+        cls.sv._fresh_game()
+
+    def setUp(self):
+        sv = self.sv
+        self.tmp = tempfile.TemporaryDirectory()
+        sv.DATA_DIR = Path(self.tmp.name)
+        sv.SHOE = sv.Shoe()
+        sv._fresh_game()
+        sv.init_db()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def pubkey(self, secret):
+        return self.nostr.pubkey_from_secret(secret)
+
+    def test_invite_mode_blocks_and_redeem_grants(self):
+        sv = self.sv
+        alice = self.pubkey("aa" * 32)
+        bob = self.pubkey("bb" * 32)
+        with sv.db() as c:
+            # anyone mode: open
+            self.assertEqual(sv.access_view(c, bob)["mode"], "anyone")
+            sv.take_seat(c, 100, "play", player=alice)
+            sv.GAME.update(phase="done", seats=[])
+            # switch to invite-only for the next game
+            r = sv.set_access_mode(c, "invite")
+            self.assertEqual(r["mode"], "invite")
+            self.assertFalse(sv.has_invite_rights(c, bob))
+            # view/proof still public
+            self.assertEqual(sv.public_state(c, bob)["access"]["mode"],
+                             "invite")
+            self.assertEqual(sv.proof_summary(c, recent=0)["access"]["mode"],
+                             "invite")
+            # seat / waitlist / chat blocked
+            with self.assertRaises(ValueError):
+                sv.take_seat(c, 100, "play", player=bob)
+            with self.assertRaises(ValueError):
+                sv.join_waitlist(c, 100, "play", player=bob)
+            with self.assertRaises(ValueError):
+                sv.post_chat(c, "hello", player=bob)
+            # invited alice seats; bob still cannot rail or tip
+            inv = sv.create_invite(c, "alice", max_uses=1, expires_hours=24)
+            self.assertIn("code", inv)
+            sv.redeem_invite(c, inv["code"], player=alice)
+            sv.take_seat(c, 100, "play", player=alice)
+            with self.assertRaises(ValueError):
+                sv.place_rail_bet(c, 0, "win", 100, "play", player=bob)
+            with self.assertRaises(ValueError):
+                sv.send_tip(c, seat=0, amount=21, player=bob)
+            # bob redeems his own invite -> rights granted
+            inv2 = sv.create_invite(c, "bob", max_uses=1, expires_hours=24)
+            sv.redeem_invite(c, inv2["code"], player=bob)
+            self.assertTrue(sv.has_invite_rights(c, bob))
+            sv.place_rail_bet(c, 0, "win", 100, "play", player=bob)
+            sv.send_tip(c, seat=0, amount=21, player=bob)
+            sv.post_chat(c, "invited now", player=bob)
+            c.commit()
+
+    def test_invite_expiry_max_uses_revoke(self):
+        sv = self.sv
+        p1, p2, p3 = (self.pubkey(x * 32) for x in ("11", "22", "33"))
+        with sv.db() as c:
+            sv.set_access_mode(c, "invite")
+            one = sv.create_invite(c, "one-use", max_uses=1,
+                                   expires_hours=24)
+            sv.redeem_invite(c, one["code"], player=p1)
+            # idempotent re-redeem by same player, no extra use
+            again = sv.redeem_invite(c, one["code"], player=p1)
+            self.assertTrue(again["already_redeemed"])
+            with self.assertRaises(ValueError):  # max uses exhausted
+                sv.redeem_invite(c, one["code"], player=p2)
+            # expiry
+            old = sv.create_invite(c, "old", max_uses=5, expires_hours=1)
+            c.execute("UPDATE invites SET expires_ts=? WHERE id=?",
+                      (int(time.time()) - 10, old["invite"]["id"]))
+            with self.assertRaises(ValueError):
+                sv.redeem_invite(c, old["code"], player=p2)
+            # revoke removes granted rights and blocks redemption
+            inv = sv.create_invite(c, "revoke-me", max_uses=5,
+                                   expires_hours=24)
+            sv.redeem_invite(c, inv["code"], player=p3)
+            self.assertTrue(sv.has_invite_rights(c, p3))
+            sv.revoke_invite(c, inv["invite"]["id"])
+            self.assertFalse(sv.has_invite_rights(c, p3))
+            with self.assertRaises(ValueError):
+                sv.redeem_invite(c, inv["code"], player=p2)
+            # codes are hashed at rest, never stored in plaintext
+            hashes = [r[0] for r in c.execute(
+                "SELECT code_hash FROM invites")]
+            self.assertTrue(all(len(h) == 64 for h in hashes))
+            self.assertNotIn(one["code"], hashes)
+            # back to anyone: open again
+            sv.GAME.update(phase="done", seats=[])
+            sv.set_access_mode(c, "anyone")
+            self.assertTrue(sv.has_invite_rights(c, p2))
+            c.commit()
+
+    def test_mode_switch_waits_for_next_round(self):
+        sv = self.sv
+        alice = self.pubkey("aa" * 32)
+        with sv.db() as c:
+            sv.take_seat(c, 100, "play", player=alice)
+            r = sv.set_access_mode(c, "invite")
+            self.assertEqual(r["pending_mode"], "invite")
+            self.assertEqual(sv.access_mode(c), "anyone")  # not yet
+            sv.GAME.update(phase="done", seats=[])
+            sv.apply_pending_access(c)
+            self.assertEqual(sv.access_mode(c), "invite")
+            c.commit()
+
+    def test_dealer_node_check_local_vs_public_and_gate(self):
+        sv = self.sv
+        self.assertTrue(sv._is_local_url("http://localhost/api"))
+        self.assertTrue(sv._is_local_url("http://host.docker.internal/api"))
+        self.assertTrue(sv._is_local_url("http://192.168.1.50:8080/api"))
+        self.assertFalse(sv._is_local_url("https://mempool.space/api"))
+        saved = (sv.BLOCK_TIP_URL, sv.MOCK_LNBITS, sv.REQUIRE_DEALER_NODE)
+        try:
+            # mock passes the real-sats gate regardless
+            sv.MOCK_LNBITS = True
+            sv.BLOCK_TIP_URL = "https://mempool.space/api"
+            sv._NODE_CACHE.update(at=0, key=None, value=None)
+            sv.require_real_sats()
+            # non-mock + public tip source -> locked
+            sv.MOCK_LNBITS = False
+            sv.REQUIRE_DEALER_NODE = True
+            sv._NODE_CACHE.update(at=0, key=None, value=None)
+            check = sv.dealer_node_check()
+            self.assertFalse(check["core"]["pass"])
+            self.assertFalse(check["real_sats_allowed"])
+            with self.assertRaises(ValueError):
+                sv.require_real_sats()
+            # local tip source but no cashier/LND -> still locked
+            sv.BLOCK_TIP_URL = "http://localhost/api"
+            sv._NODE_CACHE.update(at=0, key=None, value=None)
+            check = sv.dealer_node_check()
+            self.assertTrue(check["core"]["pass"])
+            self.assertFalse(check["lnd"]["pass"])
+            with self.assertRaises(ValueError):
+                sv.require_real_sats()
+            # operator escape hatch
+            sv.REQUIRE_DEALER_NODE = False
+            sv._NODE_CACHE.update(at=0, key=None, value=None)
+            sv.require_real_sats()
+        finally:
+            (sv.BLOCK_TIP_URL, sv.MOCK_LNBITS,
+             sv.REQUIRE_DEALER_NODE) = saved
+            sv._NODE_CACHE.update(at=0, key=None, value=None)
+
+    def test_npub_decode_roundtrip(self):
+        sv = self.sv
+        pk = self.pubkey("cc" * 32)
+        npub = self.nostr.npub_encode(pk)
+        self.assertEqual(sv.npub_decode(npub), pk)
+        self.assertEqual(sv.parse_pubkey_ref(npub), pk)
+        self.assertEqual(sv.parse_pubkey_ref(pk), pk)
+        self.assertIsNone(sv.npub_decode(npub[:-2] + "qq"))
+
+    def test_fedi_founding_four_guardians(self):
+        sv = self.sv
+        secrets = ["a1" * 32, "b2" * 32, "c3" * 32, "d4" * 32]
+        pubs = [self.pubkey(s) for s in secrets]
+        stranger = self.pubkey("e5" * 32)
+        with sv.db() as c:
+            # guest cannot found; creator is guardian 0
+            with self.assertRaises(ValueError):
+                sv.fedi_start(c, "Nope", player="guest")
+            r = sv.fedi_start(c, "21 Sats Federation", player=pubs[0],
+                              guardian_name="guardian-0",
+                              endpoint="g0.example.com:8173",
+                              runs_core_lnd=True)
+            self.assertEqual(r["fedi"]["guardians_ready"], 1)
+            self.assertEqual(r["fedi"]["threshold"], "3-of-4")
+            # invite 3 trusted by npub
+            for pk in pubs[1:]:
+                sv.fedi_invite(c, self.nostr.npub_encode(pk),
+                               player=pubs[0])
+            # a 5th guardian is rejected
+            with self.assertRaises(ValueError):
+                sv.fedi_invite(c, self.nostr.npub_encode(stranger),
+                               player=pubs[0])
+            # wrong npub cannot accept someone else's slot
+            with self.assertRaises(ValueError):
+                sv.fedi_accept(c, player=stranger, name="stranger",
+                               endpoint="evil.example.com:8173",
+                               runs_core_lnd=True)
+            # complete too early is rejected
+            with self.assertRaises(ValueError):
+                sv.fedi_complete(c, "fedid123456789",
+                                 "fed1" + "q" * 40, player=pubs[0])
+            # guardians accept + ready
+            for i, pk in enumerate(pubs[1:], 1):
+                r = sv.fedi_accept(c, player=pk, name=f"guardian-{i}",
+                                   endpoint=f"g{i}.example.com:8173",
+                                   runs_core_lnd=True)
+                self.assertTrue(r["ready"])
+            view = sv.fedi_view(c, pubs[0])
+            self.assertEqual(view["guardians_ready"], 4)
+            self.assertEqual(view["status"], "ready")
+            self.assertIn("fedimintd", view["guardians"][1]
+                          ["compose_snippet"])
+            self.assertIn("8173", view["guardians"][1]["compose_snippet"])
+            # transcript is hash-chained
+            events = list(reversed(view["transcript"]))
+            self.assertGreaterEqual(len(events), 6)
+            prev = sv.GENESIS_HASH
+            for e in events:
+                self.assertEqual(e["prev_hash"], prev)
+                body = {"session_id": view["session"]["id"],
+                        "ts": e["ts"], "actor": e["actor"],
+                        "type": e["type"], "detail": e["detail"],
+                        "prev_hash": e["prev_hash"]}
+                self.assertEqual(sv.canonical_hash(body), e["event_hash"])
+                prev = e["event_hash"]
+            self.assertEqual(view["session"]["transcript_head"], prev)
+            # non-creator cannot complete; creator can
+            with self.assertRaises(PermissionError):
+                sv.fedi_complete(c, "fedid123456789", "fed1" + "q" * 40,
+                                 player=pubs[1])
+            r = sv.fedi_complete(c, "fedid123456789", "fed1" + "q" * 40,
+                                 player=pubs[0])
+            self.assertEqual(r["fedi"]["status"], "complete")
+            self.assertEqual(r["fedi"]["session"]["federation_id"],
+                             "fedid123456789")
+            self.assertTrue(r["fedi"]["gateway_next_steps"])
+            # proof carries fedi + access
+            proof = sv.proof_summary(c, recent=0)
+            self.assertEqual(proof["fedi"]["status"], "complete")
+            self.assertEqual(proof["fedi"]["guardians_ready"], 4)
+            self.assertIn("access", proof)
+            c.commit()
+
+
+class V8HttpTest(unittest.TestCase):
+    """v8 over HTTP: dealer token auth, invite flow, fedi, node-check."""
+
+    def test_v8_http_flow(self):
+        tmp = tempfile.TemporaryDirectory()
+        env = {**os.environ, "PORT": "22123", "DATA_DIR": tmp.name,
+               "LNBITS_MOCK": "1", "CASHU_MOCK": "1", "FEDIMINT_MOCK": "1",
+               "DEALER_TOKEN": "test-dealer-token",
+               "BLOCK_TIP_URL": "http://localhost/api",
+               "BLOCK_TIP_HEIGHT": "980429",
+               "BLOCK_TIP_HASH": "00000000000000000002aabbccddeeff00112233445566778899aabbccddeeff",
+               "STATIC_INDEX": str(INDEX_HTML),
+               "CASHIER_CONFIG": str(Path(tmp.name) / "nope.json")}
+        proc = subprocess.Popen([sys.executable, str(SERVER_PY)],
+                                env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        base = "http://127.0.0.1:22123"
+
+        def call(path, body=None, token=None, guest=None, dealer=None):
+            headers = {"Content-Type": "application/json"}
+            if token:
+                headers["X-Session-Token"] = token
+            if guest:
+                headers["X-Guest-Token"] = guest
+            if dealer:
+                headers["X-Dealer-Token"] = dealer
+            req = urllib.request.Request(
+                base + path,
+                method="POST" if body is not None else "GET",
+                data=json.dumps(body).encode() if body is not None else None,
+                headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    return r.status, json.loads(r.read())
+            except urllib.error.HTTPError as e:
+                return e.code, json.loads(e.read())
+
+        try:
+            for _ in range(50):
+                try:
+                    status, health = call("/api/health")
+                    if status == 200:
+                        break
+                except Exception:
+                    pass
+                time.sleep(0.2)
+            self.assertEqual(health["version"], 8)
+            self.assertEqual(health["access"]["mode"], "anyone")
+            # node-check public summary: local tip + mock LND passes
+            status, check = call("/api/dealer/node-check")
+            self.assertEqual(status, 200)
+            self.assertTrue(check["dealer_runs_core_and_lnd_locally"])
+            self.assertTrue(check["real_sats_allowed"])
+            # dealer auth: no token and wrong token are 403
+            status, _ = call("/api/dealer/access", {"mode": "invite"})
+            self.assertEqual(status, 403)
+            status, _ = call("/api/dealer/access", {"mode": "invite"},
+                             dealer="wrong")
+            self.assertEqual(status, 403)
+            status, r = call("/api/dealer/access", {"mode": "invite"},
+                             dealer="test-dealer-token")
+            self.assertEqual(status, 200, r)
+            self.assertEqual(r["mode"], "invite")
+            # guest identity: view ok, seat blocked
+            _, g = call("/api/guest", {})
+            gt = g["guest_token"]
+            status, state = call("/api/state", guest=gt)
+            self.assertEqual(state["access"]["mode"], "invite")
+            self.assertFalse(state["access"]["invited"])
+            status, _ = call("/api/seat", {"bet": 100, "currency": "play"},
+                             guest=gt)
+            self.assertEqual(status, 400)
+            status, proof = call("/api/proof")  # proof stays public
+            self.assertEqual(status, 200)
+            self.assertEqual(proof["access"]["mode"], "invite")
+            # dealer creates invite, guest redeems, seat works
+            status, inv = call("/api/dealer/invites",
+                               {"label": "guest", "max_uses": 1},
+                               dealer="test-dealer-token")
+            self.assertEqual(status, 200, inv)
+            status, r = call("/api/invite/redeem", {"code": inv["code"]},
+                             guest=gt)
+            self.assertEqual(status, 200, r)
+            self.assertTrue(r["invited"])
+            status, state = call("/api/seat",
+                                 {"bet": 100, "currency": "play"}, guest=gt)
+            self.assertEqual(status, 200, state)
+            # list + revoke
+            status, lst = call("/api/dealer/invites",
+                               dealer="test-dealer-token")
+            self.assertEqual(len(lst["invites"]), 1)
+            status, _ = call("/api/dealer/invites/revoke",
+                             {"id": lst["invites"][0]["id"]},
+                             dealer="test-dealer-token")
+            self.assertEqual(status, 200)
+            # restore anyone mode for cleanliness
+            call("/api/dealer/access", {"mode": "anyone"},
+                 dealer="test-dealer-token")
+
+            # fedi founding over HTTP with 4 NIP-07 guardians
+            sys.path.insert(0, str(SERVER_PY.parent))
+            import nostr as nostr_lib
+            tokens, pubs = [], []
+            for secret in ("a1" * 32, "b2" * 32, "c3" * 32, "d4" * 32):
+                _, ch = call("/api/nostr/challenge")
+                event = nostr_lib.sign_event(secret, 22242, ch["challenge"])
+                status, login = call("/api/nostr/login", {"event": event})
+                self.assertEqual(status, 200, login)
+                tokens.append(login["session_token"])
+                pubs.append(login["pubkey"])
+            status, r = call("/api/fedi/start",
+                             {"name": "HTTP Federation",
+                              "guardian_name": "guardian-0",
+                              "endpoint": "g0.example.com:8173",
+                              "runs_core_lnd": True}, token=tokens[0])
+            self.assertEqual(status, 200, r)
+            for pk in pubs[1:]:
+                status, r = call(
+                    "/api/fedi/invite",
+                    {"npub": nostr_lib.npub_encode(pk)}, token=tokens[0])
+                self.assertEqual(status, 200, r)
+            for i in (1, 2, 3):
+                status, r = call(
+                    "/api/fedi/accept",
+                    {"name": f"guardian-{i}",
+                     "endpoint": f"g{i}.example.com:8173",
+                     "runs_core_lnd": True}, token=tokens[i])
+                self.assertEqual(status, 200, r)
+                self.assertTrue(r["ready"])
+            status, fedi = call("/api/fedi")
+            self.assertEqual(fedi["guardians_ready"], 4)
+            status, r = call("/api/fedi/complete",
+                             {"federation_id": "fedidhttp12345",
+                              "invite_code": "fed1" + "q" * 40},
+                             token=tokens[0])
+            self.assertEqual(status, 200, r)
+            self.assertEqual(r["fedi"]["status"], "complete")
+            # frontend carries v8 panels
+            with urllib.request.urlopen(base + "/", timeout=10) as resp:
+                html = resp.read().decode()
+            self.assertIn("invite-only", html)
+            self.assertIn("Start a fedi", html)
+            self.assertIn("Core + LND locally", html)
+        finally:
+            proc.terminate(); proc.wait(timeout=10); tmp.cleanup()
 
 
 if __name__ == "__main__":

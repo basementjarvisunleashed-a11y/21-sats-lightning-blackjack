@@ -147,6 +147,16 @@ Round 3` — with timestamp and block hash stamped on all history. The
 Proof panel is open to the table, the dealer, players, guests and
 viewers alike. See `GET /api/proof`.
 
+## Sovereignty (v8)
+
+Every game is **anyone** or **invite-only** at the dealer's setting;
+proof stays public either way. The dealer must run **Bitcoin Core +
+LND locally** — a live node-check attests it and real sats stay locked
+until it passes. Best practice for players: do the same, run your own
+node and LND, verify the block height yourself. And you can **start a
+Fedimint federation inside the game** with 4 trusted players: founding
+wizard, 3-of-4, DKG checklist, hash-chained transcript.
+
 ## How it works
 
 - **Server-authoritative:** cards, escrow, balances and settlement are
@@ -186,7 +196,7 @@ python3 tests/test_server.py      # integration: multiplayer, cashier, Cashu/Fed
 python3 tests/test_scenarios.py   # rigged-shoe: blackjack, insurance, split+double, soft 17, bust
 ```
 
-66 tests, all passing. The cashier is tested against a mock LNbits; no real
+73 tests, all passing. The cashier is tested against a mock LNbits; no real
 sats move in tests.
 
 ## Offline spare

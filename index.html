@@ -117,7 +117,7 @@
       </div>
     </div>
     <div class="mode">
-      <b>Private table</b> &mdash; self-hosted, invite-only<br>
+      <b>Private table</b> &mdash; self-hosted<br><span id="accessBadge">Anyone game</span><br>
       <span id="currencyToggle"></span>
     </div>
   </header>
@@ -167,6 +167,7 @@
         <li><b>Tips + Wall of Fame:</b> tip seated players 1-21,000 sats; top tippers are enshrined. <b>Waitlist:</b> priority by hands played, not arrival.</li>
         <li><b>Rail betting:</b> guests bet on seated players before the deal - win/lose 1.9x, blackjack 9x, bust 3.5x (total return). Push refunds win/lose. Main game only; side bets and insurance do not count.</li>
         <li><b>v7 PROOF:</b> every deck, hand and payment is SHA-256 hash-chained and public. Games are named after the Bitcoin block height. Add your client seed during betting to mix your entropy into the shuffle.</li>
+        <li><b>v8:</b> every game is <b>anyone</b> or <b>invite-only</b> (dealer's choice, next round). The dealer runs <b>Bitcoin Core + LND locally</b> - best practice: run your own node + LND too. Found a <b>Fedimint federation in-game</b> with 4 trusted guardians (3-of-4).</li>
       </ul>
       <div class="fair" id="fairBox">Provably fair shoe: preparing commitment&hellip;</div>
     </div>
@@ -254,6 +255,53 @@
     <h2>Flex feed</h2>
     <div id="posts" class="fair">Loading&hellip;</div>
   </div>
+  <div class="panels">
+    <div class="panel">
+      <h2>Game access &mdash; anyone or invite-only</h2>
+      <div class="fair" id="accessBox">Loading access mode&hellip;</div>
+      <p><label>Invite code <input id="inviteCode" type="text" size="30" placeholder="21sats-..."></label>
+      <button id="inviteRedeemBtn" type="button">Redeem invite</button></p>
+      <div class="fair" id="inviteBox"></div>
+      <h3>Dealer panel</h3>
+      <p><label>Dealer token <input id="dealerToken" type="password" size="24" placeholder="DEALER_TOKEN"></label>
+      <button id="dealerTokenBtn" type="button">Save token</button></p>
+      <p>Next game:
+      <button id="modeAnyoneBtn" type="button">Anyone</button>
+      <button id="modeInviteBtn" type="button">Invite-only</button></p>
+      <p><label>Invite label <input id="inviteLabel" type="text" size="16" placeholder="trusted player"></label>
+      <label>Uses <input id="inviteUses" type="number" value="1" min="1" max="1000" style="width:60px"></label>
+      <label>Hours <input id="inviteHours" type="number" value="168" min="1" style="width:70px"></label>
+      <button id="inviteCreateBtn" type="button">Create invite</button>
+      <button id="inviteListBtn" type="button">List invites</button></p>
+      <div class="fair" id="dealerInviteBox">Invite codes are shown once; only their SHA-256 hash is stored.</div>
+    </div>
+    <div class="panel">
+      <h2>Dealer sovereignty &mdash; Core + LND locally</h2>
+      <div class="fair">Every game is run locally by a dealer who runs <b>Bitcoin Core and LND</b>.
+      Best practice for players: do the same &mdash; run your own Bitcoin node and LND, and verify each
+      game's block height against your own node. Real sats stay locked until the dealer node check passes.</div>
+      <div class="fair" id="dealerNodeBox">Checking dealer node&hellip;</div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <h2>Start a fedi &mdash; 4 trusted guardians</h2>
+    <div class="fair" id="fediBox">Loading federation status&hellip;</div>
+    <p><label>Federation name <input id="fediName" type="text" size="24" placeholder="21 Sats Federation"></label>
+    <label>Your guardian name <input id="fediGuardianName" type="text" size="16" placeholder="guardian-0"></label>
+    <label>Your endpoint <input id="fediEndpoint" type="text" size="24" placeholder="host:8173"></label>
+    <label><input id="fediRuns" type="checkbox"> I run Bitcoin Core + LND / fedimintd</label>
+    <button id="fediStartBtn" type="button">Start founding (guardian 0)</button></p>
+    <p><label>Invite trusted player (npub or label) <input id="fediInviteRef" type="text" size="36" placeholder="npub1..."></label>
+    <button id="fediInviteBtn" type="button">Invite guardian</button>
+    <button id="fediAcceptBtn" type="button">Accept my slot / mark ready</button></p>
+    <p><label>Federation id <input id="fediId" type="text" size="30" placeholder="from guardian UI after DKG"></label>
+    <label>Invite code <input id="fediInviteCode" type="text" size="30" placeholder="fed1..."></label>
+    <button id="fediCompleteBtn" type="button">DKG complete &mdash; link federation</button></p>
+    <div class="fair" id="fediActionBox"></div>
+    <h3>Guardian docker-compose (per guardian, run next to your Core)</h3>
+    <pre class="fair" id="fediCompose" style="white-space:pre-wrap;word-break:break-all">Start a founding to generate snippets.</pre>
+    <p><button id="fediCopyBtn" type="button">Copy compose snippet</button></p>
+  </div>
   <div class="panel" style="margin-top:14px">
     <h2>Proof &mdash; SHA-256 everything, visible to everyone</h2>
     <div class="fair">No login needed: table, dealer, players, guests and viewers all see the same proof.
@@ -277,12 +325,12 @@
     <div id="history" class="fair">Loading&hellip;</div>
   </div>
 
-  <footer>One coin, one table, twenty-one. v7 PROOF: SHA-256 decks, hands and payments, games named by block height. Open source (MIT) - Bitcoin only, sats only - run your own private game. <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">Source</a>. @basementjarvisu &middot; basementjarvisunleashed@gmail.com</footer>
+  <footer>One coin, one table, twenty-one. v8: anyone/invite-only games, dealer runs Core + LND locally, found a 4-guardian fedi in-game. SHA-256 proof throughout. Open source (MIT) - Bitcoin only, sats only - run your own private game. <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">Source</a>. @basementjarvisu &middot; basementjarvisunleashed@gmail.com</footer>
 </div>
 
 <script>
 'use strict';
-// 21 Sats v7 PROOF frontend: thin client. The server deals, escrows and
+// 21 Sats v8 frontend: thin client. The server deals, escrows and
 // settles; proof is public at /api/proof for every viewer.
 var CHIP_VALUES = [21,100,500,1000,2100];
 var selectedBet = 100, currency = 'play', S = null, depositHash = null, pollTimer = null;
@@ -291,7 +339,7 @@ function fmt(n){ return Number(n).toLocaleString('en-CA'); }
 function el(id){ return document.getElementById(id); }
 function tableCode(){ return window.localStorage.getItem('bj_table_code') || ''; }
 function api(path, body){
-  var opts = {headers:{'Content-Type':'application/json','X-Table-Code':tableCode(),'X-Session-Token':window.localStorage.getItem('bj_session')||'','X-Guest-Token':window.localStorage.getItem('bj_guest_token')||''}};
+  var opts = {headers:{'Content-Type':'application/json','X-Table-Code':tableCode(),'X-Session-Token':window.localStorage.getItem('bj_session')||'','X-Guest-Token':window.localStorage.getItem('bj_guest_token')||'','X-Dealer-Token':window.localStorage.getItem('bj_dealer_token')||''}};
   if (body !== undefined){ opts.method='POST'; opts.body=JSON.stringify(body); }
   return fetch(path, opts).then(function(r){
     return r.json().then(function(j){
@@ -407,6 +455,8 @@ function render(){
                           : '<br>Seed and full deck are revealed when the shoe is reshuffled.');
   renderControls();
   renderRail();
+  renderAccessDealer();
+  renderFedi();
 }
 function renderRail(){
   var box=el('railBox'); if(!box || !S) return;
@@ -906,6 +956,11 @@ function loadProof(){
         '<br>'+esc(en.note||'')+'</div>'+
       '<div class="proofrow">Hand chain head ('+fmt(p.chains.hands.count)+' hands): '+hashHtml(p.chains.hands.head)+
         '<br>Payment chain head ('+fmt(p.chains.payments.count)+' entries): '+hashHtml(p.chains.payments.head)+'</div>'+
+      '<div class="proofrow">Access: <b>'+esc((p.access||{}).mode||'anyone')+'</b> &middot; dealer node '+
+        ((p.dealer_node||{}).dealer_runs_core_and_lnd_locally?'<span class="pass">PASS</span> Core+LND local':'<span class="failc">FAIL</span>')+
+        ' &middot; fedi <b>'+esc((p.fedi||{}).status||'none')+'</b> '+
+        fmt((p.fedi||{}).guardians_ready||0)+'/4 guardians'+
+        '<br>Fedi transcript head: '+hashHtml((p.fedi||{}).transcript_head)+'</div>'+
       (sh.previous?'<div class="proofrow">Previous shoe <b>'+esc(sh.previous.shoe_id)+'</b> revealed: server seed '+
         hashHtml(sh.previous.server_seed)+'<br>Deck commitment: '+hashHtml(sh.previous.deck_commitment)+
         ' &middot; '+fmt((sh.previous.deck||[]).length)+' cards in revealed deck. Press Verify previous shoe deck.</div>':'');
@@ -950,6 +1005,134 @@ el('verifyDeckBtn').onclick=function(){
       ? '<span class="pass">PASS</span> previous deck recomputed from revealed seed + client seeds + block: hashes match.'
       : '<span class="failc">FAIL</span> recomputed deck does not match the commitment.';
   }).catch(fail);
+};
+// ---- v8: access mode, dealer sovereignty, fedi founding ------------------
+function renderAccessDealer(){
+  if (!S) return;
+  var a=S.access||{mode:'anyone',invited:true};
+  el('accessBadge').innerHTML = a.mode==='invite'
+    ? '<b>Invite-only game</b>'+(a.invited?' &middot; you are invited':' &middot; redeem an invite to play')
+    : '<b>Anyone game</b> &middot; no invite needed';
+  el('accessBox').innerHTML =
+    'This game: <b>'+esc(a.mode)+'</b>'+
+    (a.pending_mode?' &middot; next game switches to <b>'+esc(a.pending_mode)+'</b>':'')+
+    '<br>'+esc(a.note||'')+
+    '<br>Your status: <b>'+(a.invited?'invited / may play':'viewer only until you redeem an invite')+'</b>';
+  var d=S.dealer_node||{};
+  el('dealerNodeBox').innerHTML =
+    '<b>'+esc(d.attestation||'')+'</b>'+
+    (d.checks||[]).map(function(ch){
+      return '<div class="proofrow"><span class="'+(ch.pass?'pass':'failc')+'">'+
+        (ch.pass?'PASS':'FAIL')+'</span> <b>'+esc(ch.name)+'</b><br>'+esc(ch.detail)+'</div>';
+    }).join('')+
+    (d.best_practice||[]).map(function(t){return '<div>&middot; '+esc(t)+'</div>';}).join('');
+}
+function renderFedi(){
+  if (!S || !S.fedi) return;
+  var f=S.fedi;
+  var head = f.session
+    ? '<b>'+esc(f.session.name)+'</b> &middot; status <b>'+esc(f.status)+'</b> &middot; '+
+      fmt(f.guardians_ready)+'/'+fmt(f.guardians_required)+' guardians ready ('+esc(f.threshold)+')'+
+      (f.session.federation_id?'<br>Federation id: <code>'+esc(f.session.federation_id)+'</code>'+
+        '<br>Invite code: <code>'+esc(f.session.invite_code||'')+'</code>':'')+
+      '<br>Transcript head (SHA-256 chain): '+hashHtml(f.session.transcript_head)
+    : 'No federation founding yet. Log in with Nostr (NIP-07), name it, and invite 3 trusted players - exactly 4 guardians, 3-of-4.';
+  el('fediBox').innerHTML = head +
+    '<div>'+esc(f.honest_scope||'')+'</div>' +
+    (f.guardians||[]).map(function(g){
+      return '<div class="proofrow">Slot '+g.slot+' &middot; <b>'+esc(g.name)+'</b>'+
+        (g.you?' (you)':'')+' &middot; '+
+        (g.ready?'<span class="pass">READY</span>':g.accepted?'accepted, not ready':
+          g.invited_npub||g.invited_label?'invited, waiting':'open slot')+
+        (g.npub?'<br><code>'+esc(g.npub.slice(0,24))+'&hellip;</code>':'')+
+        (g.endpoint?'<br>endpoint <code>'+esc(g.endpoint)+'</code>':'')+
+        '<br>runs Core+LND/fedimintd: '+(g.runs_core_lnd?'yes':'not confirmed')+'</div>';
+    }).join('') +
+    '<h3>DKG checklist</h3>' +
+    (f.checklist||[]).map(function(t,i){return '<div>'+(i+1)+'. '+esc(t)+'</div>';}).join('') +
+    ((f.gateway_next_steps||[]).map(function(t){return '<div>&middot; '+esc(t)+'</div>';}).join(''));
+  var mine=(f.guardians||[]).filter(function(g){return g.you;})[0] || (f.guardians||[])[0];
+  el('fediCompose').textContent = mine ? mine.compose_snippet :
+    'Start a founding to generate per-guardian compose snippets.';
+  wireHashes(el('fediBox'));
+}
+function fediFail(e){ el('fediActionBox').innerHTML='<span class="failc">'+esc(e.message)+'</span>'; }
+el('dealerToken').value = window.localStorage.getItem('bj_dealer_token')||'';
+el('dealerTokenBtn').onclick=function(){
+  window.localStorage.setItem('bj_dealer_token', el('dealerToken').value.trim());
+  el('dealerInviteBox').textContent='Dealer token saved in this browser.';
+};
+el('inviteRedeemBtn').onclick=function(){
+  api('/api/invite/redeem',{code:el('inviteCode').value}).then(function(r){
+    el('inviteBox').innerHTML='<span class="pass">Invite redeemed.</span> '+esc(r.note||'');
+    refresh();
+  }).catch(function(e){ el('inviteBox').innerHTML='<span class="failc">'+esc(e.message)+'</span>'; });
+};
+function setMode(mode){
+  api('/api/dealer/access',{mode:mode}).then(function(r){
+    el('dealerInviteBox').textContent=r.note; refresh();
+  }).catch(function(e){ el('dealerInviteBox').innerHTML='<span class="failc">'+esc(e.message)+'</span>'; });
+}
+el('modeAnyoneBtn').onclick=function(){ setMode('anyone'); };
+el('modeInviteBtn').onclick=function(){ setMode('invite'); };
+el('inviteCreateBtn').onclick=function(){
+  api('/api/dealer/invites',{label:el('inviteLabel').value,
+    max_uses:parseInt(el('inviteUses').value,10)||1,
+    expires_hours:parseInt(el('inviteHours').value,10)||168}).then(function(r){
+    el('dealerInviteBox').innerHTML='Invite #'+r.invite.id+' code (shown once): <code>'+
+      esc(r.code)+'</code><br>'+esc(r.note);
+  }).catch(function(e){ el('dealerInviteBox').innerHTML='<span class="failc">'+esc(e.message)+'</span>'; });
+};
+el('inviteListBtn').onclick=function(){
+  api('/api/dealer/invites').then(function(r){
+    el('dealerInviteBox').innerHTML=(r.invites||[]).map(function(i){
+      return '<div class="proofrow">#'+i.id+' '+esc(i.label||'(no label)')+' &middot; uses '+
+        i.uses+'/'+i.max_uses+' &middot; expires '+(i.expires_at||'never')+
+        (i.revoked?' &middot; <span class="failc">revoked</span>':
+          ' <button type="button" data-revoke="'+i.id+'">Revoke</button>')+'</div>';
+    }).join('')||'No invites yet.';
+    Array.prototype.forEach.call(el('dealerInviteBox').querySelectorAll('[data-revoke]'),function(b){
+      b.onclick=function(){
+        api('/api/dealer/invites/revoke',{id:parseInt(b.getAttribute('data-revoke'),10)})
+          .then(function(){ el('inviteListBtn').click(); refresh(); }).catch(fail);
+      };
+    });
+  }).catch(function(e){ el('dealerInviteBox').innerHTML='<span class="failc">'+esc(e.message)+'</span>'; });
+};
+el('fediStartBtn').onclick=function(){
+  api('/api/fedi/start',{name:el('fediName').value,
+    guardian_name:el('fediGuardianName').value,
+    endpoint:el('fediEndpoint').value,
+    runs_core_lnd:el('fediRuns').checked}).then(function(r){
+    el('fediActionBox').innerHTML='<span class="pass">Founding started.</span> Invite 3 trusted guardians.';
+    refresh();
+  }).catch(fediFail);
+};
+el('fediInviteBtn').onclick=function(){
+  api('/api/fedi/invite',{ref:el('fediInviteRef').value}).then(function(r){
+    el('fediActionBox').innerHTML='<span class="pass">Guardian invited to slot '+r.slot+'.</span>';
+    refresh();
+  }).catch(fediFail);
+};
+el('fediAcceptBtn').onclick=function(){
+  api('/api/fedi/accept',{name:el('fediGuardianName').value,
+    endpoint:el('fediEndpoint').value,
+    runs_core_lnd:el('fediRuns').checked}).then(function(r){
+    el('fediActionBox').innerHTML='<span class="pass">'+esc(r.note)+'</span> '+
+      fmt(r.guardians_ready)+'/4 ready.';
+    refresh();
+  }).catch(fediFail);
+};
+el('fediCompleteBtn').onclick=function(){
+  api('/api/fedi/complete',{federation_id:el('fediId').value,
+    invite_code:el('fediInviteCode').value}).then(function(r){
+    el('fediActionBox').innerHTML='<span class="pass">Federation linked.</span> '+esc(r.note);
+    refresh();
+  }).catch(fediFail);
+};
+el('fediCopyBtn').onclick=function(){
+  if (navigator.clipboard) navigator.clipboard.writeText(el('fediCompose').textContent);
+  el('fediActionBox').textContent='Compose snippet copied.';
 };
 function ensureGuestToken(){
   if (window.localStorage.getItem('bj_session') ||

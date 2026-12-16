@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-21 Sats - Lightning Blackjack v7 server (PROOF).
+21 Sats - Lightning Blackjack v8 server (invite games, dealer node, fedi founding).
 
 Open-source, self-hosted private table. Run it on your own machine or
 server, invite who you like, keep it private with TABLE_ACCESS_CODE.
@@ -20,6 +20,9 @@ import json
 import os
 import random
 import hmac
+import ipaddress
+import re
+import ssl
 import secrets
 import sqlite3
 import threading
@@ -40,6 +43,22 @@ BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")
 # call (except /api/health) must send it as the X-Table-Code header.
 TABLE_ACCESS_CODE = os.environ.get("TABLE_ACCESS_CODE", "")
 ALLOW_REAL_SATS = os.environ.get("ALLOW_REAL_SATS", "1") == "1"
+# v8: per-game access. TABLE_ACCESS_MODE=anyone (default) or invite.
+# The dealer switches mode for the next round via POST /api/dealer/access,
+# authorized by DEALER_TOKEN (X-Dealer-Token header); with no token set,
+# dealer actions are accepted from localhost only.
+TABLE_ACCESS_MODE = os.environ.get("TABLE_ACCESS_MODE", "anyone").strip().lower()
+if TABLE_ACCESS_MODE not in ("anyone", "invite"):
+    TABLE_ACCESS_MODE = "anyone"
+DEALER_TOKEN = os.environ.get("DEALER_TOKEN", "")
+# v8 dealer sovereignty: the dealer runs Bitcoin Core + LND locally.
+# Real sats require the node check to pass (own tip source + LND/cashier
+# answering) unless REQUIRE_DEALER_NODE=0. Mock mode always passes.
+REQUIRE_DEALER_NODE = os.environ.get("REQUIRE_DEALER_NODE", "1") == "1"
+# Optional direct LND REST check (getinfo). Macaroon is server-side only,
+# never exposed in any response.
+LND_REST_URL = os.environ.get("LND_REST_URL", "").rstrip("/")
+LND_MACAROON_HEX = os.environ.get("LND_MACAROON_HEX", "")
 # Nostr: comma-separated relay URLs (ws:// or wss://). When set, settled
 # hands are published as kind-1 notes from the table's own keypair.
 NOSTR_RELAYS = [r.strip() for r in os.environ.get("NOSTR_RELAYS", "").split(",") if r.strip()]
@@ -79,7 +98,7 @@ SOURCE_URL = os.environ.get(
 # BLOCK_TIP_HEIGHT / BLOCK_TIP_HASH env override = test hook / offline pin.
 BLOCK_TIP_URL = os.environ.get("BLOCK_TIP_URL", "https://mempool.space/api").rstrip("/")
 BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
-VERSION = 7
+VERSION = 8
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
     X_HANDLE = "@" + X_HANDLE
@@ -247,7 +266,7 @@ def fetch_block_tip():
     try:
         req = urllib.request.Request(
             BLOCK_TIP_URL + "/blocks/tip/height",
-            headers={"User-Agent": "21sats-blackjack/7"})
+            headers={"User-Agent": "21sats-blackjack/8"})
         with urllib.request.urlopen(req, timeout=BLOCK_TIP_TIMEOUT) as r:
             height = int(r.read().decode().strip())
     except Exception:
@@ -256,7 +275,7 @@ def fetch_block_tip():
         try:
             req = urllib.request.Request(
                 BLOCK_TIP_URL + "/blocks/tip/hash",
-                headers={"User-Agent": "21sats-blackjack/7"})
+                headers={"User-Agent": "21sats-blackjack/8"})
             with urllib.request.urlopen(req, timeout=BLOCK_TIP_TIMEOUT) as r:
                 block_hash = r.read().decode().strip() or None
         except Exception:
@@ -542,6 +561,56 @@ def init_db():
                 side_pairs INTEGER NOT NULL DEFAULT 0,
                 side_21_3 INTEGER NOT NULL DEFAULT 0,
                 joined_ts INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS invites (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                code_hash TEXT NOT NULL UNIQUE,
+                label TEXT NOT NULL DEFAULT '',
+                max_uses INTEGER NOT NULL DEFAULT 1,
+                uses INTEGER NOT NULL DEFAULT 0,
+                expires_ts INTEGER,
+                revoked INTEGER NOT NULL DEFAULT 0,
+                created_ts INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS invite_redemptions (
+                player TEXT NOT NULL,
+                invite_id INTEGER NOT NULL,
+                ts INTEGER NOT NULL,
+                PRIMARY KEY (player, invite_id)
+            );
+            CREATE TABLE IF NOT EXISTS fedi_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                creator TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'founding',
+                federation_id TEXT,
+                invite_code TEXT,
+                transcript_head TEXT NOT NULL DEFAULT '',
+                created_ts INTEGER NOT NULL,
+                completed_ts INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS fedi_guardians (
+                session_id INTEGER NOT NULL,
+                slot INTEGER NOT NULL,
+                player TEXT,
+                invited_pubkey TEXT,
+                invited_label TEXT NOT NULL DEFAULT '',
+                name TEXT NOT NULL DEFAULT '',
+                endpoint TEXT NOT NULL DEFAULT '',
+                runs_core_lnd INTEGER NOT NULL DEFAULT 0,
+                ready INTEGER NOT NULL DEFAULT 0,
+                accepted_ts INTEGER,
+                PRIMARY KEY (session_id, slot)
+            );
+            CREATE TABLE IF NOT EXISTS fedi_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                ts INTEGER NOT NULL,
+                actor TEXT NOT NULL,
+                type TEXT NOT NULL,
+                detail TEXT NOT NULL,
+                prev_hash TEXT NOT NULL,
+                event_hash TEXT NOT NULL
             );
             INSERT OR IGNORE INTO account (id, play_balance, real_balance)
             VALUES (1, %d, 0);
@@ -1047,6 +1116,12 @@ def public_state(c, player=GUEST):
             is_turn = True
         elif GAME["phase"] == "insurance" and not my_seat.get("insurance_decided"):
             is_turn = True
+    _cashier = cashier_status()
+    _fedi = fedi_view(c, player)
+    _fedimint = fedimint_status()
+    if (_fedi["session"] or {}).get("federation_id"):
+        _fedimint["linked_federation_id"] = _fedi["session"]["federation_id"]
+        _fedimint["linked_invite_code"] = _fedi["session"]["invite_code"]
     return {
         "version": VERSION,
         "game": game_view(),
@@ -1096,15 +1171,24 @@ def public_state(c, player=GUEST):
                          "refunds win/lose picks."},
         "shoe": SHOE.public(),
         "proof": proof_summary(c, recent=0),
-        "cashier": cashier_status(),
+        "access": access_view(c, player),
+        "dealer_node": dealer_node_check(cashier=_cashier),
+        "fedi": _fedi,
+        "cashier": _cashier,
         "cashu": cashu_status(),
-        "fedimint": fedimint_status(),
+        "fedimint": _fedimint,
         "private_table": True,
         "transparency": {"version": VERSION, "license": "MIT",
                          "source_url": SOURCE_URL, "open_source": True,
                          "bitcoin_only": True, "denomination": "sats",
                          "proof": "SHA-256 decks, hands and payments; "
-                                  "games named by block height"},
+                                  "games named by block height",
+                         "access": "per-game anyone / invite-only; proof "
+                                   "always public",
+                         "dealer_node": "dealer runs Bitcoin Core + LND "
+                                        "locally; real sats gated on it",
+                         "fedi": "found a 4-guardian federation in-game; "
+                                 "transcript hash-chained"},
         "social": {"table_name": TABLE_NAME, "x_handle": X_HANDLE},
         "waitlist": waitlist_view(c, player),
         "wall": wall_of_fame(c, player, recent_limit=5),
@@ -1204,9 +1288,24 @@ def verify_chains(c):
 
 
 def proof_summary(c, recent=10):
+    _fedi = fedi_view(c)
     summary = {
         "version": VERSION,
         "game": game_view(),
+        "access": {"mode": access_mode(c),
+                   "pending_mode": pending_access_mode(c),
+                   "note": "proof is public in both anyone and "
+                           "invite-only games"},
+        "dealer_node": dealer_node_check(),
+        "fedi": {"status": _fedi["status"],
+                 "name": (_fedi["session"] or {}).get("name"),
+                 "guardians_ready": _fedi["guardians_ready"],
+                 "guardians_required": FEDI_GUARDIANS,
+                 "threshold": _fedi["threshold"],
+                 "federation_id": (_fedi["session"] or {}).get(
+                     "federation_id"),
+                 "transcript_head": (_fedi["session"] or {}).get(
+                     "transcript_head")},
         "shoe": SHOE.public(),
         "chains": {"hands": _chain_head(c, "hands", "hand_hash"),
                    "payments": _chain_head(c, "ledger", "entry_hash")},
@@ -1236,7 +1335,8 @@ def proof_summary(c, recent=10):
         },
         "endpoints": ["/api/proof", "/api/proof/hands",
                       "/api/proof/payments", "/api/proof/verify-chain",
-                      "POST /api/proof/verify", "POST /api/entropy"],
+                      "POST /api/proof/verify", "POST /api/entropy",
+                      "/api/dealer/node-check", "/api/fedi"],
     }
     if recent:
         summary["recent_hands"] = proof_hands(c, recent)["hands"]
@@ -1271,10 +1371,8 @@ def _validate_bet(bet, currency):
         raise ValueError("currency must be play or real")
     if not isinstance(bet, int) or isinstance(bet, bool) or bet < MIN_BET or bet > MAX_BET:
         raise ValueError(f"bet must be {MIN_BET} to {MAX_BET} sats")
-    if currency == "real" and not ALLOW_REAL_SATS:
-        raise ValueError("real-sats table is disabled by the operator (ALLOW_REAL_SATS=0)")
-    if currency == "real" and not MOCK_LNBITS and not cashier_config():
-        raise ValueError("real-sats table is locked: LNbits cashier is not configured yet")
+    if currency == "real":
+        require_real_sats()
 
 
 def _validate_side(amount, name):
@@ -1289,6 +1387,8 @@ def _validate_side(amount, name):
 def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
     if GAME["phase"] in ("player", "insurance"):
         raise ValueError("a round is already in play - join the waitlist")
+    apply_pending_access(c)
+    require_table_access(c, player, "take a seat")
     _validate_bet(bet, currency)
     side_pairs = _validate_side(side_pairs, "perfect pairs")
     side_21_3 = _validate_side(side_21_3, "21+3")
@@ -1371,6 +1471,7 @@ def _rail_bets_for_state(c, player=GUEST):
 
 
 def place_rail_bet(c, seat_index, pick, amount, currency, player=GUEST):
+    require_table_access(c, player, "rail-bet")
     if GAME["phase"] != "betting" or not GAME["seats"]:
         raise ValueError(
             "rail betting is open only while seats are reserved and before "
@@ -1975,6 +2076,7 @@ def get_chat(c):
 
 
 def post_chat(c, text, player=GUEST):
+    require_table_access(c, player, "chat")
     if not isinstance(text, str):
         raise ValueError("chat text required")
     text = text.strip()
@@ -2398,16 +2500,14 @@ def publish_tip(tip_row):
 
 def send_tip(c, seat=None, player_ref=None, amount=None, currency="play",
              message="", player=GUEST):
+    require_table_access(c, player, "tip")
     if currency not in ("play", "real"):
         raise ValueError("currency must be play or real")
     if not isinstance(amount, int) or isinstance(amount, bool) or \
             amount < MIN_TIP or amount > MAX_TIP:
         raise ValueError(f"tip must be {MIN_TIP} to {MAX_TIP} sats")
     if currency == "real":
-        if not ALLOW_REAL_SATS:
-            raise ValueError("real-sats table is disabled by the operator (ALLOW_REAL_SATS=0)")
-        if not MOCK_LNBITS and not cashier_config():
-            raise ValueError("real-sats table is locked: LNbits cashier is not configured yet")
+        require_real_sats()
     message = _sanitize_text(message, 140, "tip message")
     recipient = _resolve_tip_recipient(c, seat, player_ref)
     if recipient == player:
@@ -2537,6 +2637,7 @@ def migrate_guest_to_nostr(c, guest_token, pubkey):
                        ("cashu_withdrawals", "player"),
                        ("fedimint_deposits", "player"),
                        ("fedimint_withdrawals", "player"),
+                       ("invite_redemptions", "player"),
                        ("waitlist", "player")):
         try:
             c.execute(f"UPDATE {table} SET {col}=? WHERE {col}=?",
@@ -2598,6 +2699,7 @@ def waitlist_view(c, player=GUEST):
 
 
 def join_waitlist(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
+    require_table_access(c, player, "join the waitlist")
     _validate_bet(bet, currency)
     side_pairs = _validate_side(side_pairs, "perfect pairs")
     side_21_3 = _validate_side(side_21_3, "21+3")
@@ -2632,6 +2734,11 @@ def _promote_waitlist(c):
             break
         if _seat_of(r["player"])[1] is not None:
             c.execute("DELETE FROM waitlist WHERE player=?", (r["player"],))
+            continue
+        if not has_invite_rights(c, r["player"]):
+            c.execute("DELETE FROM waitlist WHERE player=?", (r["player"],))
+            dropped.append(_short_label(r["player"], c) +
+                           " (invite-only game)")
             continue
         total = r["bet"] + r["side_pairs"] + r["side_21_3"]
         if balances(c, r["player"])[r["currency"]] < total:
@@ -2669,6 +2776,740 @@ def _maybe_promote_after_settle(c):
     GAME.update(phase="betting", dealer=[], seats=[], active_seat=0)
     _promote_waitlist(c)
     save_game(c)
+
+
+
+# --------------------------------------------------------------------------
+# v8: per-game access (anyone / invite-only), dealer runs Core + LND
+# locally, and founding a Fedimint federation inside the game.
+#
+# Access: every game has a mode. "anyone" = open table. "invite" = only
+# players who redeemed a dealer invite may seat / rail / tip / waitlist /
+# chat; everyone else can still VIEW state and proof (transparency is
+# never invite-only). The dealer switches mode for the NEXT round - a
+# round in play is never disturbed.
+#
+# Dealer sovereignty: this game is run locally by a dealer who runs
+# Bitcoin Core and LND. Best practice for players is the same: run your
+# own node + LND and verify the block height against your own node.
+# Real sats are gated on the dealer node check passing (own/local tip
+# source + LND answering, directly or via the LNbits cashier).
+#
+# Fedi founding: the game coordinates founding a federation with exactly
+# 4 trusted guardians (3-of-4 threshold). The game does NOT run
+# consensus or DKG - each guardian runs fedimintd and the DKG ceremony
+# happens in the guardian UIs. The founding transcript is SHA-256
+# hash-chained into the proof.
+# --------------------------------------------------------------------------
+
+def access_mode(c):
+    mode = kv_get(c, "access_mode", TABLE_ACCESS_MODE)
+    return mode if mode in ("anyone", "invite") else "anyone"
+
+
+def pending_access_mode(c):
+    mode = kv_get(c, "access_mode_pending", "")
+    return mode if mode in ("anyone", "invite") else None
+
+
+def apply_pending_access(c):
+    """A pending mode takes effect when the next round's seating opens:
+    the done table, or betting with no seats taken yet."""
+    pending = pending_access_mode(c)
+    if not pending:
+        return access_mode(c)
+    if GAME["phase"] == "done" or \
+            (GAME["phase"] == "betting" and not GAME["seats"]):
+        kv_set(c, "access_mode", pending)
+        kv_set(c, "access_mode_pending", "")
+        return pending
+    return access_mode(c)
+
+
+def set_access_mode(c, mode):
+    if mode not in ("anyone", "invite"):
+        raise ValueError("access mode must be 'anyone' or 'invite'")
+    if GAME["phase"] in ("player", "insurance") or \
+            (GAME["phase"] == "betting" and GAME["seats"]):
+        kv_set(c, "access_mode_pending", mode)
+        return {"ok": True, "mode": access_mode(c), "pending_mode": mode,
+                "note": "Mode switches for the next round; the round in "
+                        "play is not disturbed."}
+    kv_set(c, "access_mode", mode)
+    kv_set(c, "access_mode_pending", "")
+    return {"ok": True, "mode": mode, "pending_mode": None,
+            "note": "Access mode is now " + mode + "."}
+
+
+def has_invite_rights(c, player):
+    if access_mode(c) == "anyone":
+        return True
+    row = c.execute(
+        "SELECT 1 FROM invite_redemptions r JOIN invites i "
+        "ON i.id = r.invite_id WHERE r.player=? AND i.revoked=0 LIMIT 1",
+        (player,)).fetchone()
+    return row is not None
+
+
+def access_view(c, player=GUEST):
+    mode = access_mode(c)
+    return {
+        "mode": mode,
+        "pending_mode": pending_access_mode(c),
+        "invite_required": mode == "invite",
+        "invited": has_invite_rights(c, player),
+        "note": ("Invite-only game: redeem a dealer invite to seat, "
+                 "rail-bet, tip, waitlist or chat. State and proof stay "
+                 "public to every viewer."
+                 if mode == "invite" else
+                 "Anyone game: no invite needed to play. The dealer can "
+                 "switch the next round to invite-only."),
+    }
+
+
+def require_table_access(c, player, what="play"):
+    if not has_invite_rights(c, player):
+        raise ValueError(
+            f"invite-only game: redeem a dealer invite to {what} "
+            "(POST /api/invite/redeem). You can still view the table "
+            "and the proof.")
+
+
+def _invite_view(row):
+    return {"id": row["id"], "label": row["label"],
+            "max_uses": row["max_uses"], "uses": row["uses"],
+            "expires_ts": row["expires_ts"],
+            "expires_at": iso_ts(row["expires_ts"]),
+            "revoked": bool(row["revoked"]),
+            "created_at": iso_ts(row["created_ts"])}
+
+
+def create_invite(c, label="", max_uses=1, expires_hours=168):
+    label = _sanitize_text(label or "", 48, "invite label")
+    if not isinstance(max_uses, int) or isinstance(max_uses, bool) or \
+            not (1 <= max_uses <= 1000):
+        raise ValueError("max_uses must be 1 to 1000")
+    if expires_hours is None:
+        expires_ts = None
+    else:
+        if not isinstance(expires_hours, (int, float)) or \
+                isinstance(expires_hours, bool) or \
+                not (0 < expires_hours <= 24 * 365):
+            raise ValueError("expires_hours must be > 0 (or null for no expiry)")
+        expires_ts = int(time.time()) + int(expires_hours * 3600)
+    code = "21sats-" + secrets.token_urlsafe(18)
+    cur = c.execute(
+        "INSERT INTO invites (code_hash, label, max_uses, uses, "
+        "expires_ts, revoked, created_ts) VALUES (?,?,?,0,?,0,?)",
+        (sha256_hex(code), label, max_uses, expires_ts, int(time.time())))
+    row = c.execute("SELECT * FROM invites WHERE id=?",
+                    (cur.lastrowid,)).fetchone()
+    return {"ok": True, "invite": _invite_view(row), "code": code,
+            "note": "Shown once - only its SHA-256 hash is stored. "
+                    "Send it to your player; they redeem it bound to "
+                    "their guest token or npub."}
+
+
+def list_invites(c):
+    rows = c.execute("SELECT * FROM invites ORDER BY id DESC").fetchall()
+    return {"invites": [_invite_view(r) for r in rows]}
+
+
+def revoke_invite(c, invite_id):
+    if not isinstance(invite_id, int) or isinstance(invite_id, bool):
+        raise ValueError("invite id required")
+    row = c.execute("SELECT * FROM invites WHERE id=?",
+                    (invite_id,)).fetchone()
+    if not row:
+        raise ValueError("unknown invite")
+    c.execute("UPDATE invites SET revoked=1 WHERE id=?", (invite_id,))
+    cur = c.execute("DELETE FROM invite_redemptions WHERE invite_id=?",
+                    (invite_id,))
+    return {"ok": True, "invite": _invite_view(
+        c.execute("SELECT * FROM invites WHERE id=?",
+                  (invite_id,)).fetchone()),
+        "rights_removed": cur.rowcount,
+        "note": "Revoked: the code no longer redeems and rights granted "
+                "by it are removed."}
+
+
+def redeem_invite(c, code, player=GUEST):
+    if not isinstance(code, str) or not code.strip():
+        raise ValueError("invite code required")
+    row = c.execute("SELECT * FROM invites WHERE code_hash=?",
+                    (sha256_hex(code.strip()),)).fetchone()
+    if not row or row["revoked"]:
+        raise ValueError("invite code not recognized (or revoked)")
+    if row["expires_ts"] is not None and row["expires_ts"] < int(time.time()):
+        raise ValueError("invite code has expired")
+    already = c.execute(
+        "SELECT 1 FROM invite_redemptions WHERE player=? AND invite_id=?",
+        (player, row["id"])).fetchone()
+    if already:
+        return {"ok": True, "invited": True, "already_redeemed": True,
+                "access": access_view(c, player)}
+    if row["uses"] >= row["max_uses"]:
+        raise ValueError("invite code has no uses left")
+    c.execute("UPDATE invites SET uses=uses+1 WHERE id=?", (row["id"],))
+    c.execute("INSERT INTO invite_redemptions (player, invite_id, ts) "
+              "VALUES (?,?,?)", (player, row["id"], int(time.time())))
+    ensure_player(c, player)
+    return {"ok": True, "invited": True, "already_redeemed": False,
+            "access": access_view(c, player),
+            "note": "Invite bound to your identity (guest token or npub) "
+                    "for this table."}
+
+
+# ---- dealer runs Bitcoin Core + LND locally -------------------------------
+def _is_local_host(host):
+    if not host:
+        return False
+    host = host.strip().lower().strip("[]")
+    if host in ("localhost", "host.docker.internal") or \
+            host.endswith(".local") or host.endswith(".internal"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_loopback or ip.is_private or ip.is_link_local
+    except ValueError:
+        return False
+
+
+def _is_local_url(url):
+    if not url:
+        return False
+    try:
+        return _is_local_host(urlparse(url).hostname or "")
+    except Exception:
+        return False
+
+
+_LND_CACHE = {"at": 0.0, "key": None, "value": None}
+
+
+def _lnd_direct_check():
+    """Optional direct LND REST getinfo. Returns None when LND_REST_URL
+    is not configured. The macaroon never leaves the server."""
+    if not LND_REST_URL:
+        return None
+    key = (LND_REST_URL, bool(LND_MACAROON_HEX))
+    now = time.time()
+    if _LND_CACHE["key"] == key and now - _LND_CACHE["at"] < 15:
+        return _LND_CACHE["value"]
+    result = {"configured": True, "url_local": _is_local_url(LND_REST_URL),
+              "reachable": False, "synced_to_chain": False,
+              "synced_to_graph": False, "block_height": None,
+              "alias": None, "version": None, "error": None}
+    try:
+        headers = {"Content-Type": "application/json"}
+        if LND_MACAROON_HEX:
+            headers["Grpc-Metadata-macaroon"] = LND_MACAROON_HEX
+        req = urllib.request.Request(LND_REST_URL + "/v1/getinfo",
+                                     headers=headers)
+        # LND serves a self-signed cert on the dealer's own machine.
+        ctx = ssl._create_unverified_context()
+        with urllib.request.urlopen(req, timeout=5, context=ctx) as r:
+            info = json.loads(r.read().decode() or "{}")
+        result.update(reachable=True,
+                      synced_to_chain=bool(info.get("synced_to_chain")),
+                      synced_to_graph=bool(info.get("synced_to_graph")),
+                      block_height=info.get("block_height"),
+                      alias=info.get("alias"),
+                      version=info.get("version"))
+    except Exception as e:
+        result["error"] = str(e)[:200]
+    _LND_CACHE.update(at=now, key=key, value=result)
+    return result
+
+
+_NODE_CACHE = {"at": 0.0, "key": None, "value": None}
+
+
+def dealer_node_check(cashier=None, detail=False):
+    """Live checklist: dealer runs Bitcoin Core + LND locally.
+
+    Core leg: block tip comes from a local/private source (the dealer's
+    own mempool/Core) and a height is present. LND leg: direct LND REST
+    getinfo synced when configured, else the LNbits cashier (which sits
+    on the dealer's LND) configured and answering. Mock mode passes.
+    """
+    key = (BLOCK_TIP_URL, LND_REST_URL, MOCK_LNBITS, REQUIRE_DEALER_NODE,
+           ALLOW_REAL_SATS,
+           None if cashier is None else
+           (cashier.get("configured"), cashier.get("real_table_locked")))
+    now = time.time()
+    if not detail and _NODE_CACHE["key"] == key and \
+            now - _NODE_CACHE["at"] < 10:
+        return _NODE_CACHE["value"]
+    tip = fetch_block_tip()
+    tip_local = _is_local_url(BLOCK_TIP_URL)
+    core_pass = tip["height"] is not None and tip_local
+    cashier = cashier if cashier is not None else cashier_status()
+    direct = _lnd_direct_check()
+    if MOCK_LNBITS:
+        lnd_pass, lnd_via = True, "mock (tests only)"
+    elif direct is not None:
+        lnd_pass = bool(direct["reachable"] and direct["synced_to_chain"])
+        lnd_via = "direct LND REST getinfo"
+    else:
+        lnd_pass = bool(cashier.get("configured") and
+                        not cashier.get("real_table_locked"))
+        lnd_via = "LNbits cashier on the dealer's LND"
+    node_pass = bool(core_pass and lnd_pass)
+    real_allowed = bool(ALLOW_REAL_SATS and
+                        (MOCK_LNBITS or not REQUIRE_DEALER_NODE or node_pass))
+    checks = [
+        {"name": "Bitcoin Core (local tip source)",
+         "pass": bool(core_pass),
+         "detail": (f"tip height {tip['height']} from "
+                    f"{'local/private' if tip_local else 'PUBLIC'} source "
+                    f"{BLOCK_TIP_URL or '(disabled)'}"
+                    if tip["height"] is not None else
+                    "no block height from tip source - never fabricated")},
+        {"name": "LND (dealer Lightning node)",
+         "pass": bool(lnd_pass),
+         "detail": f"via {lnd_via}" + (
+             f", synced, height {direct['block_height']}"
+             if direct and direct["reachable"] else
+             (f", error: {direct['error']}"
+              if direct and direct["error"] else ""))},
+        {"name": "Real-sats gate",
+         "pass": real_allowed,
+         "detail": ("real sats enabled" if real_allowed else
+                    "real sats locked until the dealer node check passes "
+                    "(or REQUIRE_DEALER_NODE=0)")},
+    ]
+    result = {
+        "dealer_runs_core_and_lnd_locally": node_pass,
+        "attestation": ("Dealer runs Bitcoin Core + LND locally - "
+                        "verified live." if node_pass else
+                        "Dealer node check NOT passing - real sats stay "
+                        "locked. Run Bitcoin Core + LND locally and point "
+                        "BLOCK_TIP_URL at your own mempool/Core."),
+        "core": {"pass": bool(core_pass), "tip_height": tip["height"],
+                 "tip_hash": tip["hash"], "tip_source": tip["source"],
+                 "tip_source_local": tip_local},
+        "lnd": {"pass": bool(lnd_pass), "via": lnd_via,
+                "direct_configured": direct is not None,
+                "cashier_configured": bool(cashier.get("configured")),
+                "cashier_answering": bool(
+                    cashier.get("configured") and
+                    not cashier.get("real_table_locked"))},
+        "require_dealer_node": REQUIRE_DEALER_NODE,
+        "real_sats_allowed": real_allowed,
+        "checks": checks,
+        "best_practice": [
+            "Dealer: run Bitcoin Core + LND on the same local machine as "
+            "this table; point BLOCK_TIP_URL at your own mempool/Core "
+            "and set LND_REST_URL + LND_MACAROON_HEX for a direct check.",
+            "Players: best practice is to do the same - run your own "
+            "Bitcoin node and LND, and verify each game's block height "
+            "against your own node before trusting the table.",
+            "Nobody's keys ever reach the browser: cashier and macaroon "
+            "stay server-side.",
+        ],
+    }
+    if detail and direct is not None:
+        result["lnd"]["direct"] = direct
+    if not detail:
+        _NODE_CACHE.update(at=now, key=key, value=result)
+    return result
+
+
+def require_real_sats():
+    """Real-sats gate (bets, tips, deposits in). Withdrawals/exits are
+    never gated - leaving with your sats always works."""
+    if not ALLOW_REAL_SATS:
+        raise ValueError("real-sats table is disabled by the operator "
+                         "(ALLOW_REAL_SATS=0)")
+    if MOCK_LNBITS:
+        return
+    check = dealer_node_check()
+    if not check["real_sats_allowed"]:
+        failing = [ch["name"] for ch in check["checks"] if not ch["pass"]]
+        raise ValueError(
+            "real-sats table is locked: dealer must run Bitcoin Core + "
+            "LND locally (node check failing: " +
+            ", ".join(failing or ["unknown"]) +
+            "). See GET /api/dealer/node-check.")
+
+
+# ---- start a fedi inside the game: 4 trusted guardians --------------------
+FEDI_GUARDIANS = 4
+FEDI_THRESHOLD = 3
+FEDI_MODULES = ["lnv2", "mintv2", "walletv2", "meta"]
+
+
+def npub_decode(npub):
+    """NIP-19 npub -> hex pubkey, or None. Verifies the bech32 checksum."""
+    if not isinstance(npub, str):
+        return None
+    s = npub.strip().lower()
+    if not s.startswith("npub1") or len(s) < 10:
+        return None
+    hrp, _, data_part = s.rpartition("1")
+    if hrp != "npub":
+        return None
+    try:
+        data = [nostr_lib._BECH32.index(ch) for ch in data_part]
+    except ValueError:
+        return None
+    values = [ord(ch) >> 5 for ch in hrp] + [0] + \
+        [ord(ch) & 31 for ch in hrp] + data
+    if nostr_lib._bech32_polymod(values) != 1:
+        return None
+    raw = nostr_lib._convertbits(data[:-6], 5, 8)
+    # convertbits pads; a 32-byte pubkey is 52 5-bit groups = 260 bits,
+    # so drop the 4 pad bits worth of trailing byte if present.
+    raw = bytes(raw)
+    if len(raw) == 33 and raw[-1] < 16:
+        raw = raw[:32]
+    if len(raw) != 32:
+        return None
+    pubkey = raw.hex()
+    return pubkey if nostr_lib.npub_encode(pubkey) == s else None
+
+
+def parse_pubkey_ref(ref):
+    if not isinstance(ref, str):
+        return None
+    ref = ref.strip()
+    if _is_pubkey(ref.lower()):
+        return ref.lower()
+    return npub_decode(ref)
+
+
+def _fedi_event(c, session_id, actor, event_type, detail):
+    prev_row = c.execute(
+        "SELECT event_hash FROM fedi_events WHERE session_id=? "
+        "ORDER BY id DESC LIMIT 1", (session_id,)).fetchone()
+    prev = prev_row["event_hash"] if prev_row else GENESIS_HASH
+    ts = int(time.time())
+    body = {"session_id": session_id, "ts": ts, "actor": actor,
+            "type": event_type, "detail": detail, "prev_hash": prev}
+    digest = canonical_hash(body)
+    c.execute("INSERT INTO fedi_events (session_id, ts, actor, type, "
+              "detail, prev_hash, event_hash) VALUES (?,?,?,?,?,?,?)",
+              (session_id, ts, actor, event_type,
+               canonical_json(detail), prev, digest))
+    c.execute("UPDATE fedi_sessions SET transcript_head=? WHERE id=?",
+              (digest, session_id))
+    return digest
+
+
+def _latest_fedi(c):
+    return c.execute("SELECT * FROM fedi_sessions ORDER BY id DESC "
+                     "LIMIT 1").fetchone()
+
+
+def _fedi_guardians(c, session_id):
+    return c.execute("SELECT * FROM fedi_guardians WHERE session_id=? "
+                     "ORDER BY slot ASC", (session_id,)).fetchall()
+
+
+def _validate_endpoint(endpoint):
+    if endpoint is None or endpoint == "":
+        return ""
+    if not isinstance(endpoint, str):
+        raise ValueError("guardian endpoint must be host:port text")
+    endpoint = endpoint.strip()
+    m = re.fullmatch(r"([A-Za-z0-9._\-]+|\[[0-9A-Fa-f:]+\]):(\d{1,5})",
+                     endpoint)
+    if not m or not (1 <= int(m.group(2)) <= 65535):
+        raise ValueError("guardian endpoint must be host:port "
+                         "(e.g. guardian.example.com:8173)")
+    return endpoint
+
+
+def _fedi_compose_snippet(name, slot):
+    gname = re.sub(r"[^a-z0-9\-]", "-", (name or f"guardian-{slot}").lower())
+    return (
+        "# fedimintd for guardian slot %d (%s) - run on YOUR machine,\n"
+        "# next to your Bitcoin Core. Fill the RPC placeholders locally;\n"
+        "# never share them. Verify the image tag for your Fedimint version.\n"
+        "services:\n"
+        "  fedimintd:\n"
+        "    image: fedimint/fedimintd:latest\n"
+        "    restart: unless-stopped\n"
+        "    ports:\n"
+        "      - \"8173:8173\"   # guardian p2p - peers connect here\n"
+        "      - \"8174:8174\"   # guardian api\n"
+        "      - \"8175:8175\"   # guardian UI - DKG ceremony happens here\n"
+        "    environment:\n"
+        "      FM_BIND_P2P: \"0.0.0.0:8173\"\n"
+        "      FM_BIND_API: \"0.0.0.0:8174\"\n"
+        "      FM_BIND_UI: \"0.0.0.0:8175\"\n"
+        "      FM_BITCOIN_RPC_URL: \"http://host.docker.internal:8332\"\n"
+        "      FM_BITCOIN_RPC_USER: \"<your-core-rpc-user>\"\n"
+        "      FM_BITCOIN_RPC_PASS: \"<your-core-rpc-password>\"\n"
+        "      FM_MODULES: \"lnv2,mintv2,walletv2,meta\"\n"
+        "    volumes:\n"
+        "      - fedimintd-data:/data\n"
+        "volumes:\n"
+        "  fedimintd-data:\n" % (slot, gname))
+
+
+def fedi_view(c, player=GUEST):
+    session = _latest_fedi(c)
+    guidance = {
+        "guardians_required": FEDI_GUARDIANS,
+        "threshold": f"{FEDI_THRESHOLD}-of-{FEDI_GUARDIANS}",
+        "modules": FEDI_MODULES,
+        "honest_scope": ("The game coordinates founding and records a "
+                         "hash-chained transcript. It does not run "
+                         "consensus or DKG: each guardian runs fedimintd "
+                         "next to their own Bitcoin Core, and the DKG "
+                         "ceremony happens in the guardian UIs."),
+        "checklist": [
+            "4 trusted guardians accept their slots here (NIP-07 npub).",
+            "Each guardian runs Bitcoin Core (synced) + fedimintd "
+            "(compose snippet below) and opens their guardian UI.",
+            "Guardians exchange connection codes in the guardian UIs and "
+            "run the DKG ceremony (3-of-4) together.",
+            "Every guardian backs up their federation config/keys "
+            "offline before any real sats enter.",
+            "Creator/dealer marks DKG complete here with the federation "
+            "id + invite code; the game links the federation.",
+            "Run a gatewayd joined to the federation and set "
+            "FEDIMINT_GATEWAY_URL to enable the in-game Fedimint rail.",
+        ],
+    }
+    if not session:
+        return {"status": "none", "session": None, "guardians": [],
+                "guardians_ready": 0, **guidance}
+    guardians = []
+    for g in _fedi_guardians(c, session["id"]):
+        guardians.append({
+            "slot": g["slot"],
+            "name": g["name"] or g["invited_label"] or
+                    (f"Guardian {g['slot']}" if g["slot"] else "Creator"),
+            "player": _short_label(g["player"], c) if g["player"] else None,
+            "npub": (nostr_lib.npub_encode(g["player"])
+                     if g["player"] and _is_pubkey(g["player"]) else None),
+            "invited_npub": (nostr_lib.npub_encode(g["invited_pubkey"])
+                             if g["invited_pubkey"] else None),
+            "invited_label": g["invited_label"],
+            "you": g["player"] == player,
+            "endpoint": g["endpoint"],
+            "runs_core_lnd": bool(g["runs_core_lnd"]),
+            "accepted": g["accepted_ts"] is not None,
+            "ready": bool(g["ready"]),
+            "compose_snippet": _fedi_compose_snippet(
+                g["name"] or g["invited_label"], g["slot"]),
+        })
+    events = c.execute(
+        "SELECT * FROM fedi_events WHERE session_id=? ORDER BY id DESC "
+        "LIMIT 20", (session["id"],)).fetchall()
+    ready = sum(1 for g in guardians if g["ready"])
+    view = {
+        "status": session["status"],
+        "session": {
+            "id": session["id"], "name": session["name"],
+            "creator": _short_label(session["creator"], c),
+            "created_at": iso_ts(session["created_ts"]),
+            "completed_at": iso_ts(session["completed_ts"]),
+            "federation_id": session["federation_id"],
+            "invite_code": session["invite_code"],
+            "transcript_head": session["transcript_head"] or GENESIS_HASH,
+        },
+        "guardians": guardians,
+        "guardians_ready": ready,
+        "transcript": [{
+            "id": e["id"], "ts": e["ts"], "at": iso_ts(e["ts"]),
+            "actor": e["actor"], "type": e["type"],
+            "detail": json.loads(e["detail"]),
+            "prev_hash": e["prev_hash"], "event_hash": e["event_hash"],
+        } for e in events],
+        **guidance,
+    }
+    if session["status"] == "complete":
+        view["gateway_next_steps"] = [
+            "Federation linked in-game: " + str(session["federation_id"]),
+            "Run gatewayd joined to this federation (invite code above) "
+            "next to LND, then set FEDIMINT_GATEWAY_URL + "
+            "FEDIMINT_FEDERATION_ID and restart the table to enable the "
+            "Fedimint deposit/withdraw rail.",
+            "Test with a tiny amount first; ecash is a claim on the "
+            "4 guardians (3-of-4).",
+        ]
+    return view
+
+
+def _fedi_require_creator_or_dealer(session, player, dealer):
+    if dealer or player == session["creator"]:
+        return
+    raise PermissionError("only the founding creator or the dealer can do that")
+
+
+def fedi_start(c, name, player=GUEST, dealer=False, guardian_name="",
+               endpoint="", runs_core_lnd=False):
+    if not dealer and not _is_pubkey(player):
+        raise ValueError("log in with Nostr (NIP-07) to found a federation "
+                         "- the creator is guardian 0")
+    name = _sanitize_text(name or "", 48, "federation name")
+    if not name:
+        raise ValueError("federation name required (1 to 48 characters)")
+    existing = _latest_fedi(c)
+    if existing and existing["status"] in ("founding", "ready"):
+        raise ValueError("a federation founding is already in progress: "
+                         + existing["name"])
+    endpoint = _validate_endpoint(endpoint)
+    guardian_name = _sanitize_text(guardian_name or "", 32, "guardian name")
+    creator = player if _is_pubkey(player) else "dealer"
+    cur = c.execute(
+        "INSERT INTO fedi_sessions (name, creator, status, created_ts) "
+        "VALUES (?,?, 'founding', ?)", (name, creator, int(time.time())))
+    sid = cur.lastrowid
+    for slot in range(FEDI_GUARDIANS):
+        if slot == 0 and _is_pubkey(player):
+            ready = bool(endpoint and runs_core_lnd)
+            c.execute(
+                "INSERT INTO fedi_guardians (session_id, slot, player, "
+                "invited_pubkey, invited_label, name, endpoint, "
+                "runs_core_lnd, ready, accepted_ts) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (sid, slot, player, player, "creator", guardian_name,
+                 endpoint, 1 if runs_core_lnd else 0, 1 if ready else 0,
+                 int(time.time())))
+        else:
+            c.execute("INSERT INTO fedi_guardians (session_id, slot) "
+                      "VALUES (?,?)", (sid, slot))
+    _fedi_event(c, sid, _short_label(creator, c), "founding_started",
+                {"name": name, "guardians": FEDI_GUARDIANS,
+                 "threshold": f"{FEDI_THRESHOLD}-of-{FEDI_GUARDIANS}",
+                 "modules": FEDI_MODULES})
+    return {"ok": True, "fedi": fedi_view(c, player)}
+
+
+def fedi_invite(c, ref="", label="", player=GUEST, dealer=False):
+    session = _latest_fedi(c)
+    if not session or session["status"] not in ("founding", "ready"):
+        raise ValueError("no federation founding in progress - start one first")
+    _fedi_require_creator_or_dealer(session, player, dealer)
+    label = _sanitize_text(label or "", 32, "guardian label")
+    pubkey = parse_pubkey_ref(ref) if ref else None
+    if ref and not pubkey and not label:
+        label = _sanitize_text(ref, 32, "guardian label")
+    if not pubkey and not label:
+        raise ValueError("invite a trusted player by npub or label")
+    guardians = _fedi_guardians(c, session["id"])
+    if pubkey and any(g["invited_pubkey"] == pubkey or g["player"] == pubkey
+                      for g in guardians):
+        raise ValueError("that player already holds a guardian slot")
+    free = [g for g in guardians
+            if not g["player"] and not g["invited_pubkey"]
+            and not g["invited_label"]]
+    if not free:
+        raise ValueError(
+            f"exactly {FEDI_GUARDIANS} guardians ({FEDI_THRESHOLD}-of-"
+            f"{FEDI_GUARDIANS}) - all slots are taken, a 5th guardian "
+            "cannot be added")
+    slot = free[0]["slot"]
+    c.execute("UPDATE fedi_guardians SET invited_pubkey=?, "
+              "invited_label=? WHERE session_id=? AND slot=?",
+              (pubkey, label, session["id"], slot))
+    _fedi_event(c, session["id"], _short_label(player, c),
+                "guardian_invited",
+                {"slot": slot, "label": label,
+                 "npub": nostr_lib.npub_encode(pubkey) if pubkey else None})
+    return {"ok": True, "slot": slot, "fedi": fedi_view(c, player)}
+
+
+def fedi_accept(c, player=GUEST, name="", endpoint="",
+                runs_core_lnd=False, slot=None):
+    if not _is_pubkey(player):
+        raise ValueError("log in with Nostr (NIP-07) to accept a guardian "
+                         "slot - your npub is your guardian identity")
+    session = _latest_fedi(c)
+    if not session or session["status"] not in ("founding", "ready"):
+        raise ValueError("no federation founding in progress")
+    endpoint = _validate_endpoint(endpoint)
+    name = _sanitize_text(name or "", 32, "guardian name")
+    guardians = _fedi_guardians(c, session["id"])
+    mine = next((g for g in guardians if g["player"] == player), None)
+    invited = next((g for g in guardians
+                    if g["invited_pubkey"] == player), None)
+    target = mine or invited
+    if target is None:
+        # Label-only slot can be claimed by the trusted player who shows
+        # up with their npub; npub-invited slots are bound to that npub.
+        claimable = [g for g in guardians
+                     if not g["player"] and not g["invited_pubkey"]
+                     and g["invited_label"]]
+        if slot is not None:
+            claimable = [g for g in claimable if g["slot"] == slot]
+        if claimable:
+            target = claimable[0]
+        else:
+            raise ValueError(
+                "no guardian slot is invited to your npub - ask the "
+                "creator to invite your exact npub")
+    elif slot is not None and target["slot"] != slot:
+        raise ValueError("that slot is not yours")
+    ready = bool(endpoint and runs_core_lnd)
+    c.execute(
+        "UPDATE fedi_guardians SET player=?, name=?, endpoint=?, "
+        "runs_core_lnd=?, ready=?, accepted_ts=? "
+        "WHERE session_id=? AND slot=?",
+        (player, name or target["name"], endpoint,
+         1 if runs_core_lnd else 0, 1 if ready else 0, int(time.time()),
+         session["id"], target["slot"]))
+    _fedi_event(c, session["id"], _short_label(player, c),
+                "guardian_ready" if ready else "guardian_accepted",
+                {"slot": target["slot"], "name": name,
+                 "endpoint": endpoint,
+                 "runs_core_lnd": bool(runs_core_lnd), "ready": ready,
+                 "npub": nostr_lib.npub_encode(player)})
+    ready_count = sum(1 for g in _fedi_guardians(c, session["id"])
+                      if g["ready"])
+    if ready_count >= FEDI_GUARDIANS:
+        c.execute("UPDATE fedi_sessions SET status='ready' WHERE id=?",
+                  (session["id"],))
+    return {"ok": True, "slot": target["slot"], "ready": ready,
+            "guardians_ready": ready_count, "fedi": fedi_view(c, player),
+            "note": ("You are ready. Run fedimintd next to your Bitcoin "
+                     "Core and join the DKG in the guardian UI."
+                     if ready else
+                     "Accepted, not ready yet: add your guardian "
+                     "endpoint (host:8173) and confirm you run Bitcoin "
+                     "Core + LND / fedimintd.")}
+
+
+def fedi_complete(c, federation_id, invite_code, player=GUEST,
+                  dealer=False):
+    session = _latest_fedi(c)
+    if not session or session["status"] not in ("founding", "ready"):
+        raise ValueError("no federation founding in progress")
+    _fedi_require_creator_or_dealer(session, player, dealer)
+    ready_count = sum(1 for g in _fedi_guardians(c, session["id"])
+                      if g["ready"])
+    if ready_count < FEDI_GUARDIANS:
+        raise ValueError(
+            f"DKG cannot complete: {ready_count}/{FEDI_GUARDIANS} "
+            "guardians ready - all 4 trusted guardians must accept and "
+            "confirm Core + fedimintd first")
+    federation_id = _sanitize_text(federation_id or "", 128,
+                                   "federation id")
+    invite_code = (invite_code or "").strip()
+    if len(federation_id) < 8:
+        raise ValueError("federation id required (from the guardian UI "
+                         "after DKG)")
+    if not invite_code.startswith("fed1") or len(invite_code) < 20 or \
+            not all(ch.isprintable() and ch not in "<>\"`" for ch in invite_code):
+        raise ValueError("invite code must be the fed1... code from the "
+                         "guardian UI after DKG")
+    c.execute("UPDATE fedi_sessions SET status='complete', "
+              "federation_id=?, invite_code=?, completed_ts=? WHERE id=?",
+              (federation_id, invite_code, int(time.time()),
+               session["id"]))
+    _fedi_event(c, session["id"], _short_label(player, c), "dkg_complete",
+                {"federation_id": federation_id,
+                 "invite_code": invite_code,
+                 "guardians_ready": ready_count})
+    return {"ok": True, "fedi": fedi_view(c, player),
+            "note": "Federation linked in-game. Next: run gatewayd "
+                    "joined to it and set FEDIMINT_GATEWAY_URL to enable "
+                    "the Fedimint rail."}
 
 
 # --------------------------------------------------------------------------
@@ -2757,6 +3598,7 @@ def cashier_status():
 
 
 def create_deposit(c, amount, player=GUEST):
+    require_real_sats()
     if not isinstance(amount, int) or amount < MIN_BET or amount > MAX_DEPOSIT:
         raise ValueError(f"deposit must be {MIN_BET} to {MAX_DEPOSIT} sats")
     if MOCK_LNBITS:
@@ -3332,8 +4174,7 @@ def _cashu_accepted_mints():
 def cashu_deposit(c, token, player=GUEST):
     if not (CASHU_MINT_URL or CASHU_MOCK):
         raise ValueError("Cashu rail is disabled (set CASHU_MINT_URL)")
-    if not ALLOW_REAL_SATS:
-        raise ValueError("real-sats table is disabled by the operator (ALLOW_REAL_SATS=0)")
+    require_real_sats()
     parsed = cashu_parse_token(token)
     if parsed["mint"] not in _cashu_accepted_mints():
         raise ValueError(f"mint not accepted at this table: {parsed['mint']}")
@@ -3549,8 +4390,7 @@ def fedimint_call(method, path, body=None):
 def fedimint_deposit_create(c, amount, player=GUEST):
     if not (FEDIMINT_GATEWAY_URL or FEDIMINT_MOCK):
         raise ValueError("Fedimint rail is disabled (set FEDIMINT_GATEWAY_URL)")
-    if not ALLOW_REAL_SATS:
-        raise ValueError("real-sats table is disabled by the operator (ALLOW_REAL_SATS=0)")
+    require_real_sats()
     if not isinstance(amount, int) or isinstance(amount, bool) \
             or amount < MIN_BET or amount > MAX_DEPOSIT:
         raise ValueError(f"Fedimint deposit must be {MIN_BET} to {MAX_DEPOSIT} sats")
@@ -3791,6 +4631,23 @@ def nostr_login(c, event, guest_token=None):
 # --------------------------------------------------------------------------
 # HTTP layer
 # --------------------------------------------------------------------------
+def dealer_ok(handler):
+    """Dealer authorization: DEALER_TOKEN header when configured;
+    otherwise localhost only."""
+    if DEALER_TOKEN:
+        supplied = handler.headers.get("X-Dealer-Token", "")
+        return hmac.compare_digest(supplied, DEALER_TOKEN)
+    ip = handler.client_address[0] if handler.client_address else ""
+    return ip in ("127.0.0.1", "::1")
+
+
+def require_dealer(handler):
+    if not dealer_ok(handler):
+        raise PermissionError(
+            "dealer authorization required (X-Dealer-Token header; "
+            "set DEALER_TOKEN on the server, or call from localhost)")
+
+
 def access_ok(handler):
     if not TABLE_ACCESS_CODE:
         return True
@@ -3824,7 +4681,9 @@ class Handler(BaseHTTPRequestHandler):
         # Proof is public to table, dealer, players, guests and viewers -
         # no login, no access code.
         if path.startswith("/api/") and path != "/api/health" and \
-                not path.startswith("/api/proof") and not access_ok(self):
+                not path.startswith("/api/proof") and \
+                path not in ("/api/fedi", "/api/dealer/node-check") and \
+                not access_ok(self):
             return self.send_json({"error": "table access code required", "code_required": True}, 401)
         try:
             with LOCK:
@@ -3868,9 +4727,29 @@ class Handler(BaseHTTPRequestHandler):
                         "fedimint": state["fedimint"],
                         "nostr_relays": len(NOSTR_RELAYS),
                         "table_npub": table_npub(),
+                        "access": state["access"],
+                        "dealer_node": {
+                            "pass": state["dealer_node"][
+                                "dealer_runs_core_and_lnd_locally"],
+                            "real_sats_allowed": state["dealer_node"][
+                                "real_sats_allowed"]},
+                        "fedi": {"status": state["fedi"]["status"],
+                                 "guardians_ready": state["fedi"][
+                                     "guardians_ready"]},
                         "phase": state["phase"],
                         "transparency": state["transparency"],
                     })
+                elif path == "/api/dealer/node-check":
+                    self.send_json(dealer_node_check(
+                        detail=dealer_ok(self)))
+                elif path == "/api/dealer/invites":
+                    require_dealer(self)
+                    with db() as c:
+                        self.send_json(list_invites(c))
+                elif path == "/api/fedi":
+                    with db() as c:
+                        self.send_json(fedi_view(
+                            c, current_player(self, c)))
                 elif path == "/api/chat":
                     with db() as c:
                         self.send_json({"chat": get_chat(c)})
@@ -3946,6 +4825,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"ledger": ledger, "hands": hands})
                 else:
                     self.send_json({"error": "not found"}, 404)
+        except PermissionError as e:
+            self.send_json({"error": str(e)}, 403)
         except ValueError as e:
             self.send_json({"error": str(e)}, 400)
         except Exception as e:
@@ -3979,6 +4860,44 @@ class Handler(BaseHTTPRequestHandler):
                         result["commitment_matches"] = \
                             result["commitment"] == \
                             body["expected_commitment"]
+                elif path == "/api/dealer/access":
+                    require_dealer(self)
+                    result = set_access_mode(c, body.get("mode"))
+                    result["access"] = access_view(c, player)
+                elif path == "/api/dealer/invites":
+                    require_dealer(self)
+                    result = create_invite(
+                        c, body.get("label", ""),
+                        body.get("max_uses", 1),
+                        body.get("expires_hours", 168))
+                elif path == "/api/dealer/invites/revoke":
+                    require_dealer(self)
+                    result = revoke_invite(c, body.get("id"))
+                elif path == "/api/invite/redeem":
+                    result = redeem_invite(c, body.get("code"), player)
+                elif path == "/api/fedi/start":
+                    result = fedi_start(
+                        c, body.get("name"), player,
+                        dealer=dealer_ok(self),
+                        guardian_name=body.get("guardian_name", ""),
+                        endpoint=body.get("endpoint", ""),
+                        runs_core_lnd=body.get("runs_core_lnd") is True)
+                elif path == "/api/fedi/invite":
+                    result = fedi_invite(
+                        c, body.get("npub") or body.get("pubkey") or
+                        body.get("ref", ""), body.get("label", ""),
+                        player, dealer=dealer_ok(self))
+                elif path == "/api/fedi/accept":
+                    result = fedi_accept(
+                        c, player, body.get("name", ""),
+                        body.get("endpoint", ""),
+                        body.get("runs_core_lnd") is True,
+                        slot=body.get("slot"))
+                elif path == "/api/fedi/complete":
+                    result = fedi_complete(
+                        c, body.get("federation_id"),
+                        body.get("invite_code"), player,
+                        dealer=dealer_ok(self))
                 elif path == "/api/entropy":
                     result = contribute_entropy(c, body.get("seed"), player)
                 elif path == "/api/guest":
@@ -4077,6 +4996,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 c.commit()
             self.send_json(result)
+        except PermissionError as e:
+            self.send_json({"error": str(e)}, 403)
         except ValueError as e:
             self.send_json({"error": str(e)}, 400)
         except Exception as e:
@@ -4090,7 +5011,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with LOCK, db() as c:
                 player = current_player(self, c)
-                if path == "/api/waitlist":
+                if path.startswith("/api/dealer/invites/"):
+                    require_dealer(self)
+                    result = revoke_invite(
+                        c, int(path.rsplit("/", 1)[1]))
+                elif path == "/api/waitlist":
                     result = leave_waitlist(c, player)
                 elif path.startswith("/api/comments/"):
                     result = delete_comment(c, int(path.rsplit("/", 1)[1]), player)
@@ -4098,6 +5023,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error": "not found"}, 404)
                 c.commit()
             self.send_json(result)
+        except PermissionError as e:
+            self.send_json({"error": str(e)}, 403)
         except ValueError as e:
             self.send_json({"error": str(e)}, 400)
         except Exception as e:
@@ -4108,7 +5035,7 @@ def main():
     init_db()
     load_game()
     server = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
-    print(f"21 Sats Blackjack v7 PROOF listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
+    print(f"21 Sats Blackjack v8 listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
     server.serve_forever()
 
 

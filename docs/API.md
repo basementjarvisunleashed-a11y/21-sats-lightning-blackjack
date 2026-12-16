@@ -38,6 +38,28 @@ guest.
 | GET | `/api/deposit/<payment_hash>` | — | `pending` or `paid` (+ credited balances) |
 | POST | `/api/withdraw` | `{bolt11, confirm: true}` | pays the invoice from your real-sats balance; auto-refund on failure |
 
+## Multiplayer, chat, leaderboard
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| POST | `/api/seat` | `{bet, currency, side_pairs, side_21_3}` | reserve one of 5 seats, escrows bets |
+| POST | `/api/deal` | `{}` or solo `{bet, currency, side_pairs, side_21_3}` | seated round, or legacy solo |
+| GET/POST | `/api/chat` | `{text}` | table chat, last 50 |
+| GET | `/api/leaderboard` | — | per-player hands/net/wins |
+
+Actions add `surrender` (first action only, half refunded).
+
+## Ecash rails
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| POST | `/api/cashu/deposit` | `{token}` | melt Cashu token, credit real balance |
+| POST | `/api/cashu/withdraw` | `{amount, confirm:true}` | returns fresh `cashuA` token |
+| GET | `/api/cashu/withdraw/<id>` | — | re-fetch your issued token |
+| POST | `/api/fedimint/deposit` | `{amount}` | gateway Lightning invoice |
+| GET | `/api/fedimint/deposit/<id>` | — | credits once paid |
+| POST | `/api/fedimint/withdraw` | `{bolt11, confirm:true}` | gateway pays invoice, escrow+refund |
+
 Errors are `{error: "..."}` with HTTP 400 (bad request), 401 (access code
 required), or 500. Amounts are integer sats throughout.
 

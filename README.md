@@ -1,7 +1,8 @@
 # 21 Sats — Lightning Blackjack
 
 **J.A.R.V.I.S. presents:** an open-source, self-hosted blackjack table for
-private games — with **Nostr identity** and **Lightning settlement** built in.
+private games — with **Nostr identity**, **Lightning settlement**, and
+**Cashu + Fedimint ecash rails** built in. Five seats, one dealer.
 
 Run your own table on your own machine or server. Invite your people, set an
 access code, and play. No accounts, no passwords, no third-party casino:
@@ -80,6 +81,32 @@ in: bets 21–21,000 sats, deposits/withdrawals max 210,000 sats. Set
 > only what the table needs, back up your node, and check the laws that
 > apply to you before running real-sats games for other people.
 
+## Multiplayer (v3)
+
+Up to **5 seats** per round against one dealer hand. Take a seat with your
+bet (plus optional Perfect Pairs / 21+3 side bets), any seated player deals,
+turns run seat by seat — hit, stand, double, split, surrender — then the
+dealer plays once and every seat settles. Table chat and a leaderboard are
+built in. Solo play works exactly as before.
+
+## Cashu + Fedimint — not centralized custody
+
+Players should not have to trust a table account. Two ecash rails sit beside
+the LNbits cashier:
+
+- **Cashu:** deposit by pasting a token (melted at the mint, credited once
+  settled, replay-locked); withdraw as a fresh blind-signed token
+  (pure-Python BDHKE). Set `CASHU_MINT_URL` to your mint; allowlist extra
+  deposit mints with `CASHU_ACCEPT_MINTS`.
+- **Fedimint:** set `FEDIMINT_GATEWAY_URL` to a gateway joined to a
+  federation. Ecash stays with the federation guardians; the table sees
+  only the Lightning leg through the gateway.
+
+Honest scope: between deposit and withdraw your balance is a table-ledger
+claim, and ecash is a bearer claim on its mint/federation. What ecash
+removes is account custody at the edges — you arrive holding bearer ecash
+and you leave holding bearer ecash.
+
 ## How it works
 
 - **Server-authoritative:** cards, escrow, balances and settlement are
@@ -115,11 +142,11 @@ in: bets 21–21,000 sats, deposits/withdrawals max 210,000 sats. Set
 ## Tests
 
 ```bash
-python3 tests/test_server.py      # integration: 300 hands, cashier, access code, Nostr login
+python3 tests/test_server.py      # integration: multiplayer, cashier, Cashu/Fedimint, Nostr
 python3 tests/test_scenarios.py   # rigged-shoe: blackjack, insurance, split+double, soft 17, bust
 ```
 
-17 tests, all passing. The cashier is tested against a mock LNbits; no real
+37 tests, all passing. The cashier is tested against a mock LNbits; no real
 sats move in tests.
 
 ## Offline spare

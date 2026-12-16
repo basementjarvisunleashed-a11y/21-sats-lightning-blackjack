@@ -16,6 +16,12 @@ services:
       LNBITS_URL: "${LNBITS_URL:-http://host.docker.internal:5000}"
       # Relays to publish settled hands to, e.g. wss://relay.damus.io
       NOSTR_RELAYS: "${NOSTR_RELAYS:-}"
+      # Cashu mint for bearer-ecash deposit/withdraw (empty = disabled)
+      CASHU_MINT_URL: "${CASHU_MINT_URL:-}"
+      CASHU_ACCEPT_MINTS: "${CASHU_ACCEPT_MINTS:-}"
+      # Fedimint gateway joined to a federation (empty = disabled)
+      FEDIMINT_GATEWAY_URL: "${FEDIMINT_GATEWAY_URL:-}"
+      FEDIMINT_FEDERATION_ID: "${FEDIMINT_FEDERATION_ID:-}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

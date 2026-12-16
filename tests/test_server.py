@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration + scenario tests for 21 Sats Blackjack v2 (mock LNbits)."""
+"""Integration tests for 21 Sats Blackjack v3 (mock LNbits)."""
 import json
 import os
 import random
@@ -12,16 +12,22 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).parent
+ROOT = HERE if (HERE / "server.py").exists() else HERE.parent
+SERVER_PY = ROOT / "server.py" if (ROOT / "server.py").exists() else HERE / "server.py"
+INDEX_HTML = ROOT / "index.html" if (ROOT / "index.html").exists() else HERE.parent / "index.html"
 PORT = 22121
 BASE = f"http://127.0.0.1:{PORT}"
 
 
-def api(path, body=None):
+def api(path, body=None, token=None):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["X-Session-Token"] = token
     req = urllib.request.Request(
         BASE + path,
         method="POST" if body is not None else "GET",
         data=json.dumps(body).encode() if body is not None else None,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
     )
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
@@ -39,11 +45,14 @@ class BlackjackV2Test(unittest.TestCase):
             "PORT": str(PORT),
             "DATA_DIR": cls.tmp.name,
             "LNBITS_MOCK": "1",
-            "STATIC_INDEX": str(HERE.parent / "index.html"),
+            "CASHU_MOCK": "1",
+            "FEDIMINT_MOCK": "1",
+            "FEDIMINT_FEDERATION_ID": "fed1mocktest",
+            "STATIC_INDEX": str(INDEX_HTML),
             "CASHIER_CONFIG": str(Path(cls.tmp.name) / "nope.json"),
         }
         cls.proc = subprocess.Popen(
-            [sys.executable, str(HERE.parent / "server.py")],
+            [sys.executable, str(SERVER_PY)],
             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
         for _ in range(50):
@@ -147,14 +156,233 @@ class BlackjackV2Test(unittest.TestCase):
         self.assertIn("basementjarvisu", html)
 
 
+    # ---- v3 -------------------------------------------------------------
+    def login_player(self, secret):
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import nostr as nostr_lib
+        _, ch = api("/api/nostr/challenge")
+        event = nostr_lib.sign_event(secret, 22242, ch["challenge"])
+        status, login = api("/api/nostr/login", {"event": event})
+        self.assertEqual(status, 200, login)
+        return login["session_token"]
+
+    def finish_round(self, tokens):
+        """tokens: {label: token-or-None}. Everyone declines insurance and
+        stands; returns final state."""
+        _, s = api("/api/state")
+        guard = 0
+        while s["phase"] in ("insurance", "player"):
+            guard += 1
+            self.assertLess(guard, 80, "round stuck")
+            if s["phase"] == "insurance":
+                acted = False
+                for label, tok in tokens.items():
+                    _, st = api("/api/state", token=tok)
+                    mine = [x for x in st["seats"] if x["you"]]
+                    if mine and not mine[0]["insurance_decided"]:
+                        status, s = api("/api/action",
+                                        {"action": "no_insurance"}, token=tok)
+                        self.assertEqual(status, 200, s)
+                        acted = True
+                        break
+                self.assertTrue(acted, "nobody could decide insurance")
+            else:
+                active = s["seats"][s["active_seat"]]
+                tok = None
+                for label, t in tokens.items():
+                    _, st = api("/api/state", token=t)
+                    if st["player"]["is_turn_player"]:
+                        tok = t
+                        break
+                else:
+                    self.fail(f"active seat {active['player']} has no driver")
+                status, s = api("/api/action", {"action": "stand"}, token=tok)
+                self.assertEqual(status, 200, s)
+        self.assertEqual(s["phase"], "done")
+        return s
+
+    def test_v3_two_player_round_with_side_bets(self):
+        api("/api/faucet", {})
+        p2 = self.login_player("22" * 32)
+        spectator = self.login_player("33" * 32)
+        _, g0 = api("/api/state")
+        _, p0 = api("/api/state", token=p2)
+        status, s = api("/api/seat", {"bet": 100, "currency": "play",
+                                      "side_pairs": 21, "side_21_3": 21})
+        self.assertEqual(status, 200, s)
+        self.assertEqual(len(s["seats"]), 1)
+        self.assertTrue(s["seats"][0]["you"])
+        # one seat per player
+        status, _ = api("/api/seat", {"bet": 100, "currency": "play"})
+        self.assertEqual(status, 400)
+        # side bet validation
+        status, _ = api("/api/seat", {"bet": 100, "currency": "play",
+                                      "side_pairs": 20}, token=p2)
+        self.assertEqual(status, 400)
+        status, s = api("/api/seat", {"bet": 200, "currency": "play"}, token=p2)
+        self.assertEqual(status, 200, s)
+        self.assertEqual(len(s["seats"]), 2)
+        # spectator cannot deal a seated round
+        status, _ = api("/api/deal", {"bet": 100, "currency": "play"},
+                        token=spectator)
+        self.assertEqual(status, 400)
+        # any seated player deals
+        status, s = api("/api/deal", {}, token=p2)
+        self.assertEqual(status, 200, s)
+        self.assertIn(s["phase"], ("insurance", "player", "done"))
+        if s["phase"] in ("insurance", "player"):
+            # spectator cannot act
+            act = "no_insurance" if s["phase"] == "insurance" else "hit"
+            status, _ = api("/api/action", {"action": act}, token=spectator)
+            self.assertEqual(status, 400)
+        s = self.finish_round({"guest": None, "p2": p2})
+        self.assertEqual(len(s["seats"]), 2)
+        _, g1 = api("/api/state")
+        _, p1 = api("/api/state", token=p2)
+        guest_seat = [x for x in s["seats"] if x["player"] == "guest"][0]
+        p2_seat = [x for x in s["seats"] if x["player"] != "guest"][0]
+        self.assertEqual(g1["balances"]["play"] - g0["balances"]["play"],
+                         guest_seat["net"])
+        self.assertEqual(p1["balances"]["play"] - p0["balances"]["play"],
+                         p2_seat["net"])
+        self.assertIn("pairs", guest_seat["side_results"])
+        self.assertIn("twentyone3", guest_seat["side_results"])
+        # one hands row per seat, newest first for each player
+        _, gh = api("/api/history")
+        _, ph = api("/api/history", token=p2)
+        self.assertEqual(gh["hands"][0]["net"], guest_seat["net"])
+        self.assertEqual(ph["hands"][0]["net"], p2_seat["net"])
+        self.assertEqual(s["version"], 3)
+
+    def test_v3_seat_limit(self):
+        api("/api/faucet", {})
+        tokens = [None] + [self.login_player(f"{i:02x}" * 32) for i in (0x44, 0x55, 0x66, 0x77)]
+        for tok in tokens:
+            status, s = api("/api/seat", {"bet": 21, "currency": "play"}, token=tok)
+            self.assertEqual(status, 200, s)
+        self.assertEqual(len(s["seats"]), 5)
+        sixth = self.login_player("88" * 32)
+        status, _ = api("/api/seat", {"bet": 21, "currency": "play"}, token=sixth)
+        self.assertEqual(status, 400)
+        status, s = api("/api/deal", {})
+        self.assertEqual(status, 200, s)
+        self.finish_round({str(i): t for i, t in enumerate(tokens)})
+
+    def test_v3_surrender_via_http(self):
+        api("/api/faucet", {})
+        for _ in range(30):
+            _, before = api("/api/state")
+            status, s = api("/api/deal", {"bet": 100, "currency": "play"})
+            self.assertEqual(status, 200, s)
+            if s["phase"] == "insurance":
+                status, s = api("/api/action", {"action": "no_insurance"})
+            if s["phase"] != "player":
+                continue  # blackjack settled it; try again
+            status, s = api("/api/action", {"action": "surrender"})
+            self.assertEqual(status, 200, s)
+            self.assertEqual(s["phase"], "done")
+            self.assertEqual(s["seats"][0]["hands"][0]["result"], "surrender")
+            self.assertEqual(s["balances"]["play"],
+                             before["balances"]["play"] - 50)
+            return
+        self.fail("never reached a surrenderable hand")
+
+    def test_v3_chat_and_leaderboard(self):
+        status, r = api("/api/chat", {"text": "  good luck all  "})
+        self.assertEqual(status, 200, r)
+        self.assertEqual(r["chat"][-1]["text"], "good luck all")
+        self.assertEqual(r["chat"][-1]["name"], "guest")
+        for bad in ("", "   ", "x" * 281):
+            status, _ = api("/api/chat", {"text": bad})
+            self.assertEqual(status, 400)
+        status, r = api("/api/chat")
+        self.assertEqual(status, 200)
+        self.assertLessEqual(len(r["chat"]), 50)
+        status, lb = api("/api/leaderboard")
+        self.assertEqual(status, 200, lb)
+        self.assertTrue(lb["leaderboard"])
+        row = lb["leaderboard"][0]
+        for key in ("player", "hands", "net_play", "net_real", "wins",
+                    "biggest_win"):
+            self.assertIn(key, row)
+        self.assertLessEqual(len(lb["leaderboard"]), 20)
+
+    def test_v3_ecash_cashu_and_fedimint_http(self):
+        # fresh player so real balance starts at 0 regardless of test order
+        session = self.login_player("99" * 32)
+        status, h = api("/api/health")
+        self.assertTrue(h["cashu"]["enabled"] and h["cashu"]["mock"])
+        self.assertTrue(h["fedimint"]["enabled"] and h["fedimint"]["mock"])
+        _, s = api("/api/state", **{"token": session})
+        self.assertEqual(s["balances"]["real"], 0)
+        self.assertTrue(s["cashu"]["enabled"])
+        self.assertEqual(s["fedimint"]["federation_id"], "fed1mocktest")
+        # fund via Lightning mock deposit
+        _, dep = api("/api/deposit", {"amount": 5000}, **{"token": session})
+        _, chk = api(f"/api/deposit/{dep['payment_hash']}", **{"token": session})
+        self.assertEqual(chk["balances"]["real"], 5000)
+        # Cashu withdraw: bearer token out, balance deducted
+        status, _ = api("/api/cashu/withdraw", {"amount": 2100}, **{"token": session})
+        self.assertEqual(status, 400)  # confirm required
+        status, w = api("/api/cashu/withdraw",
+                        {"amount": 2100, "confirm": True}, **{"token": session})
+        self.assertEqual(status, 200, w)
+        self.assertTrue(w["token"].startswith("cashuA"))
+        self.assertEqual(w["balances"]["real"], 2900)
+        # token retrievable by same player, not by guest
+        status, got = api(f"/api/cashu/withdraw/{w['withdrawal_id']}", **{"token": session})
+        self.assertEqual(got["token"], w["token"])
+        status, _ = api(f"/api/cashu/withdraw/{w['withdrawal_id']}")
+        self.assertEqual(status, 400)
+        # deposit the bearer token back: melt credits minus mint/LN fees
+        status, d = api("/api/cashu/deposit", {"token": w["token"]}, **{"token": session})
+        self.assertEqual(status, 200, d)
+        self.assertEqual(d["token_total"], 2100)
+        self.assertEqual(d["credited"], 2100 - d["input_fee"] - 1)
+        self.assertEqual(d["balances"]["real"], 2900 + d["credited"])
+        # replay rejected
+        status, err = api("/api/cashu/deposit", {"token": w["token"]}, **{"token": session})
+        self.assertEqual(status, 400)
+        self.assertIn("replay", err["error"])
+        # garbage / wrong-mint tokens rejected
+        status, _ = api("/api/cashu/deposit", {"token": "cashuAnope"}, **{"token": session})
+        self.assertEqual(status, 400)
+        # overdraw cashu withdraw rejected, balance untouched
+        bal = d["balances"]["real"]
+        status, _ = api("/api/cashu/withdraw",
+                        {"amount": bal + 1000, "confirm": True}, **{"token": session})
+        self.assertEqual(status, 400)
+        # Fedimint deposit: gateway invoice, credit once, idempotent
+        status, fd = api("/api/fedimint/deposit", {"amount": 1000}, **{"token": session})
+        self.assertEqual(status, 200, fd)
+        self.assertTrue(fd["bolt11"].startswith("lnbc"))
+        status, fc = api(f"/api/fedimint/deposit/{fd['deposit_id']}", **{"token": session})
+        self.assertEqual(fc["status"], "paid")
+        self.assertEqual(fc["balances"]["real"], bal + 1000)
+        status, fc2 = api(f"/api/fedimint/deposit/{fd['deposit_id']}", **{"token": session})
+        self.assertEqual(fc2["balances"]["real"], bal + 1000)
+        # Fedimint withdraw via gateway + failure refund
+        status, fw = api("/api/fedimint/withdraw",
+                         {"bolt11": "lnbc400n1mockfedwallet", "confirm": True},
+                         **{"token": session})
+        self.assertEqual(status, 200, fw)
+        self.assertEqual(fw["balances"]["real"], bal + 600)
+        status, err = api("/api/fedimint/withdraw",
+                          {"bolt11": "lnbc400n1mockfail", "confirm": True},
+                          **{"token": session})
+        self.assertEqual(status, 400)
+        _, s = api("/api/state", **{"token": session})
+        self.assertEqual(s["balances"]["real"], bal + 600)
+
+
 class AccessCodeTest(unittest.TestCase):
     def test_private_table_gate(self):
         import tempfile as tf
         tmp = tf.TemporaryDirectory()
         env = {**os.environ, "PORT": "22122", "DATA_DIR": tmp.name,
                "LNBITS_MOCK": "1", "TABLE_ACCESS_CODE": "blueberry21",
-               "STATIC_INDEX": str(HERE.parent / "index.html")}
-        proc = subprocess.Popen([sys.executable, str(HERE.parent / "server.py")],
+               "STATIC_INDEX": str(INDEX_HTML)}
+        proc = subprocess.Popen([sys.executable, str(SERVER_PY)],
                                 env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True)
         try:
@@ -190,7 +418,7 @@ class BlackjackV2NostrTest(BlackjackV2Test):
     # inherits the running mock server fixture; inherited tests re-run
     # against the same server, which is harmless and fast.
     def test_login_and_balance_isolation(self):
-        sys.path.insert(0, str(HERE.parent))
+        sys.path.insert(0, str(SERVER_PY.parent))
         import nostr as nostr_lib
         secret = "11" * 32
         pubkey = nostr_lib.pubkey_from_secret(secret)
@@ -220,6 +448,149 @@ class BlackjackV2NostrTest(BlackjackV2Test):
         self.assertFalse(state["player"]["guest"])
         _, guest_state = api("/api/state")
         self.assertTrue(guest_state["player"]["guest"])
+
+
+
+def _cbor_encode(obj):
+    if isinstance(obj, int):
+        if obj >= 0:
+            return _cbor_head(0, obj)
+        return _cbor_head(1, -1 - obj)
+    if isinstance(obj, bytes):
+        return _cbor_head(2, len(obj)) + obj
+    if isinstance(obj, str):
+        raw = obj.encode()
+        return _cbor_head(3, len(raw)) + raw
+    if isinstance(obj, list):
+        return _cbor_head(4, len(obj)) + b"".join(_cbor_encode(x) for x in obj)
+    if isinstance(obj, dict):
+        return _cbor_head(5, len(obj)) + b"".join(
+            _cbor_encode(k) + _cbor_encode(v) for k, v in obj.items())
+    raise TypeError(obj)
+
+
+def _cbor_head(major, value):
+    if value < 24:
+        return bytes([(major << 5) | value])
+    if value < 256:
+        return bytes([(major << 5) | 24, value])
+    if value < 65536:
+        return bytes([(major << 5) | 25]) + value.to_bytes(2, "big")
+    return bytes([(major << 5) | 26]) + value.to_bytes(4, "big")
+
+
+class EcashUnitTest(unittest.TestCase):
+    """Pure-function + mock-mint tests, importing server.py directly."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import server as sv
+        cls.sv = sv
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.saved = {k: getattr(sv, k) for k in
+                     ("DATA_DIR", "MOCK_LNBITS", "MOCK", "CASHU_MOCK",
+                      "CASHU_MOCK_MINT", "CASHU_MINT_URL", "FEDIMINT_MOCK",
+                      "FEDIMINT_MOCK_GATEWAY", "FEDIMINT_GATEWAY_URL")}
+        sv.DATA_DIR = Path(cls.tmp.name)
+        sv.MOCK_LNBITS = True
+        sv.MOCK = sv.MockLnbits()
+        sv.CASHU_MOCK = True
+        sv.CASHU_MOCK_MINT = sv.MockCashuMint()
+        sv.CASHU_MINT_URL = ""
+        sv.FEDIMINT_MOCK = True
+        sv.FEDIMINT_MOCK_GATEWAY = sv.MockFedimintGateway()
+        sv.FEDIMINT_GATEWAY_URL = ""
+        sv.init_db()
+
+    @classmethod
+    def tearDownClass(cls):
+        for k, v in cls.saved.items():
+            setattr(cls.sv, k, v)
+        cls.tmp.cleanup()
+
+    def test_token_roundtrip_and_bdhke(self):
+        sv = self.sv
+        mint = sv.CASHU_MOCK_MINT
+        token = mint.issue_token(1337)
+        parsed = sv.cashu_parse_token(token)
+        self.assertEqual(sum(p["amount"] for p in parsed["proofs"]), 1337)
+        self.assertEqual([p["amount"] for p in parsed["proofs"]],
+                         sv.cashu_split_amount(1337))
+        # re-encode round-trips
+        again = sv.cashu_parse_token(
+            sv.cashu_encode_token(parsed["mint"], parsed["proofs"]))
+        self.assertEqual(again["proofs"], parsed["proofs"])
+        # blind -> mint signs -> unblind == direct proof signature
+        secret = "ab" * 32
+        b_hex, r = sv.cashu_blind(secret, blinding_factor=424242)
+        denom = 64
+        c_blinded = sv._point_hex(sv.nostr_lib._mul(
+            sv._point_from_hex(b_hex), mint.secret_keys[denom]))
+        c = sv.cashu_unblind(c_blinded, r, mint.pubkeys[denom])
+        y = sv.cashu_hash_to_curve(secret.encode())
+        self.assertEqual(c, sv._point_hex(
+            sv.nostr_lib._mul(y, mint.secret_keys[denom])))
+        # hash_to_curve is deterministic and even-y
+        self.assertEqual(y, sv.cashu_hash_to_curve(secret.encode()))
+        self.assertEqual(y[1] % 2, 0)
+
+    def test_cashu_v4_token_decode(self):
+        import base64 as b64
+        sv = self.sv
+        mint = sv.CASHU_MOCK_MINT
+        parsed = sv.cashu_parse_token(mint.issue_token(100))
+        payload = {"m": "mock://cashu", "u": "sat", "d": "test",
+                   "t": [{"i": bytes.fromhex(mint.keyset_id),
+                          "p": [{"a": p["amount"], "s": p["secret"],
+                                 "c": bytes.fromhex(p["C"])}
+                                for p in parsed["proofs"]]}]}
+        token = "cashuB" + b64.urlsafe_b64encode(
+            _cbor_encode(payload)).decode().rstrip("=")
+        decoded = sv.cashu_parse_token(token)
+        self.assertEqual(decoded["mint"], "mock://cashu")
+        self.assertEqual(decoded["proofs"], parsed["proofs"])
+        with self.assertRaises(ValueError):
+            sv.cashu_parse_token("cashuCgarbage")
+
+    def test_cashu_withdraw_failure_refunds(self):
+        sv = self.sv
+        with sv.db() as c:
+            sv.adjust(c, "real", 5000, "test fund", player="ecash-unit")
+            c.commit()
+            original = sv.CashuMint.mint
+            sv.CashuMint.mint = lambda self, q, o: (_ for _ in ()).throw(
+                ValueError("mint exploded"))
+            try:
+                with self.assertRaises(ValueError):
+                    sv.cashu_withdraw(c, 1000, player="ecash-unit")
+            finally:
+                sv.CashuMint.mint = original
+            self.assertEqual(sv.balances(c, "ecash-unit")["real"], 5000)
+
+    def test_disabled_rails_clean_errors(self):
+        sv = self.sv
+        saved = (sv.CASHU_MOCK, sv.CASHU_MINT_URL,
+                 sv.FEDIMINT_MOCK, sv.FEDIMINT_GATEWAY_URL)
+        sv.CASHU_MOCK = False
+        sv.CASHU_MINT_URL = ""
+        sv.FEDIMINT_MOCK = False
+        sv.FEDIMINT_GATEWAY_URL = ""
+        try:
+            self.assertFalse(sv.cashu_status()["enabled"])
+            self.assertFalse(sv.fedimint_status()["enabled"])
+            with sv.db() as c:
+                with self.assertRaisesRegex(ValueError, "Cashu rail is disabled"):
+                    sv.cashu_deposit(c, "cashuAwhatever")
+                with self.assertRaisesRegex(ValueError, "Cashu rail is disabled"):
+                    sv.cashu_withdraw(c, 100)
+                with self.assertRaisesRegex(ValueError, "Fedimint rail is disabled"):
+                    sv.fedimint_deposit_create(c, 100)
+                with self.assertRaisesRegex(ValueError, "Fedimint rail is disabled"):
+                    sv.fedimint_withdraw(c, "lnbc100n1mockx")
+        finally:
+            (sv.CASHU_MOCK, sv.CASHU_MINT_URL,
+             sv.FEDIMINT_MOCK, sv.FEDIMINT_GATEWAY_URL) = saved
 
 
 if __name__ == "__main__":

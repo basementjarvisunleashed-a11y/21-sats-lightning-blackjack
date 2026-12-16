@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """
-21 Sats - Lightning Blackjack v2 server.
+21 Sats - Lightning Blackjack v3 server.
 
 Open-source, self-hosted private table. Run it on your own machine or
 server, invite who you like, keep it private with TABLE_ACCESS_CODE.
 
 Server-authoritative: cards, bets, escrow, balances and payouts are
 decided here, never in the browser. Play-sats and real-sats balances are
-separate ledgers. Real sats move only through the LNbits cashier wallet
+separate ledgers. Real sats move through the LNbits cashier wallet, bearer Cashu
+ecash (mint melt/mint), or a Fedimint gateway Lightning leg
 whose keys live in a config file on the laptop, read server-side and
 never sent to the browser or logged.
 
 Stdlib only. No pip dependencies.
 """
+import base64
 import hashlib
 import json
 import os
@@ -45,6 +47,23 @@ CONFIG_PATH = Path(os.environ.get("CASHIER_CONFIG", "/config/cashier.json"))
 LNBITS_URL = os.environ.get("LNBITS_URL", "http://host.docker.internal:5000").rstrip("/")
 MOCK_LNBITS = os.environ.get("LNBITS_MOCK", "") == "1"
 STATIC_INDEX = Path(os.environ.get("STATIC_INDEX", "/app/index.html"))
+# Ecash rails. Cashu: bearer tokens in/out via a mint (empty = disabled).
+# CASHU_ACCEPT_MINTS: extra mints whose tokens are accepted for deposit
+# (melted at that mint); withdrawals always issue from CASHU_MINT_URL.
+CASHU_MINT_URL = os.environ.get("CASHU_MINT_URL", "").rstrip("/")
+CASHU_ACCEPT_MINTS = [m.strip().rstrip("/") for m in
+                      os.environ.get("CASHU_ACCEPT_MINTS", "").split(",") if m.strip()]
+CASHU_MOCK = os.environ.get("CASHU_MOCK", "") == "1"
+# Fedimint: operator gatewayd (lnv2) joined to a federation. Paths are
+# configurable because gatewayd API shapes vary by version.
+FEDIMINT_GATEWAY_URL = os.environ.get("FEDIMINT_GATEWAY_URL", "").rstrip("/")
+FEDIMINT_FEDERATION_ID = os.environ.get("FEDIMINT_FEDERATION_ID", "")
+FEDIMINT_GATEWAY_TOKEN = os.environ.get("FEDIMINT_GATEWAY_TOKEN", "")
+FEDIMINT_INVOICE_PATH = os.environ.get("FEDIMINT_INVOICE_PATH", "/lnv2/invoice")
+FEDIMINT_INVOICE_STATUS_PATH = os.environ.get(
+    "FEDIMINT_INVOICE_STATUS_PATH", "/lnv2/invoice/{payment_hash}")
+FEDIMINT_PAY_PATH = os.environ.get("FEDIMINT_PAY_PATH", "/lnv2/pay")
+FEDIMINT_MOCK = os.environ.get("FEDIMINT_MOCK", "") == "1"
 
 MIN_BET = 21
 MAX_BET = 21000
@@ -126,12 +145,57 @@ def init_db():
                 pubkey TEXT NOT NULL,
                 expires INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS cashu_deposits (
+                token_hash TEXT PRIMARY KEY,
+                ts INTEGER NOT NULL,
+                mint TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                credited_amount INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'pending',
+                player TEXT NOT NULL DEFAULT 'guest'
+            );
+            CREATE TABLE IF NOT EXISTS cashu_withdrawals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts INTEGER NOT NULL,
+                mint TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                token TEXT,
+                detail TEXT NOT NULL DEFAULT '',
+                player TEXT NOT NULL DEFAULT 'guest'
+            );
+            CREATE TABLE IF NOT EXISTS cashu_change (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts INTEGER NOT NULL,
+                mint TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                proofs_json TEXT NOT NULL,
+                token_hash TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS fedimint_deposits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts INTEGER NOT NULL,
+                amount INTEGER NOT NULL,
+                bolt11 TEXT NOT NULL,
+                payment_hash TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending',
+                player TEXT NOT NULL DEFAULT 'guest'
+            );
+            CREATE TABLE IF NOT EXISTS fedimint_withdrawals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts INTEGER NOT NULL,
+                amount INTEGER NOT NULL,
+                bolt11 TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                detail TEXT NOT NULL DEFAULT '',
+                player TEXT NOT NULL DEFAULT 'guest'
+            );
             INSERT OR IGNORE INTO account (id, play_balance, real_balance)
             VALUES (1, %d, 0);
             """
             % FAUCET
         )
-        # Migrate v2 single-account DBs: guest player inherits the account.
+        # Migrate single-account DBs: guest player inherits the account.
         for table in ("ledger", "hands", "deposits", "withdrawals"):
             cols = [r[1] for r in c.execute(f"PRAGMA table_info({table})")]
             if "player" not in cols:
@@ -243,18 +307,19 @@ class Shoe:
 
 
 # --------------------------------------------------------------------------
-# Game state (single local table, persisted so a restart mid-hand recovers)
+# Game state (multiplayer private table, persisted so a restart recovers)
 # --------------------------------------------------------------------------
+MAX_SEATS = 5
+MIN_SIDE_BET = 21
+MAX_SIDE_BET = 2100
+
 GAME = {
+    "version": 3,
     "phase": "betting",  # betting | insurance | player | done
-    "currency": "play",
     "dealer": [],
-    "hands": [],
-    "active": 0,
-    "insurance_bet": 0,
-    "insurance_taken": False,
+    "seats": [],
+    "active_seat": 0,
     "message": "Place your bet, sir.",
-    "player": GUEST,
     "stats": {"hands": 0, "wins": 0, "losses": 0, "pushes": 0, "blackjacks": 0},
 }
 SHOE = Shoe()
@@ -267,11 +332,63 @@ def save_game(c):
     kv_set(c, "shoe_previous_seed", SHOE.previous_seed)
 
 
+def _fresh_game(message="Place your bet, sir."):
+    stats = GAME.get("stats") or {"hands": 0, "wins": 0, "losses": 0,
+                                   "pushes": 0, "blackjacks": 0}
+    GAME.clear()
+    GAME.update(version=3, phase="betting", dealer=[], seats=[],
+                active_seat=0, message=message, stats=stats)
+
+
 def load_game():
     with db() as c:
         raw = kv_get(c, "game")
         if raw:
-            GAME.update(json.loads(raw))
+            saved = json.loads(raw)
+            if "seats" not in saved:
+                # v2 single-player save. Mid-hand escrow was already
+                # deducted, so refund it rather than eating the bet.
+                GAME.update(saved)
+                if saved.get("phase") in ("player", "insurance"):
+                    player = saved.get("player", GUEST)
+                    currency = saved.get("currency", "play")
+                    refund = sum(h.get("bet", 0) for h in saved.get("hands", []))
+                    if saved.get("insurance_taken"):
+                        refund += saved.get("insurance_bet", 0)
+                    if refund:
+                        adjust(c, currency, refund,
+                               "v3 migration refund (interrupted v2 hand)",
+                               player=player)
+                    print(f"v3 migration: refunded {refund} {currency} sats "
+                          f"to interrupted v2 hand", flush=True)
+                    _fresh_game("Table upgraded to v3. Interrupted hand refunded - place your bet, sir.")
+                elif saved.get("phase") == "done" and saved.get("hands"):
+                    _fresh_game(saved.get("message", "Place your bet, sir."))
+                    GAME["phase"] = "done"
+                    GAME["dealer"] = saved.get("dealer", [])
+                    GAME["seats"] = [{
+                        "player": saved.get("player", GUEST),
+                        "bet": saved["hands"][0].get("bet", 0),
+                        "currency": saved.get("currency", "play"),
+                        "hands": saved["hands"], "active_hand": 0,
+                        "insurance_bet": saved.get("insurance_bet", 0),
+                        "insurance_taken": bool(saved.get("insurance_taken")),
+                        "insurance_decided": True,
+                        "side_pairs": 0, "side_21_3": 0, "side_results": {},
+                        "net": None, "total_bet": 0, "done": True, "settled": True,
+                    }]
+                else:
+                    _fresh_game()
+                save_game(c)
+            else:
+                GAME.clear()
+                GAME.update(saved)
+                GAME.setdefault("version", 3)
+                GAME.setdefault("active_seat", 0)
+                GAME.setdefault("seats", [])
+                GAME.setdefault("dealer", [])
+                GAME.setdefault("stats", {"hands": 0, "wins": 0, "losses": 0,
+                                           "pushes": 0, "blackjacks": 0})
         seed = kv_get(c, "shoe_seed")
         cards = kv_get(c, "shoe_cards")
         if seed and cards:
@@ -279,6 +396,40 @@ def load_game():
             SHOE.commit = hashlib.sha256(seed.encode()).hexdigest()
             SHOE.cards = json.loads(cards)
             SHOE.previous_seed = kv_get(c, "shoe_previous_seed", "") or ""
+
+
+def player_label(player):
+    return "guest" if player == GUEST else nostr_lib.npub_encode(player)
+
+
+def _seat_of(player):
+    for i, s in enumerate(GAME["seats"]):
+        if s["player"] == player:
+            return i, s
+    return None, None
+
+
+def _public_seat(s, player):
+    hands = []
+    for h in s["hands"]:
+        v = hand_value(h["cards"]) if h["cards"] else {"total": 0, "soft": False}
+        hands.append({**h, "total": v["total"], "soft": v["soft"]})
+    return {
+        "player": player_label(s["player"]),
+        "you": s["player"] == player,
+        "bet": s["bet"],
+        "currency": s["currency"],
+        "hands": hands,
+        "active_hand": s.get("active_hand", 0),
+        "insurance_bet": s.get("insurance_bet", 0),
+        "insurance_taken": bool(s.get("insurance_taken")),
+        "insurance_decided": bool(s.get("insurance_decided")),
+        "side_pairs": s.get("side_pairs", 0),
+        "side_21_3": s.get("side_21_3", 0),
+        "side_results": s.get("side_results", {}),
+        "net": s.get("net"),
+        "done": bool(s.get("done")),
+    }
 
 
 def public_state(c, player=GUEST):
@@ -295,18 +446,35 @@ def public_state(c, player=GUEST):
             dealer_score = hand_value([GAME["dealer"][0]])["total"]
         else:
             dealer_score = hand_value(GAME["dealer"])["total"]
-    hands = []
-    for h in GAME["hands"]:
-        v = hand_value(h["cards"])
-        hands.append({**h, "total": v["total"], "soft": v["soft"]})
+    seats = [_public_seat(s, player) for s in GAME["seats"]]
+    # Backward-compat view: caller's seat if seated, else the active seat.
+    my_idx, my_seat = _seat_of(player)
+    if my_seat is not None:
+        view_idx, view = my_idx, seats[my_idx]
+    elif seats:
+        view_idx = min(GAME.get("active_seat", 0), len(seats) - 1)
+        view = seats[view_idx]
+    else:
+        view_idx, view = 0, None
+    is_turn = False
+    if my_seat is not None:
+        if GAME["phase"] == "player" and GAME.get("active_seat") == my_idx:
+            is_turn = True
+        elif GAME["phase"] == "insurance" and not my_seat.get("insurance_decided"):
+            is_turn = True
     return {
+        "version": 3,
         "phase": GAME["phase"],
-        "currency": GAME["currency"],
         "dealer": dealer,
         "dealer_score": dealer_score,
-        "hands": hands,
-        "active": GAME["active"],
-        "insurance_bet": GAME["insurance_bet"],
+        "seats": seats,
+        "active_seat": GAME.get("active_seat", 0),
+        "max_seats": MAX_SEATS,
+        # v2 compatibility fields
+        "currency": view["currency"] if view else "play",
+        "hands": view["hands"] if view else [],
+        "active": view["active_hand"] if view else 0,
+        "insurance_bet": view["insurance_bet"] if view else 0,
         "message": GAME["message"],
         "stats": GAME["stats"],
         "balances": balances(c, player),
@@ -314,257 +482,498 @@ def public_state(c, player=GUEST):
             "pubkey": None if player == GUEST else player,
             "npub": None if player == GUEST else nostr_lib.npub_encode(player),
             "guest": player == GUEST,
-            "is_turn_player": GAME.get("player", GUEST) == player,
+            "is_turn_player": is_turn,
+            "seated": my_seat is not None,
+            "seat_index": my_idx,
         },
         "nostr": {
             "relays": len(NOSTR_RELAYS),
             "publish_results": NOSTR_PUBLISH,
             "table_npub": table_npub(),
         },
-        "limits": {"min_bet": MIN_BET, "max_bet": MAX_BET, "faucet": FAUCET},
+        "limits": {"min_bet": MIN_BET, "max_bet": MAX_BET, "faucet": FAUCET,
+                   "min_side_bet": MIN_SIDE_BET, "max_side_bet": MAX_SIDE_BET,
+                   "max_seats": MAX_SEATS},
         "shoe": {
             "cards_left": len(SHOE.cards),
             "commitment": SHOE.commit,
             "previous_seed": SHOE.previous_seed or None,
         },
         "cashier": cashier_status(),
+        "cashu": cashu_status(),
+        "fedimint": fedimint_status(),
         "private_table": True,
     }
 
 
-def deal(c, bet, currency, player=GUEST):
-    if GAME["phase"] in ("player", "insurance"):
-        raise ValueError("a hand is already in play")
+def _validate_bet(bet, currency):
     if currency not in ("play", "real"):
         raise ValueError("currency must be play or real")
-    if not isinstance(bet, int) or bet < MIN_BET or bet > MAX_BET:
+    if not isinstance(bet, int) or isinstance(bet, bool) or bet < MIN_BET or bet > MAX_BET:
         raise ValueError(f"bet must be {MIN_BET} to {MAX_BET} sats")
     if currency == "real" and not ALLOW_REAL_SATS:
         raise ValueError("real-sats table is disabled by the operator (ALLOW_REAL_SATS=0)")
     if currency == "real" and not MOCK_LNBITS and not cashier_config():
         raise ValueError("real-sats table is locked: LNbits cashier is not configured yet")
+
+
+def _validate_side(amount, name):
+    if amount is None:
+        return 0
+    if not isinstance(amount, int) or isinstance(amount, bool) or \
+            not (amount == 0 or MIN_SIDE_BET <= amount <= MAX_SIDE_BET):
+        raise ValueError(f"{name} side bet must be 0 or {MIN_SIDE_BET} to {MAX_SIDE_BET} sats")
+    return amount
+
+
+def take_seat(c, bet, currency, player=GUEST, side_pairs=0, side_21_3=0):
+    if GAME["phase"] in ("player", "insurance"):
+        raise ValueError("a round is already in play - wait for the next one")
+    _validate_bet(bet, currency)
+    side_pairs = _validate_side(side_pairs, "perfect pairs")
+    side_21_3 = _validate_side(side_21_3, "21+3")
+    if GAME["phase"] == "done":
+        # New round: clear the finished table before seating.
+        GAME.update(phase="betting", dealer=[], seats=[], active_seat=0)
+    if len(GAME["seats"]) >= MAX_SEATS:
+        raise ValueError(f"table is full ({MAX_SEATS} seats)")
+    if _seat_of(player)[1] is not None:
+        raise ValueError("you already have a seat this round")
+    total = bet + side_pairs + side_21_3
+    if balances(c, player)[currency] < total:
+        raise ValueError("insufficient balance for bet plus side bets")
+    adjust(c, currency, -bet, "bet escrow", player=player)
+    if side_pairs:
+        adjust(c, currency, -side_pairs, "side bet escrow (perfect pairs)", player=player)
+    if side_21_3:
+        adjust(c, currency, -side_21_3, "side bet escrow (21+3)", player=player)
+    GAME["seats"].append({
+        "player": player, "bet": bet, "currency": currency,
+        "hands": [{"cards": [], "bet": bet, "done": False, "doubled": False,
+                   "split_aces": False, "from_split": False, "result": ""}],
+        "active_hand": 0,
+        "insurance_bet": bet // 2, "insurance_taken": False,
+        "insurance_decided": False,
+        "side_pairs": side_pairs, "side_21_3": side_21_3, "side_results": {},
+        "net": -total, "total_bet": total, "done": False, "settled": False,
+    })
+    GAME["message"] = (f"{len(GAME['seats'])} of {MAX_SEATS} seats taken. "
+                       "Any seated player may deal the round.")
+    save_game(c)
+
+
+# ---- side bets -----------------------------------------------------------
+def perfect_pairs(cards):
+    """Return (name, odds) or (None, 0) for a player's first two cards."""
+    a, b = cards[0], cards[1]
+    if a["rank"] != b["rank"]:
+        return None, 0
+    if a["suit"] == b["suit"]:
+        return "perfect pair", 25
+    if a["red"] == b["red"]:
+        return "coloured pair", 12
+    return "mixed pair", 6
+
+
+def _rank_num(rank):
+    return {"A": 1, "J": 11, "Q": 12, "K": 13}.get(rank) or int(rank)
+
+
+def twentyone_plus_three(cards):
+    """Player two cards + dealer upcard. Return (name, odds) or (None, 0)."""
+    ranks = sorted(_rank_num(c["rank"]) for c in cards)
+    suits = [c["suit"] for c in cards]
+    flush = len(set(suits)) == 1
+    trips = len(set(ranks)) == 1
+    straight = (ranks[2] - ranks[0] == 2 and len(set(ranks)) == 3) or ranks == [1, 12, 13]
+    if trips and flush:
+        return "suited trips", 100
+    if straight and flush:
+        return "straight flush", 40
+    if trips:
+        return "three of a kind", 30
+    if straight:
+        return "straight", 10
+    if flush:
+        return "flush", 5
+    return None, 0
+
+
+def _settle_side_bets(c, seat):
+    results = {}
+    for key, stake, fn, cards, label in (
+        ("pairs", seat["side_pairs"], perfect_pairs,
+         seat["hands"][0]["cards"], "perfect pairs"),
+        ("twentyone3", seat["side_21_3"], twentyone_plus_three,
+         seat["hands"][0]["cards"] + [GAME["dealer"][0]], "21+3"),
+    ):
+        if not stake:
+            continue
+        name, odds = fn(cards)
+        payout = stake + stake * odds if name else 0
+        if payout:
+            adjust(c, seat["currency"], payout,
+                   f"{label} payout {odds}:1 ({name})", player=seat["player"])
+            seat["net"] += payout
+        results[key] = {"stake": stake, "result": name or "no win",
+                        "odds": odds, "payout": payout}
+    seat["side_results"] = results
+
+
+def deal(c, bet=None, currency="play", player=GUEST, side_pairs=0, side_21_3=0):
+    if GAME["phase"] in ("player", "insurance"):
+        raise ValueError("a hand is already in play")
+    if GAME["phase"] == "betting" and GAME["seats"]:
+        if _seat_of(player)[1] is None:
+            raise ValueError("only a seated player can deal this round - take a seat first")
+        _start_round(c)
+        return
+    # Legacy solo flow: auto-seat the caller and deal immediately.
+    take_seat(c, bet, currency, player, side_pairs, side_21_3)
+    _start_round(c)
+
+
+def _start_round(c):
     if len(SHOE.cards) < 78:
         SHOE.reshuffle()
-    if balances(c, player)[currency] < bet:
-        raise ValueError("insufficient balance for that bet")
-    adjust(c, currency, -bet, "bet escrow", player=player)
-    GAME.update(
-        phase="player",
-        currency=currency,
-        player=player,
-        dealer=[],
-        hands=[{"cards": [], "bet": bet, "done": False, "doubled": False,
-                "split_aces": False, "result": ""}],
-        active=0,
-        insurance_bet=bet // 2,
-        insurance_taken=False,
-    )
-    GAME["hands"][0]["cards"].append(SHOE.draw())
+    GAME["dealer"] = []
+    GAME["active_seat"] = 0
+    for seat in GAME["seats"]:
+        seat["hands"][0]["cards"].append(SHOE.draw())
     GAME["dealer"].append(SHOE.draw())
-    GAME["hands"][0]["cards"].append(SHOE.draw())
+    for seat in GAME["seats"]:
+        seat["hands"][0]["cards"].append(SHOE.draw())
     GAME["dealer"].append(SHOE.draw())
-    GAME["stats"]["hands"] += 1
+    GAME["stats"]["hands"] += len(GAME["seats"])
+    for seat in GAME["seats"]:
+        _settle_side_bets(c, seat)
+    side_msgs = []
+    for seat in GAME["seats"]:
+        for r in seat["side_results"].values():
+            if r["payout"]:
+                side_msgs.append(f"{player_label(seat['player'])[:12]} side bet: "
+                                 f"{r['result']} pays {r['payout']}.")
     if GAME["dealer"][0]["rank"] == "A":
         GAME["phase"] = "insurance"
-        GAME["message"] = (
-            "Blackjack for you, ace for the dealer. Insurance, or decline?"
-            if is_blackjack(GAME["hands"][0]["cards"])
-            else "Dealer shows an ace. Insurance pays 2:1."
-        )
+        GAME["message"] = ("Dealer shows an ace. Insurance pays 2:1 - "
+                           "each seat decides. " + " ".join(side_msgs)).strip()
+        save_game(c)
     else:
-        after_insurance(c, took=False)
-    save_game(c)
+        _resolve_blackjacks(c, side_msgs)
 
 
-def after_insurance(c, took):
-    currency = GAME["currency"]
-    if took:
-        if balances(c, GAME.get("player", GUEST))[currency] < GAME["insurance_bet"]:
-            raise ValueError("insufficient balance for insurance")
-        adjust(c, currency, -GAME["insurance_bet"], "insurance escrow", player=GAME.get("player", GUEST))
-        GAME["insurance_taken"] = True
-    dealer_bj = is_blackjack(GAME["dealer"])
-    player_bj = is_blackjack(GAME["hands"][0]["cards"])
-    if dealer_bj or player_bj:
-        GAME["phase"] = "done"
-        hand = GAME["hands"][0]
-        net = -hand["bet"] - (GAME["insurance_bet"] if took else 0)
-        msg = ""
-        if took and dealer_bj:
-            adjust(c, currency, GAME["insurance_bet"] * 3, "insurance payout 2:1", player=GAME.get("player", GUEST))
-            net += GAME["insurance_bet"] * 3
-            msg += f"Insurance pays {GAME['insurance_bet'] * 2} sats. "
-        elif took:
-            msg += "Insurance lost. "
-        if player_bj and dealer_bj:
-            adjust(c, currency, hand["bet"], "push refund", player=GAME.get("player", GUEST))
-            net += hand["bet"]
-            hand["result"] = "push"
-            GAME["stats"]["pushes"] += 1
-            msg += "Both blackjack - push."
-        elif player_bj:
-            profit = hand["bet"] * 3 // 2
-            adjust(c, currency, hand["bet"] + profit, "blackjack payout 3:2", player=GAME.get("player", GUEST))
-            net += hand["bet"] + profit
-            hand["result"] = "BLACKJACK"
-            GAME["stats"]["wins"] += 1
-            GAME["stats"]["blackjacks"] += 1
-            msg += f"Blackjack! Pays 3:2 - {profit} sats profit."
-        else:
-            hand["result"] = "dealer blackjack"
-            GAME["stats"]["losses"] += 1
-            msg += "Dealer blackjack. The house collects."
-        GAME["message"] = msg
-        record_hand(c, net)
-    else:
-        GAME["phase"] = "player"
-        GAME["message"] = (
-            "No dealer blackjack. Insurance lost - play your hand."
-            if took else "Your move, sir."
-        )
-    save_game(c)
-
-
-def record_hand(c, net):
-    total_bet = sum(h["bet"] for h in GAME["hands"]) + (
-        GAME["insurance_bet"] if GAME["insurance_taken"] else 0
-    )
+def _record_seat(c, seat):
+    if seat.get("settled"):
+        return
+    seat["settled"] = True
+    seat["done"] = True
     detail = json.dumps({
-        "dealer": GAME["dealer"],
-        "hands": GAME["hands"],
-        "message": GAME["message"],
+        "dealer": GAME["dealer"], "hands": seat["hands"],
+        "side_results": seat["side_results"], "message": GAME["message"],
     })
     c.execute(
         "INSERT INTO hands (ts, currency, bet, net, detail, player) VALUES (?,?,?,?,?,?)",
-        (int(time.time()), GAME["currency"], total_bet, net, detail,
-         GAME.get("player", GUEST)),
+        (int(time.time()), seat["currency"], seat["total_bet"], seat["net"],
+         detail, seat["player"]),
     )
-    publish_result(net, total_bet)
+    publish_result(seat["net"], seat["total_bet"], player=seat["player"],
+                   currency=seat["currency"], message=GAME["message"])
 
 
-def next_hand(c):
-    GAME["hands"][GAME["active"]]["done"] = True
-    GAME["active"] += 1
-    while GAME["active"] < len(GAME["hands"]):
-        h = GAME["hands"][GAME["active"]]
+def _resolve_blackjacks(c, prefix_msgs=None):
+    """After insurance decisions (or immediately vs a non-ace upcard):
+    settle seats where dealer or player has blackjack; others play."""
+    dealer_bj = is_blackjack(GAME["dealer"])
+    msgs = list(prefix_msgs or [])
+    for seat in GAME["seats"]:
+        if seat.get("settled"):
+            continue
+        hand = seat["hands"][0]
+        player_bj = is_blackjack(hand["cards"])
+        if seat["insurance_taken"]:
+            if dealer_bj:
+                payout = seat["insurance_bet"] * 3
+                adjust(c, seat["currency"], payout, "insurance payout 2:1",
+                       player=seat["player"])
+                seat["net"] += payout
+                msgs.append(f"{player_label(seat['player'])[:12]} insurance pays "
+                            f"{seat['insurance_bet'] * 2}.")
+            else:
+                msgs.append(f"{player_label(seat['player'])[:12]} insurance lost.")
+        if not (dealer_bj or player_bj):
+            continue
+        hand["done"] = True
+        if player_bj and dealer_bj:
+            adjust(c, seat["currency"], hand["bet"], "push refund", player=seat["player"])
+            seat["net"] += hand["bet"]
+            hand["result"] = "push"
+            GAME["stats"]["pushes"] += 1
+            msgs.append(f"{player_label(seat['player'])[:12]}: both blackjack, push.")
+        elif player_bj:
+            profit = hand["bet"] * 3 // 2
+            adjust(c, seat["currency"], hand["bet"] + profit,
+                   "blackjack payout 3:2", player=seat["player"])
+            seat["net"] += hand["bet"] + profit
+            hand["result"] = "BLACKJACK"
+            GAME["stats"]["wins"] += 1
+            GAME["stats"]["blackjacks"] += 1
+            msgs.append(f"{player_label(seat['player'])[:12]} blackjack! "
+                        f"Pays 3:2 - {profit} sats profit.")
+        else:
+            hand["result"] = "dealer blackjack"
+            GAME["stats"]["losses"] += 1
+            msgs.append(f"{player_label(seat['player'])[:12]}: dealer blackjack.")
+    # Record settled seats now that the message includes their outcome.
+    GAME["message"] = " ".join(msgs)
+    for seat in GAME["seats"]:
+        if not seat.get("settled") and seat["hands"][0].get("done") and \
+                seat["hands"][0].get("result"):
+            _record_seat(c, seat)
+    _advance_to_next_seat(c, msgs)
+
+
+def _advance_to_next_seat(c, msgs=None):
+    for i, seat in enumerate(GAME["seats"]):
+        if not seat.get("done"):
+            GAME["active_seat"] = i
+            GAME["phase"] = "player"
+            turn = (f"{player_label(seat['player'])[:12]} to act: "
+                    f"{hand_value(seat['hands'][seat['active_hand']]['cards'])['total']}.")
+            GAME["message"] = (" ".join(msgs or []) + " " + turn).strip() \
+                if msgs else turn
+            save_game(c)
+            return
+    GAME["phase"] = "done"
+    if msgs:
+        GAME["message"] = " ".join(msgs)
+    save_game(c)
+
+
+def _next_hand(c, seat):
+    seat["hands"][seat["active_hand"]]["done"] = True
+    seat["active_hand"] += 1
+    while seat["active_hand"] < len(seat["hands"]):
+        h = seat["hands"][seat["active_hand"]]
         if h["split_aces"] or hand_value(h["cards"])["total"] >= 21:
             h["done"] = True
-            GAME["active"] += 1
+            seat["active_hand"] += 1
         else:
             break
-    if GAME["active"] >= len(GAME["hands"]):
-        dealer_play(c)
+    if seat["active_hand"] >= len(seat["hands"]):
+        seat["done"] = True
+        _advance_or_dealer(c)
     else:
         GAME["message"] = (
-            f"Hand {GAME['active'] + 1}: "
-            f"{hand_value(GAME['hands'][GAME['active']]['cards'])['total']}. Your move."
-        )
+            f"{player_label(seat['player'])[:12]} hand {seat['active_hand'] + 1}: "
+            f"{hand_value(seat['hands'][seat['active_hand']]['cards'])['total']}. Your move.")
         save_game(c)
 
 
-def dealer_play(c):
-    if any(hand_value(h["cards"])["total"] <= 21 for h in GAME["hands"]):
+def _advance_or_dealer(c):
+    for i, seat in enumerate(GAME["seats"]):
+        if not seat.get("done"):
+            GAME["active_seat"] = i
+            GAME["phase"] = "player"
+            GAME["message"] = (
+                f"{player_label(seat['player'])[:12]} to act: "
+                f"{hand_value(seat['hands'][seat['active_hand']]['cards'])['total']}.")
+            save_game(c)
+            return
+    _dealer_play(c)
+
+
+def _dealer_play(c):
+    live = [h for s in GAME["seats"] if not s.get("settled")
+            for h in s["hands"] if h.get("result") != "surrender"]
+    if any(hand_value(h["cards"])["total"] <= 21 for h in live):
         while hand_value(GAME["dealer"])["total"] < 17:
             GAME["dealer"].append(SHOE.draw())
-    settle(c)
+    _settle(c)
 
 
-def settle(c):
+def _settle(c):
     GAME["phase"] = "done"
-    currency = GAME["currency"]
     dv = hand_value(GAME["dealer"])["total"]
     msgs = []
-    net = -sum(h["bet"] for h in GAME["hands"]) - (
-        GAME["insurance_bet"] if GAME["insurance_taken"] else 0
-    )
-    for i, h in enumerate(GAME["hands"]):
-        pv = hand_value(h["cards"])["total"]
-        tag = f"Hand {i + 1}: " if len(GAME["hands"]) > 1 else ""
-        if pv > 21:
-            h["result"] = "bust"
-            GAME["stats"]["losses"] += 1
-            msgs.append(f"{tag}bust, lose {h['bet']}.")
-        elif dv > 21 or pv > dv:
-            adjust(c, currency, h["bet"] * 2, "win payout", player=GAME.get("player", GUEST))
-            net += h["bet"] * 2
-            h["result"] = "win"
-            GAME["stats"]["wins"] += 1
-            msgs.append(
-                f"{tag}dealer busts, win {h['bet']} sats." if dv > 21
-                else f"{tag}{pv} beats {dv}, win {h['bet']} sats."
-            )
-        elif pv < dv:
-            h["result"] = "lose"
-            GAME["stats"]["losses"] += 1
-            msgs.append(f"{tag}{pv} loses to {dv}.")
-        else:
-            adjust(c, currency, h["bet"], "push refund", player=GAME.get("player", GUEST))
-            net += h["bet"]
-            h["result"] = "push"
-            GAME["stats"]["pushes"] += 1
-            msgs.append(f"{tag}push at {pv}, bet returned.")
+    for seat in GAME["seats"]:
+        if seat.get("settled"):
+            continue
+        label = player_label(seat["player"])[:12]
+        for i, h in enumerate(seat["hands"]):
+            if h.get("result") == "surrender":
+                msgs.append(f"{label} surrendered, half bet back.")
+                continue
+            pv = hand_value(h["cards"])["total"]
+            tag = f"{label} hand {i + 1}: " if len(seat["hands"]) > 1 else f"{label}: "
+            if pv > 21:
+                h["result"] = "bust"
+                GAME["stats"]["losses"] += 1
+                msgs.append(f"{tag}bust, lose {h['bet']}.")
+            elif dv > 21 or pv > dv:
+                adjust(c, seat["currency"], h["bet"] * 2, "win payout",
+                       player=seat["player"])
+                seat["net"] += h["bet"] * 2
+                h["result"] = "win"
+                GAME["stats"]["wins"] += 1
+                msgs.append(f"{tag}dealer busts, win {h['bet']} sats." if dv > 21
+                            else f"{tag}{pv} beats {dv}, win {h['bet']} sats.")
+            elif pv < dv:
+                h["result"] = "lose"
+                GAME["stats"]["losses"] += 1
+                msgs.append(f"{tag}{pv} loses to {dv}.")
+            else:
+                adjust(c, seat["currency"], h["bet"], "push refund",
+                       player=seat["player"])
+                seat["net"] += h["bet"]
+                h["result"] = "push"
+                GAME["stats"]["pushes"] += 1
+                msgs.append(f"{tag}push at {pv}, bet returned.")
+        msgs.append(f"{label} net {seat['net']:+d}.")
     GAME["message"] = " ".join(msgs)
-    record_hand(c, net)
+    for seat in GAME["seats"]:
+        _record_seat(c, seat)
     save_game(c)
 
 
 def action(c, act, player=GUEST):
-    if GAME["phase"] in ("player", "insurance") and GAME.get("player", GUEST) != player:
-        raise ValueError("another player is at the table for this hand")
+    idx, seat = _seat_of(player)
     if GAME["phase"] == "insurance":
+        if seat is None:
+            raise ValueError("spectators cannot act - take a seat next round")
+        if act not in ("insurance", "no_insurance"):
+            raise ValueError("insurance decision required")
+        if seat["insurance_decided"]:
+            raise ValueError("insurance already decided for your seat")
         if act == "insurance":
-            return after_insurance(c, took=True)
-        if act == "no_insurance":
-            return after_insurance(c, took=False)
-        raise ValueError("insurance decision required")
+            if balances(c, player)[seat["currency"]] < seat["insurance_bet"]:
+                raise ValueError("insufficient balance for insurance")
+            adjust(c, seat["currency"], -seat["insurance_bet"],
+                   "insurance escrow", player=player)
+            seat["insurance_taken"] = True
+            seat["net"] -= seat["insurance_bet"]
+            seat["total_bet"] += seat["insurance_bet"]
+        seat["insurance_decided"] = True
+        if all(s["insurance_decided"] for s in GAME["seats"]):
+            _resolve_blackjacks(c)
+        else:
+            waiting = [player_label(s["player"])[:12] for s in GAME["seats"]
+                       if not s["insurance_decided"]]
+            GAME["message"] = ("Dealer shows an ace. Waiting on insurance: "
+                               + ", ".join(waiting) + ".")
+            save_game(c)
+        return
     if GAME["phase"] != "player":
         raise ValueError("no hand in play")
-    h = GAME["hands"][GAME["active"]]
-    currency = GAME["currency"]
+    if seat is None:
+        raise ValueError("spectators cannot act - take a seat next round")
+    if idx != GAME["active_seat"]:
+        raise ValueError("not your turn - another seat is playing")
+    h = seat["hands"][seat["active_hand"]]
+    currency = seat["currency"]
     if act == "hit":
         if h["split_aces"]:
             raise ValueError("split aces take one card only")
         h["cards"].append(SHOE.draw())
         total = hand_value(h["cards"])["total"]
         if total >= 21:
-            return next_hand(c)
-        GAME["message"] = f"Hit. {total}."
+            return _next_hand(c, seat)
+        GAME["message"] = f"{player_label(player)[:12]} hit. {total}."
     elif act == "stand":
-        return next_hand(c)
+        return _next_hand(c, seat)
+    elif act == "surrender":
+        if len(h["cards"]) != 2 or h.get("from_split") or len(seat["hands"]) != 1:
+            raise ValueError("surrender is only as your first action on two cards")
+        refund = h["bet"] // 2
+        adjust(c, currency, refund, "surrender refund (half bet)", player=player)
+        seat["net"] += refund
+        h["result"] = "surrender"
+        GAME["stats"]["losses"] += 1
+        GAME["message"] = f"{player_label(player)[:12]} surrendered, {refund} sats back."
+        return _next_hand(c, seat)
     elif act == "double":
         if len(h["cards"]) != 2 or h["split_aces"]:
             raise ValueError("double is only on the first two cards")
-        if balances(c, GAME.get("player", GUEST))[currency] < h["bet"]:
+        if balances(c, player)[currency] < h["bet"]:
             raise ValueError("insufficient balance to double")
-        adjust(c, currency, -h["bet"], "double escrow", player=GAME.get("player", GUEST))
+        adjust(c, currency, -h["bet"], "double escrow", player=player)
+        seat["net"] -= h["bet"]
+        seat["total_bet"] += h["bet"]
         h["bet"] *= 2
         h["doubled"] = True
         h["cards"].append(SHOE.draw())
-        GAME["message"] = f"Doubled. One card only: {hand_value(h['cards'])['total']}."
-        return next_hand(c)
+        GAME["message"] = (f"{player_label(player)[:12]} doubled. "
+                           f"One card only: {hand_value(h['cards'])['total']}.")
+        return _next_hand(c, seat)
     elif act == "split":
         if len(h["cards"]) != 2 or h["cards"][0]["rank"] != h["cards"][1]["rank"]:
             raise ValueError("split requires a pair")
-        if len(GAME["hands"]) >= 4:
+        if len(seat["hands"]) >= 4:
             raise ValueError("maximum 4 hands")
-        if balances(c, GAME.get("player", GUEST))[currency] < h["bet"]:
+        if balances(c, player)[currency] < h["bet"]:
             raise ValueError("insufficient balance to split")
-        adjust(c, currency, -h["bet"], "split escrow", player=GAME.get("player", GUEST))
+        adjust(c, currency, -h["bet"], "split escrow", player=player)
+        seat["net"] -= h["bet"]
+        seat["total_bet"] += h["bet"]
         second = h["cards"].pop()
         nh = {"cards": [second], "bet": h["bet"], "done": False,
-              "doubled": False, "split_aces": False, "result": ""}
+              "doubled": False, "split_aces": False, "from_split": True, "result": ""}
+        h["from_split"] = True
         if second["rank"] == "A":
             h["split_aces"] = True
             nh["split_aces"] = True
-        GAME["hands"].insert(GAME["active"] + 1, nh)
+        seat["hands"].insert(seat["active_hand"] + 1, nh)
         h["cards"].append(SHOE.draw())
         nh["cards"].append(SHOE.draw())
-        GAME["message"] = f"Split. Playing hand {GAME['active'] + 1} of {len(GAME['hands'])}."
+        GAME["message"] = (f"{player_label(player)[:12]} split. Playing hand "
+                           f"{seat['active_hand'] + 1} of {len(seat['hands'])}.")
         if h["split_aces"]:
-            return next_hand(c)
+            return _next_hand(c, seat)
     else:
         raise ValueError(f"unknown action {act}")
     save_game(c)
+
+
+# ---- table chat + leaderboard --------------------------------------------
+def get_chat(c):
+    try:
+        return json.loads(kv_get(c, "chat", "[]"))
+    except Exception:
+        return []
+
+
+def post_chat(c, text, player=GUEST):
+    if not isinstance(text, str):
+        raise ValueError("chat text required")
+    text = text.strip()
+    if not text or len(text) > 280:
+        raise ValueError("chat message must be 1 to 280 characters")
+    name = "guest" if player == GUEST else nostr_lib.npub_encode(player)[:16] + "..."
+    chat = get_chat(c)
+    chat.append({"ts": int(time.time()), "name": name, "text": text})
+    chat = chat[-50:]
+    kv_set(c, "chat", json.dumps(chat))
+    return {"chat": chat}
+
+
+def leaderboard(c):
+    rows = c.execute(
+        """
+        SELECT player, COUNT(*) AS hands,
+               SUM(CASE WHEN currency='play' THEN net ELSE 0 END) AS net_play,
+               SUM(CASE WHEN currency='real' THEN net ELSE 0 END) AS net_real,
+               SUM(CASE WHEN net > 0 THEN 1 ELSE 0 END) AS wins,
+               MAX(net) AS biggest_win
+        FROM hands GROUP BY player ORDER BY hands DESC, net_play DESC LIMIT 20
+        """
+    ).fetchall()
+    return {"leaderboard": [{
+        "player": player_label(r["player"]),
+        "hands": r["hands"],
+        "net_play": r["net_play"] or 0,
+        "net_real": r["net_real"] or 0,
+        "wins": r["wins"] or 0,
+        "biggest_win": r["biggest_win"] or 0,
+    } for r in rows]}
 
 
 # --------------------------------------------------------------------------
@@ -707,7 +1116,8 @@ def withdraw(c, bolt11, player=GUEST):
     bolt11 = (bolt11 or "").strip().lower()
     if not bolt11.startswith("lnbc"):
         raise ValueError("paste a mainnet Lightning invoice (lnbc...)")
-    if GAME["phase"] in ("player", "insurance") and GAME["currency"] == "real":
+    if GAME["phase"] in ("player", "insurance") and any(
+            s["currency"] == "real" for s in GAME.get("seats", [])):
         raise ValueError("finish the real-sats hand before withdrawing")
     if MOCK_LNBITS:
         amount = MOCK.decode(bolt11)["amount_msat"] // 1000
@@ -744,6 +1154,782 @@ def withdraw(c, bolt11, player=GUEST):
     c.execute("UPDATE withdrawals SET status='paid', detail=? WHERE id=?",
               (str(result.get("payment_hash", ""))[:120], wid))
     return {"status": "paid", "amount": amount, "balances": balances(c, player)}
+
+
+# --------------------------------------------------------------------------
+# Ecash rails: Cashu (bearer tokens) + Fedimint (gateway Lightning leg)
+#
+# Why: so the table is not centralized on LNbits account custody. Players
+# can arrive with bearer Cashu ecash and leave with bearer Cashu ecash;
+# the operator's LNbits cashier is only the Lightning bridge between the
+# mint and the table ledger, never the player's account.
+#
+# Cashu honesty: ecash is a bearer claim on the mint that issued it. The
+# table verifies proofs only by melting them at that mint (deposit) and
+# issues fresh proofs from the configured mint (withdraw). Between deposit
+# and withdraw the balance is a table-ledger claim on the operator, same
+# as a Lightning deposit - ecash removes account custody at the edges, it
+# does not make the game itself trustless.
+#
+# Fedimint honesty: the table talks to the operator's gatewayd, which must
+# be joined to a federation. Ecash stays inside the federation; the table
+# only sees the Lightning leg through the gateway. Trust = federation
+# guardians + gateway operator, exactly as with any Fedimint gateway.
+# --------------------------------------------------------------------------
+
+def cashu_status():
+    return {"enabled": bool(CASHU_MINT_URL or CASHU_MOCK),
+            "mint_url": CASHU_MINT_URL or ("mock://cashu" if CASHU_MOCK else ""),
+            "mock": CASHU_MOCK,
+            "accept_mints": CASHU_ACCEPT_MINTS}
+
+
+def fedimint_status():
+    return {"enabled": bool(FEDIMINT_GATEWAY_URL or FEDIMINT_MOCK),
+            "gateway_url": FEDIMINT_GATEWAY_URL or ("mock://fedimint" if FEDIMINT_MOCK else ""),
+            "federation_id": FEDIMINT_FEDERATION_ID or None,
+            "mock": FEDIMINT_MOCK,
+            "note": "Fedimint ecash stays in the federation; the table sees only the Lightning leg via the operator gateway."}
+
+
+# --- secp256k1 point helpers (compressed hex in/out) ------------------------
+def _point_hex(point):
+    return ("02" if point[1] % 2 == 0 else "03") + point[0].to_bytes(32, "big").hex()
+
+
+def _point_from_hex(h):
+    raw = bytes.fromhex(h)
+    if len(raw) != 33 or raw[0] not in (2, 3):
+        raise ValueError("invalid compressed point")
+    x = int.from_bytes(raw[1:], "big")
+    point = nostr_lib._lift_x(x)  # even-y lift
+    if point is None:
+        raise ValueError("point not on curve")
+    if (point[1] % 2 == 0) != (raw[0] == 2):
+        point = (point[0], nostr_lib.P - point[1])
+    return point
+
+
+def _neg(point):
+    return None if point is None else (point[0], (-point[1]) % nostr_lib.P)
+
+
+def cashu_hash_to_curve(secret_bytes):
+    """Cashu NUT-00 hash_to_curve: domain separator + try-and-increment,
+    little-endian counter, even-y lift."""
+    counter = 0
+    while True:
+        digest = hashlib.sha256(
+            b"Secp256k1_HashToCurve_Cashu_" + secret_bytes
+            + counter.to_bytes(4, "little")).digest()
+        point = nostr_lib._lift_x(int.from_bytes(digest, "big"))
+        if point is not None:
+            return point
+        counter += 1
+
+
+def cashu_blind(secret, blinding_factor=None):
+    """Return (B_ hex, r). B_ = hash_to_curve(secret) + r*G."""
+    r = blinding_factor or secrets.randbelow(nostr_lib.N - 1) + 1
+    y = cashu_hash_to_curve(secret.encode())
+    return _point_hex(nostr_lib._add(y, nostr_lib._mul(nostr_lib.G, r))), r
+
+
+def cashu_unblind(c_blinded_hex, r, mint_pubkey_hex):
+    """C = C_ - r*K, where K is the mint pubkey for that amount."""
+    c_point = _point_from_hex(c_blinded_hex)
+    rk = nostr_lib._mul(_point_from_hex(mint_pubkey_hex), r)
+    return _point_hex(nostr_lib._add(c_point, _neg(rk)))
+
+
+def cashu_split_amount(amount):
+    """Split into powers of two, largest first."""
+    out, bit = [], 1
+    while amount:
+        if amount & 1:
+            out.append(bit)
+        amount >>= 1
+        bit <<= 1
+    return sorted(out, reverse=True)
+
+
+def cashu_keyset_id(pubkeys_by_amount):
+    """NUT-02 v1 keyset id: 00 || first 8 bytes of sha256 of the sorted
+    (by amount) concatenated compressed pubkeys."""
+    concat = b"".join(bytes.fromhex(pubkeys_by_amount[a])
+                       for a in sorted(pubkeys_by_amount, key=int))
+    return "00" + hashlib.sha256(concat).hexdigest()[:16]
+
+
+# --- token encode/decode (V3 cashuA out; V3 + V4 cashuB in) -----------------
+def cashu_encode_token(mint, proofs, unit="sat", memo="21 Sats Blackjack"):
+    payload = {"token": [{"mint": mint, "proofs": proofs}],
+               "unit": unit, "memo": memo}
+    raw = json.dumps(payload, separators=(",", ":")).encode()
+    return "cashuA" + base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _cbor_decode(data, pos=0):
+    """Minimal CBOR decoder for Cashu V4 tokens (maps, arrays, text,
+    bytes, unsigned/negative ints)."""
+    first = data[pos]
+    major, info = first >> 5, first & 0x1F
+    pos += 1
+    if info < 24:
+        value = info
+    elif info == 24:
+        value = data[pos]; pos += 1
+    elif info == 25:
+        value = int.from_bytes(data[pos:pos + 2], "big"); pos += 2
+    elif info == 26:
+        value = int.from_bytes(data[pos:pos + 4], "big"); pos += 4
+    elif info == 27:
+        value = int.from_bytes(data[pos:pos + 8], "big"); pos += 8
+    else:
+        raise ValueError("unsupported CBOR (indefinite length)")
+    if major == 0:
+        return value, pos
+    if major == 1:
+        return -1 - value, pos
+    if major == 2:
+        return data[pos:pos + value], pos + value
+    if major == 3:
+        return data[pos:pos + value].decode(), pos + value
+    if major == 4:
+        items = []
+        for _ in range(value):
+            item, pos = _cbor_decode(data, pos)
+            items.append(item)
+        return items, pos
+    if major == 5:
+        mapping = {}
+        for _ in range(value):
+            key, pos = _cbor_decode(data, pos)
+            val, pos = _cbor_decode(data, pos)
+            mapping[key] = val
+        return mapping, pos
+    raise ValueError("unsupported CBOR major type")
+
+
+def cashu_parse_token(token):
+    """Return {mint, unit, proofs:[{amount,id,secret,C}]} or raise."""
+    token = (token or "").strip()
+    if token.startswith("cashuA"):
+        body = token[6:]
+        body += "=" * (-len(body) % 4)
+        try:
+            payload = json.loads(base64.urlsafe_b64decode(body))
+        except Exception:
+            raise ValueError("cannot decode cashuA token")
+        entries = payload.get("token") or []
+        if len(entries) != 1:
+            raise ValueError("token must contain exactly one mint entry")
+        mint = entries[0].get("mint", "")
+        proofs = entries[0].get("proofs") or []
+        unit = payload.get("unit", "sat")
+    elif token.startswith("cashuB"):
+        body = token[6:]
+        body += "=" * (-len(body) % 4)
+        try:
+            payload, _ = _cbor_decode(base64.urlsafe_b64decode(body))
+            mint = payload["m"]
+            unit = payload.get("u", "sat")
+            proofs = []
+            for group in payload["t"]:
+                keyset_id = group["i"].hex() if isinstance(group["i"], bytes) else group["i"]
+                for p in group["p"]:
+                    c = p["c"].hex() if isinstance(p["c"], bytes) else p["c"]
+                    proofs.append({"amount": p["a"], "id": keyset_id,
+                                   "secret": p["s"], "C": c})
+        except ValueError:
+            raise
+        except Exception:
+            raise ValueError("cannot decode cashuB token")
+    else:
+        raise ValueError("paste a Cashu token (cashuA... or cashuB...)")
+    if unit != "sat":
+        raise ValueError(f"only sat-unit ecash is accepted (token unit: {unit})")
+    if not mint or not proofs:
+        raise ValueError("token has no mint or no proofs")
+    clean = []
+    for p in proofs:
+        amount, pid, secret, c_hex = p.get("amount"), p.get("id"), p.get("secret"), p.get("C")
+        if not isinstance(amount, int) or amount <= 0 or amount & (amount - 1):
+            raise ValueError("proof amount is not a power of two")
+        if not isinstance(secret, str) or not secret or len(secret) > 512:
+            raise ValueError("proof secret invalid")
+        _point_from_hex(c_hex)  # validates compressed point on curve
+        clean.append({"amount": amount, "id": str(pid), "secret": secret, "C": c_hex})
+    return {"mint": mint.rstrip("/"), "unit": unit, "proofs": clean}
+
+
+# --- mint HTTP client --------------------------------------------------------
+def _http_json(method, url, body=None, headers=None, timeout=20):
+    req = urllib.request.Request(
+        url, method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={"Content-Type": "application/json", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode() or "{}")
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors="replace")[:300]
+        raise ValueError(f"{method} {url} failed ({e.code}): {detail}")
+    except ValueError:
+        raise
+    except Exception as e:
+        raise ValueError(f"unreachable: {url} ({e})")
+
+
+class CashuMint:
+    """Thin NUT-00/02/04/05 client for one mint (or the mock)."""
+
+    def __init__(self, url):
+        self.url = (url or "").rstrip("/")
+        self._keysets = None
+
+    def _call(self, method, path, body=None):
+        if CASHU_MOCK and self.url in ("mock://cashu", CASHU_MINT_URL):
+            return CASHU_MOCK_MINT.handle(method, path, body or {})
+        return _http_json(method, self.url + path, body)
+
+    def keysets(self):
+        if self._keysets is None:
+            listed = self._call("GET", "/v1/keysets").get("keysets", [])
+            keys = {k["id"]: k for k in self._call("GET", "/v1/keys").get("keysets", [])}
+            merged = []
+            for meta in listed:
+                entry = dict(meta)
+                entry["keys"] = {int(a): pub for a, pub in
+                                 keys.get(meta["id"], {}).get("keys", {}).items()}
+                merged.append(entry)
+            self._keysets = merged
+        return self._keysets
+
+    def active_keyset(self):
+        candidates = [k for k in self.keysets()
+                      if k.get("active", True) and k.get("unit", "sat") == "sat" and k["keys"]]
+        if not candidates:
+            raise ValueError("mint has no active sat keyset")
+        return min(candidates, key=lambda k: k.get("input_fee_ppk", 0))
+
+    def input_fee(self, proofs):
+        fees = {k["id"]: k.get("input_fee_ppk", 0) for k in self.keysets()}
+        ppk = sum(fees.get(p["id"], 0) for p in proofs)
+        return -(-ppk // 1000)  # ceil to whole sats
+
+    def melt_quote(self, bolt11):
+        return self._call("POST", "/v1/melt/quote/bolt11",
+                          {"request": bolt11, "unit": "sat"})
+
+    def melt(self, quote, inputs, outputs):
+        return self._call("POST", "/v1/melt/bolt11",
+                          {"quote": quote, "inputs": inputs, "outputs": outputs})
+
+    def melt_quote_state(self, quote):
+        return self._call("GET", f"/v1/melt/quote/bolt11/{quote}")
+
+    def mint_quote(self, amount):
+        return self._call("POST", "/v1/mint/quote/bolt11",
+                          {"amount": amount, "unit": "sat"})
+
+    def mint_quote_state(self, quote):
+        return self._call("GET", f"/v1/mint/quote/bolt11/{quote}")
+
+    def mint(self, quote, outputs):
+        return self._call("POST", "/v1/mint/bolt11",
+                          {"quote": quote, "outputs": outputs})
+
+
+class MockCashuMint:
+    """In-process fake mint with REAL BDHKE signing, for tests only
+    (CASHU_MOCK=1). Verifies proofs, tracks spent secrets, pays mock
+    LNbits invoices on melt, issues change for blank outputs."""
+
+    AMOUNTS = [1 << i for i in range(18)]  # 1 .. 131072
+    INPUT_FEE_PPK = 100                     # 0.1 sat per proof, ceil'd
+    FEE_RESERVE = 3
+    ACTUAL_FEE = 1
+
+    def __init__(self):
+        self.secret_keys = {a: secrets.randbelow(nostr_lib.N - 1) + 1
+                            for a in self.AMOUNTS}
+        self.pubkeys = {a: _point_hex(nostr_lib._mul(nostr_lib.G, k))
+                        for a, k in self.secret_keys.items()}
+        self.keyset_id = cashu_keyset_id(self.pubkeys)
+        self.spent = set()
+        self.melt_quotes = {}
+        self.mint_quotes = {}
+
+    # -- wallet-side helper for tests: issue a fresh token directly
+    def issue_token(self, amount, mint_url="mock://cashu"):
+        proofs = []
+        for denom in cashu_split_amount(amount):
+            secret = secrets.token_hex(32)
+            y = cashu_hash_to_curve(secret.encode())
+            c = _point_hex(nostr_lib._mul(y, self.secret_keys[denom]))
+            proofs.append({"amount": denom, "id": self.keyset_id,
+                           "secret": secret, "C": c})
+        return cashu_encode_token(mint_url, proofs)
+
+    def _sign_blinded(self, outputs):
+        signatures = []
+        for out in outputs:
+            amount = out["amount"]
+            if amount == 0:
+                continue
+            b_point = _point_from_hex(out["B_"])
+            signatures.append({
+                "amount": amount, "id": self.keyset_id,
+                "C_": _point_hex(nostr_lib._mul(b_point, self.secret_keys[amount])),
+            })
+        return signatures
+
+    def _verify_and_spend(self, inputs):
+        for p in inputs:
+            if p["secret"] in self.spent:
+                raise ValueError("proof already spent")
+            y = cashu_hash_to_curve(p["secret"].encode())
+            expected = _point_hex(nostr_lib._mul(y, self.secret_keys[p["amount"]]))
+            if expected != p["C"]:
+                raise ValueError("invalid proof signature")
+        for p in inputs:
+            self.spent.add(p["secret"])
+
+    def handle(self, method, path, body):
+        if path == "/v1/keysets":
+            return {"keysets": [{"id": self.keyset_id, "unit": "sat",
+                                 "active": True,
+                                 "input_fee_ppk": self.INPUT_FEE_PPK}]}
+        if path == "/v1/keys":
+            return {"keysets": [{"id": self.keyset_id, "unit": "sat",
+                                 "keys": {str(a): pub for a, pub in self.pubkeys.items()}}]}
+        if path == "/v1/melt/quote/bolt11" and method == "POST":
+            amount = _mock_invoice_amount(body["request"])
+            quote = secrets.token_hex(16)
+            self.melt_quotes[quote] = {"amount": amount, "bolt11": body["request"],
+                                       "state": "UNPAID"}
+            return {"quote": quote, "amount": amount,
+                    "fee_reserve": self.FEE_RESERVE, "state": "UNPAID",
+                    "expiry": int(time.time()) + 600}
+        if path.startswith("/v1/melt/quote/bolt11/"):
+            q = self.melt_quotes[path.rsplit("/", 1)[1]]
+            return {"quote": path.rsplit("/", 1)[1], "amount": q["amount"],
+                    "fee_reserve": self.FEE_RESERVE, "state": q["state"]}
+        if path == "/v1/melt/bolt11" and method == "POST":
+            q = self.melt_quotes[body["quote"]]
+            inputs = body["inputs"]
+            total = sum(p["amount"] for p in inputs)
+            fee = -(-self.INPUT_FEE_PPK * len(inputs) // 1000)
+            if total < q["amount"] + self.FEE_RESERVE + fee:
+                raise ValueError("inputs do not cover amount + fee reserve + input fees")
+            self._verify_and_spend(inputs)
+            q["state"] = "PAID"
+            _mock_mark_invoice_paid(q["bolt11"])
+            change_total = total - fee - q["amount"] - self.ACTUAL_FEE
+            change = []
+            blanks = [o for o in body.get("outputs", []) if o.get("amount") == 0]
+            for denom, blank in zip(cashu_split_amount(change_total), blanks):
+                change.append({"amount": denom, "id": self.keyset_id,
+                               "C_": _point_hex(nostr_lib._mul(
+                                   _point_from_hex(blank["B_"]),
+                                   self.secret_keys[denom]))})
+            return {"state": "PAID", "payment_preimage": secrets.token_hex(32),
+                    "change": change}
+        if path == "/v1/mint/quote/bolt11" and method == "POST":
+            amount = body["amount"]
+            quote = secrets.token_hex(16)
+            bolt11 = f"lnbc{amount}n1mockmint{quote[:16]}"
+            self.mint_quotes[quote] = {"amount": amount, "bolt11": bolt11,
+                                       "state": "UNPAID"}
+            return {"quote": quote, "request": bolt11, "state": "UNPAID",
+                    "expiry": int(time.time()) + 600}
+        if path.startswith("/v1/mint/quote/bolt11/"):
+            quote = path.rsplit("/", 1)[1]
+            q = self.mint_quotes[quote]
+            return {"quote": quote, "request": q["bolt11"], "state": q["state"]}
+        if path == "/v1/mint/bolt11" and method == "POST":
+            q = self.mint_quotes[body["quote"]]
+            if q["state"] != "PAID":
+                raise ValueError("mint quote not paid")
+            if sum(o["amount"] for o in body["outputs"]) != q["amount"]:
+                raise ValueError("outputs do not sum to quote amount")
+            q["state"] = "ISSUED"
+            return {"signatures": self._sign_blinded(body["outputs"])}
+        raise ValueError(f"mock mint: unknown {method} {path}")
+
+
+def _mock_invoice_amount(bolt11):
+    try:
+        return int(bolt11[4:].split("n1mock")[0])
+    except Exception:
+        raise ValueError("mock mint cannot decode invoice amount")
+
+
+def _mock_mark_invoice_paid(bolt11):
+    if MOCK is not None:
+        for inv in MOCK.invoices.values():
+            if inv.get("bolt11") == bolt11:
+                inv["paid"] = True
+
+
+CASHU_MOCK_MINT = MockCashuMint() if CASHU_MOCK else None
+
+
+# --- cashier bridge helpers --------------------------------------------------
+def cashier_create_invoice(amount, memo):
+    if MOCK_LNBITS:
+        inv = MOCK.create_invoice(amount, memo)
+        MOCK.invoices[inv["payment_hash"]]["bolt11"] = inv["payment_request"]
+        MOCK.invoices[inv["payment_hash"]]["paid"] = False
+        return inv["payment_hash"], inv["payment_request"]
+    cfg = cashier_config()
+    if not cfg:
+        raise ValueError("LNbits cashier is not configured - ecash rails need it as the Lightning bridge")
+    inv = lnbits_request("POST", "/api/v1/payments", cfg["inkey"],
+                         {"out": False, "amount": amount, "memo": memo, "expiry": 3600})
+    return inv["payment_hash"], inv.get("payment_request") or inv["bolt11"]
+
+
+def cashier_invoice_paid(payment_hash):
+    if MOCK_LNBITS:
+        return MOCK.check_payment(payment_hash)["paid"]
+    cfg = cashier_config()
+    result = lnbits_request("GET", f"/api/v1/payments/{payment_hash}", cfg["inkey"])
+    return bool(result.get("paid"))
+
+
+def cashier_pay_invoice(bolt11):
+    if MOCK_LNBITS:
+        result = MOCK.pay(bolt11)
+        if CASHU_MOCK_MINT is not None:
+            for q in CASHU_MOCK_MINT.mint_quotes.values():
+                if q["bolt11"] == bolt11:
+                    q["state"] = "PAID"
+        return result
+    cfg = cashier_config()
+    if not cfg:
+        raise ValueError("LNbits cashier is not configured - ecash rails need it as the Lightning bridge")
+    return lnbits_request("POST", "/api/v1/payments", cfg["adminkey"],
+                          {"out": True, "bolt11": bolt11})
+
+
+def decode_invoice_amount(bolt11):
+    if MOCK_LNBITS:
+        return MOCK.decode(bolt11)["amount_msat"] // 1000
+    cfg = cashier_config()
+    if not cfg:
+        raise ValueError("LNbits cashier is not configured - cannot decode invoice amount")
+    decoded = lnbits_request("GET", f"/api/v1/payments/decode/{bolt11}", cfg["inkey"])
+    return int(decoded.get("amount_msat") or decoded.get("amount") or 0) // 1000
+
+
+# --- Cashu deposit / withdraw ------------------------------------------------
+def _cashu_accepted_mints():
+    accepted = {m.rstrip("/") for m in CASHU_ACCEPT_MINTS}
+    if CASHU_MINT_URL:
+        accepted.add(CASHU_MINT_URL)
+    if CASHU_MOCK:
+        accepted.add("mock://cashu")
+    return accepted
+
+
+def cashu_deposit(c, token, player=GUEST):
+    if not (CASHU_MINT_URL or CASHU_MOCK):
+        raise ValueError("Cashu rail is disabled (set CASHU_MINT_URL)")
+    if not ALLOW_REAL_SATS:
+        raise ValueError("real-sats table is disabled by the operator (ALLOW_REAL_SATS=0)")
+    parsed = cashu_parse_token(token)
+    if parsed["mint"] not in _cashu_accepted_mints():
+        raise ValueError(f"mint not accepted at this table: {parsed['mint']}")
+    proofs = parsed["proofs"]
+    total = sum(p["amount"] for p in proofs)
+    if total < MIN_BET or total > MAX_DEPOSIT:
+        raise ValueError(f"Cashu deposit must be {MIN_BET} to {MAX_DEPOSIT} sats")
+    token_hash = hashlib.sha256(
+        "|".join(sorted(p["secret"] for p in proofs)).encode()).hexdigest()
+    existing = c.execute("SELECT * FROM cashu_deposits WHERE token_hash=?",
+                         (token_hash,)).fetchone()
+    if existing:
+        raise ValueError("this token was already deposited (replay rejected)")
+    if not MOCK_LNBITS and not cashier_config():
+        raise ValueError("LNbits cashier is not configured - Cashu deposit melts to a cashier invoice")
+    mint = CashuMint(parsed["mint"])
+    input_fee = mint.input_fee(proofs)
+    # Size the cashier invoice: quote once to learn the fee reserve, then
+    # re-quote the exact amount so leftover/change stays minimal.
+    _, probe_bolt11 = cashier_create_invoice(max(MIN_BET, total - input_fee),
+                                             "21 Sats Blackjack Cashu deposit")
+    reserve = int(mint.melt_quote(probe_bolt11).get("fee_reserve", 0))
+    amount = total - input_fee - reserve
+    if amount < MIN_BET:
+        raise ValueError("token value does not cover mint input fees + Lightning fee reserve")
+    payment_hash, bolt11 = cashier_create_invoice(
+        amount, "21 Sats Blackjack Cashu deposit")
+    quote = mint.melt_quote(bolt11)
+    reserve = int(quote.get("fee_reserve", reserve))
+    if total < amount + reserve + input_fee:
+        amount = total - input_fee - reserve
+        if amount < MIN_BET:
+            raise ValueError("token value does not cover mint fees")
+        payment_hash, bolt11 = cashier_create_invoice(
+            amount, "21 Sats Blackjack Cashu deposit")
+        quote = mint.melt_quote(bolt11)
+    c.execute(
+        "INSERT INTO cashu_deposits (token_hash, ts, mint, amount, credited_amount,"
+        " status, player) VALUES (?,?,?,?,?, 'pending', ?)",
+        (token_hash, int(time.time()), parsed["mint"], total, amount, player))
+    c.commit()
+    # Blank outputs (NUT-08) so unused fee reserve comes back as change.
+    keyset = mint.active_keyset()
+    blanks, blank_secrets = [], []
+    for _ in range(10):
+        secret = secrets.token_hex(32)
+        b_hex, r = cashu_blind(secret)
+        blanks.append({"amount": 0, "id": keyset["id"], "B_": b_hex})
+        blank_secrets.append((secret, r))
+    try:
+        result = mint.melt(quote["quote"], proofs, blanks)
+        if result.get("state") != "PAID":
+            state = mint.melt_quote_state(quote["quote"])
+            if state.get("state") != "PAID":
+                raise ValueError(f"melt not paid (state {state.get('state')})")
+            result = state
+    except Exception as e:
+        # Resolve ambiguity: only release the replay lock if the mint says
+        # the quote was definitely not paid (proofs still spendable).
+        try:
+            state = mint.melt_quote_state(quote["quote"]).get("state")
+        except Exception:
+            state = "UNKNOWN"
+        if state != "PAID":
+            c.execute("DELETE FROM cashu_deposits WHERE token_hash=?", (token_hash,))
+            c.commit()
+            raise ValueError(f"Cashu melt failed, token not spent: {e}")
+        result = {}
+    if not cashier_invoice_paid(payment_hash):
+        c.execute("UPDATE cashu_deposits SET status='melted_unsettled' WHERE token_hash=?",
+                  (token_hash,))
+        c.commit()
+        raise ValueError("melt paid but cashier invoice not settled yet - operator to reconcile; token is spent, do not re-deposit")
+    change_proofs = []
+    for sig, (secret, r) in zip(result.get("change", []), blank_secrets):
+        pub = keyset["keys"].get(int(sig["amount"]))
+        if pub:
+            change_proofs.append({
+                "amount": int(sig["amount"]), "id": keyset["id"],
+                "secret": secret,
+                "C": cashu_unblind(sig["C_"], r, pub)})
+    change_total = sum(p["amount"] for p in change_proofs)
+    if change_proofs:
+        # Server holds the change proofs (operator sweeps later); player is
+        # credited their value now so no sats leak to fee reserve.
+        c.execute("INSERT INTO cashu_change (ts, mint, amount, proofs_json, token_hash)"
+                  " VALUES (?,?,?,?,?)",
+                  (int(time.time()), parsed["mint"], change_total,
+                   json.dumps(change_proofs), token_hash))
+    credited = amount + change_total
+    adjust(c, "real", credited, "Cashu deposit (melted)", token_hash[:16], player=player)
+    c.execute("UPDATE cashu_deposits SET status='credited', credited_amount=?"
+              " WHERE token_hash=?", (credited, token_hash))
+    return {"status": "credited", "token_total": total, "input_fee": input_fee,
+            "fee_reserve": reserve, "change": change_total, "credited": credited,
+            "mint": parsed["mint"], "balances": balances(c, player)}
+
+
+def cashu_withdraw(c, amount, player=GUEST):
+    if not (CASHU_MINT_URL or CASHU_MOCK):
+        raise ValueError("Cashu rail is disabled (set CASHU_MINT_URL)")
+    if not ALLOW_REAL_SATS:
+        raise ValueError("real-sats table is disabled by the operator (ALLOW_REAL_SATS=0)")
+    if not isinstance(amount, int) or isinstance(amount, bool) \
+            or amount < MIN_BET or amount > MAX_WITHDRAW:
+        raise ValueError(f"Cashu withdrawal must be {MIN_BET} to {MAX_WITHDRAW} sats")
+    if balances(c, player)["real"] < amount:
+        raise ValueError("insufficient real-sats balance")
+    if not MOCK_LNBITS and not cashier_config():
+        raise ValueError("LNbits cashier is not configured - Cashu withdrawal pays the mint quote from it")
+    mint_url = CASHU_MINT_URL or "mock://cashu"
+    mint = CashuMint(mint_url)
+    adjust(c, "real", -amount, "Cashu withdrawal escrow", player=player)
+    c.execute("INSERT INTO cashu_withdrawals (ts, mint, amount, status, player)"
+              " VALUES (?,?,?, 'pending', ?)",
+              (int(time.time()), mint_url, amount, player))
+    wid = c.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+    c.commit()
+    try:
+        quote = mint.mint_quote(amount)
+        cashier_pay_invoice(quote["request"])
+        state = quote.get("state")
+        for _ in range(30):
+            if state == "PAID":
+                break
+            time.sleep(0.5 if not CASHU_MOCK else 0)
+            state = mint.mint_quote_state(quote["quote"]).get("state")
+        if state != "PAID":
+            raise ValueError(f"mint quote not paid (state {state})")
+        keyset = mint.active_keyset()
+        outputs, secrets_rs = [], []
+        for denom in cashu_split_amount(amount):
+            secret = secrets.token_hex(32)
+            b_hex, r = cashu_blind(secret)
+            outputs.append({"amount": denom, "id": keyset["id"], "B_": b_hex})
+            secrets_rs.append((secret, r))
+        result = mint.mint(quote["quote"], outputs)
+        signatures = result.get("signatures", [])
+        if len(signatures) != len(outputs):
+            raise ValueError("mint returned wrong number of signatures")
+        proofs = []
+        for out, sig, (secret, r) in zip(outputs, signatures, secrets_rs):
+            proofs.append({
+                "amount": out["amount"], "id": keyset["id"], "secret": secret,
+                "C": cashu_unblind(sig["C_"], r, keyset["keys"][out["amount"]])})
+        token = cashu_encode_token(mint_url, proofs)
+    except Exception as e:
+        adjust(c, "real", amount, "Cashu withdrawal refund (minting failed)",
+               player=player)
+        c.execute("UPDATE cashu_withdrawals SET status='failed', detail=? WHERE id=?",
+                  (str(e)[:300], wid))
+        c.commit()
+        raise ValueError(f"Cashu withdrawal failed and was refunded: {e}")
+    c.execute("UPDATE cashu_withdrawals SET status='issued', token=? WHERE id=?",
+              (token, wid))
+    return {"status": "issued", "withdrawal_id": wid, "amount": amount,
+            "token": token, "mint": mint_url,
+            "note": "Bearer ecash - whoever holds this token holds the sats. Save it now; re-fetch via GET /api/cashu/withdraw/<id>.",
+            "balances": balances(c, player)}
+
+
+def cashu_withdrawal(c, wid, player=GUEST):
+    row = c.execute("SELECT * FROM cashu_withdrawals WHERE id=?", (wid,)).fetchone()
+    if not row or row["player"] != player:
+        raise ValueError("unknown Cashu withdrawal")
+    return {"withdrawal_id": row["id"], "status": row["status"],
+            "amount": row["amount"], "mint": row["mint"], "token": row["token"]}
+
+
+# --- Fedimint gateway rail ---------------------------------------------------
+class MockFedimintGateway:
+    """Test double for gatewayd lnv2 (FEDIMINT_MOCK=1). Invoices auto-pay;
+    a bolt11 containing 'fail' makes pay() raise, for refund tests."""
+
+    def __init__(self):
+        self.invoices = {}
+
+    def handle(self, method, path, body):
+        if method == "POST" and path == FEDIMINT_INVOICE_PATH:
+            amount = int(body["amount_msat"]) // 1000
+            payment_hash = secrets.token_hex(32)
+            bolt11 = f"lnbc{amount}n1mockfed{ payment_hash[:16]}"
+            self.invoices[payment_hash] = {"amount": amount, "paid": True,
+                                           "bolt11": bolt11}
+            return {"invoice": bolt11, "payment_hash": payment_hash}
+        if method == "GET" and "/invoice" in path:
+            payment_hash = path.rsplit("/", 1)[1]
+            inv = self.invoices.get(payment_hash)
+            if not inv:
+                raise ValueError("unknown gateway invoice")
+            return {"paid": inv["paid"], "amount_msat": inv["amount"] * 1000,
+                    "payment_hash": payment_hash}
+        if method == "POST" and path == FEDIMINT_PAY_PATH:
+            bolt11 = body.get("bolt11") or body.get("invoice") or ""
+            if "fail" in bolt11:
+                raise ValueError("gateway payment failed (mock)")
+            return {"payment_hash": secrets.token_hex(32), "status": "success"}
+        raise ValueError(f"mock gateway: unknown {method} {path}")
+
+
+FEDIMINT_MOCK_GATEWAY = MockFedimintGateway() if FEDIMINT_MOCK else None
+
+
+def fedimint_call(method, path, body=None):
+    if FEDIMINT_MOCK:
+        return FEDIMINT_MOCK_GATEWAY.handle(method, path, body or {})
+    headers = {}
+    if FEDIMINT_GATEWAY_TOKEN:
+        headers["Authorization"] = f"Bearer {FEDIMINT_GATEWAY_TOKEN}"
+    return _http_json(method, FEDIMINT_GATEWAY_URL + path, body, headers)
+
+
+def fedimint_deposit_create(c, amount, player=GUEST):
+    if not (FEDIMINT_GATEWAY_URL or FEDIMINT_MOCK):
+        raise ValueError("Fedimint rail is disabled (set FEDIMINT_GATEWAY_URL)")
+    if not ALLOW_REAL_SATS:
+        raise ValueError("real-sats table is disabled by the operator (ALLOW_REAL_SATS=0)")
+    if not isinstance(amount, int) or isinstance(amount, bool) \
+            or amount < MIN_BET or amount > MAX_DEPOSIT:
+        raise ValueError(f"Fedimint deposit must be {MIN_BET} to {MAX_DEPOSIT} sats")
+    result = fedimint_call("POST", FEDIMINT_INVOICE_PATH, {
+        "amount_msat": amount * 1000,
+        "description": "21 Sats Blackjack Fedimint deposit",
+    })
+    bolt11 = result.get("invoice") or result.get("bolt11") or result.get("request")
+    payment_hash = result.get("payment_hash") or result.get("hash") or ""
+    if not bolt11:
+        raise ValueError("gateway did not return an invoice")
+    c.execute("INSERT INTO fedimint_deposits (ts, amount, bolt11, payment_hash,"
+              " status, player) VALUES (?,?,?,?, 'pending', ?)",
+              (int(time.time()), amount, bolt11, payment_hash, player))
+    dep_id = c.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+    return {"deposit_id": dep_id, "bolt11": bolt11, "amount": amount,
+            "federation_id": FEDIMINT_FEDERATION_ID or None,
+            "note": "Pay this invoice from your Fedimint wallet (gateway Lightning leg). Credits when the gateway reports paid."}
+
+
+def fedimint_deposit_check(c, dep_id, player=GUEST):
+    row = c.execute("SELECT * FROM fedimint_deposits WHERE id=?", (dep_id,)).fetchone()
+    if not row or row["player"] != player:
+        raise ValueError("unknown Fedimint deposit")
+    if row["status"] == "credited":
+        return {"status": "paid", "credited": True, "amount": row["amount"],
+                "balances": balances(c, player)}
+    status_path = FEDIMINT_INVOICE_STATUS_PATH.format(
+        id=row["payment_hash"] or row["id"], payment_hash=row["payment_hash"])
+    result = fedimint_call("GET", status_path)
+    paid = bool(result.get("paid")) or result.get("state") in ("PAID", "paid", "settled")
+    if paid:
+        adjust(c, "real", row["amount"], "Fedimint deposit (gateway)",
+               row["payment_hash"][:16], player=row["player"])
+        c.execute("UPDATE fedimint_deposits SET status='credited' WHERE id=?",
+                  (dep_id,))
+        return {"status": "paid", "credited": True, "amount": row["amount"],
+                "balances": balances(c, player)}
+    return {"status": "pending", "credited": False, "amount": row["amount"],
+            "balances": balances(c, player)}
+
+
+def fedimint_withdraw(c, bolt11, player=GUEST):
+    if not (FEDIMINT_GATEWAY_URL or FEDIMINT_MOCK):
+        raise ValueError("Fedimint rail is disabled (set FEDIMINT_GATEWAY_URL)")
+    bolt11 = (bolt11 or "").strip().lower()
+    if not bolt11.startswith("lnbc"):
+        raise ValueError("paste a mainnet Lightning invoice (lnbc...) - generate it in your Fedimint wallet")
+    amount = decode_invoice_amount(bolt11)
+    if amount < MIN_BET or amount > MAX_WITHDRAW:
+        raise ValueError(f"withdrawal invoice must be {MIN_BET} to {MAX_WITHDRAW} sats")
+    if balances(c, player)["real"] < amount:
+        raise ValueError("insufficient real-sats balance")
+    adjust(c, "real", -amount, "Fedimint withdrawal escrow", player=player)
+    c.execute("INSERT INTO fedimint_withdrawals (ts, amount, bolt11, status, player)"
+              " VALUES (?,?,?, 'pending', ?)",
+              (int(time.time()), amount, bolt11, player))
+    wid = c.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+    c.commit()
+    try:
+        result = fedimint_call("POST", FEDIMINT_PAY_PATH,
+                               {"bolt11": bolt11, "invoice": bolt11})
+    except Exception as e:
+        adjust(c, "real", amount, "Fedimint withdrawal refund (gateway failed)",
+               player=player)
+        c.execute("UPDATE fedimint_withdrawals SET status='failed', detail=? WHERE id=?",
+                  (str(e)[:300], wid))
+        c.commit()
+        raise ValueError(f"Fedimint withdrawal failed and was refunded: {e}")
+    c.execute("UPDATE fedimint_withdrawals SET status='paid', detail=? WHERE id=?",
+              (str(result.get("payment_hash", ""))[:120], wid))
+    return {"status": "paid", "withdrawal_id": wid, "amount": amount,
+            "balances": balances(c, player)}
+
 
 
 # --------------------------------------------------------------------------
@@ -784,15 +1970,14 @@ def table_npub():
     return _TABLE_NPUB
 
 
-def publish_result(net, total_bet):
+def publish_result(net, total_bet, player=GUEST, currency="play", message=""):
     if not NOSTR_PUBLISH:
         return
-    player = GAME.get("player", GUEST)
     who = "a guest" if player == GUEST else nostr_lib.npub_encode(player)[:20] + "..."
     outcome = f"won {net} sats" if net > 0 else (f"lost {-net} sats" if net < 0 else "pushed")
     content = (
         f"21 Sats Blackjack: {who} {outcome} on a {total_bet}-sat "
-        f"{GAME['currency']}-sats hand. {GAME['message']}\n"
+        f"{currency}-sats hand. {message}\n"
         f"Shoe commitment: {SHOE.commit[:32]}...\n"
         "#21sats #blackjack #lightning #nostr"
     )
@@ -888,7 +2073,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def read_json(self):
         length = int(self.headers.get("Content-Length") or 0)
-        if length > 65536:
+        if length > 262144:
             raise ValueError("request too large")
         raw = self.rfile.read(length) if length else b"{}"
         return json.loads(raw.decode() or "{}")
@@ -911,14 +2096,22 @@ class Handler(BaseHTTPRequestHandler):
                     with db() as c:
                         state = public_state(c)
                     self.send_json({
-                        "ok": True, "service": "21-sats-blackjack", "version": 2,
+                        "ok": True, "service": "21-sats-blackjack", "version": 3,
                         "private_table": True, "access_code_required": bool(TABLE_ACCESS_CODE),
                         "mock_lnbits": MOCK_LNBITS,
                         "cashier_configured": state["cashier"]["configured"],
+                        "cashu": state["cashu"],
+                        "fedimint": state["fedimint"],
                         "nostr_relays": len(NOSTR_RELAYS),
                         "table_npub": table_npub(),
                         "phase": state["phase"],
                     })
+                elif path == "/api/chat":
+                    with db() as c:
+                        self.send_json({"chat": get_chat(c)})
+                elif path == "/api/leaderboard":
+                    with db() as c:
+                        self.send_json(leaderboard(c))
                 elif path == "/api/state":
                     with db() as c:
                         self.send_json(public_state(c, current_player(self, c)))
@@ -927,6 +2120,15 @@ class Handler(BaseHTTPRequestHandler):
                         result = nostr_challenge(c)
                         c.commit()
                     self.send_json(result)
+                elif path.startswith("/api/cashu/withdraw/"):
+                    with db() as c:
+                        self.send_json(cashu_withdrawal(
+                            c, int(path.rsplit("/", 1)[1]), current_player(self, c)))
+                elif path.startswith("/api/fedimint/deposit/"):
+                    with db() as c:
+                        self.send_json(fedimint_deposit_check(
+                            c, int(path.rsplit("/", 1)[1]), current_player(self, c)))
+                        c.commit()
                 elif path.startswith("/api/deposit/"):
                     with db() as c:
                         self.send_json(check_deposit(c, path.rsplit("/", 1)[1],
@@ -962,9 +2164,17 @@ class Handler(BaseHTTPRequestHandler):
                     c.execute("DELETE FROM sessions WHERE token_hash=?",
                               (hashlib.sha256(token.encode()).hexdigest(),))
                     result = {"ok": True}
-                elif path == "/api/deal":
-                    deal(c, body.get("bet"), body.get("currency", "play"), player)
+                elif path == "/api/seat":
+                    take_seat(c, body.get("bet"), body.get("currency", "play"),
+                              player, body.get("side_pairs", 0),
+                              body.get("side_21_3", 0))
                     result = public_state(c, player)
+                elif path == "/api/deal":
+                    deal(c, body.get("bet"), body.get("currency", "play"), player,
+                         body.get("side_pairs", 0), body.get("side_21_3", 0))
+                    result = public_state(c, player)
+                elif path == "/api/chat":
+                    result = post_chat(c, body.get("text"), player)
                 elif path == "/api/action":
                     action(c, body.get("action", ""), player)
                     result = public_state(c, player)
@@ -979,6 +2189,18 @@ class Handler(BaseHTTPRequestHandler):
                     result = public_state(c, player)
                 elif path == "/api/deposit":
                     result = create_deposit(c, body.get("amount"), player)
+                elif path == "/api/cashu/deposit":
+                    result = cashu_deposit(c, body.get("token", ""), player)
+                elif path == "/api/cashu/withdraw":
+                    if body.get("confirm") is not True:
+                        raise ValueError("Cashu withdrawal needs confirm=true")
+                    result = cashu_withdraw(c, body.get("amount"), player)
+                elif path == "/api/fedimint/deposit":
+                    result = fedimint_deposit_create(c, body.get("amount"), player)
+                elif path == "/api/fedimint/withdraw":
+                    if body.get("confirm") is not True:
+                        raise ValueError("Fedimint withdrawal needs confirm=true")
+                    result = fedimint_withdraw(c, body.get("bolt11", ""), player)
                 elif path == "/api/withdraw":
                     if body.get("confirm") is not True:
                         raise ValueError("withdrawal needs confirm=true")
@@ -998,7 +2220,7 @@ def main():
     init_db()
     load_game()
     server = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
-    print(f"21 Sats Blackjack v2 listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
+    print(f"21 Sats Blackjack v3 listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
     server.serve_forever()
 
 

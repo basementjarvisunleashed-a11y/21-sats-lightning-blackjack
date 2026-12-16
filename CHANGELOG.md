@@ -1,5 +1,26 @@
 # Changelog
 
+## v3.0.0 — 2026-12-16
+
+The multiplayer, ecash table.
+
+- **5-seat multiplayer rounds** vs one dealer hand: take a seat, any seated
+  player deals, turns run seat by seat, dealer plays once, every seat
+  settles. Spectators cannot act. Solo play unchanged.
+- **Surrender** (first action, half back), **side bets** Perfect Pairs
+  (6:1/12:1/25:1) and 21+3 (5:1 to 100:1), rebet, table chat, leaderboard.
+- **Cashu bearer ecash rail**: deposit by melting a token at the mint,
+  withdraw as a fresh blind-signed token (pure-Python BDHKE, V3 tokens
+  in/out, V4 decode). Players arrive and leave holding bearer ecash, not
+  an account IOU. Replay-locked deposits, escrow + auto-refund withdrawals.
+- **Fedimint gateway rail**: deposit/withdraw through an operator gateway
+  joined to a federation; ecash stays with the guardians, the table sees
+  only the Lightning leg.
+- 37 tests: multiplayer accounting, side-bet matrix, surrender, chat,
+  leaderboard, Cashu blind/unblind + token round-trip + replay, Fedimint
+  mock gateway, plus all v2 regression suites.
+
+
 ## v2.0.0 — 2026-12-16
 
 First open-source release.

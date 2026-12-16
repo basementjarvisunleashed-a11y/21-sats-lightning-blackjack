@@ -133,14 +133,14 @@ class TestServerV12(unittest.TestCase):
         cls.s = server
         server.init_db()
     def test_version_and_registry(self):
-        self.assertEqual(self.s.VERSION, 13)
+        self.assertEqual(self.s.VERSION, 14)
         self.assertGreaterEqual(len(self.s.FEATURE_REGISTRY), 140)
         ids = [f[0] for f in self.s.FEATURE_REGISTRY]
         self.assertEqual(len(ids), len(set(ids)))
     def test_compliance_matrix(self):
         with self.s.db() as c:
             data = self.s.nostr_compliance(c)
-        self.assertEqual(data["version"], 13)
+        self.assertEqual(data["version"], 14)
         self.assertIn("nip46-bunker", data["signers"])
         self.assertTrue(any(x["nip"] == 44 for x in data["nips"]))
         self.assertIn("zaps", data["honest_gates"])

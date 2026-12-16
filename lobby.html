@@ -1919,5 +1919,68 @@ function showSheet(kind){
 if(isSafari&&!standalone)setTimeout(function(){showSheet('ios');},1200);
 })();
 </script>
+
+<!-- v14-arcade-start --><style>
+/* ===== v14 ARCADE LAYER: 90s cabinet x modern app (100 GUI improvements, docs/GUI-100.md) ===== */
+:root{--arc-neon:#ffb000;--arc-pink:#ff2e88;--arc-cyan:#22d3ee;--arc-green:#39ff6a;--arc-spring:cubic-bezier(.34,1.56,.64,1)}
+body{box-shadow:inset 0 0 0 6px #120a02,inset 0 0 0 9px #f7931a55,inset 0 0 90px #000c}
+h1,h2,.hero h1{text-shadow:0 0 6px #f7931a88,0 0 22px #ff2e8855,2px 2px 0 #000;letter-spacing:.02em}
+button,.btn{transition:transform .16s var(--arc-spring),box-shadow .16s,filter .16s;will-change:transform}
+button:active,.btn:active{transform:translateY(3px) scale(.98);filter:brightness(1.25)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--arc-cyan);outline-offset:2px}
+#arc-marquee{position:fixed;top:0;left:0;right:0;height:10px;z-index:9998;pointer-events:none;background:repeating-linear-gradient(90deg,var(--arc-neon) 0 10px,transparent 10px 26px,var(--arc-pink) 26px 36px,transparent 36px 52px,var(--arc-cyan) 52px 62px,transparent 62px 78px);filter:drop-shadow(0 0 6px var(--arc-neon));animation:arc-chase 1.2s steps(3) infinite}
+@keyframes arc-chase{to{background-position:78px 0}}
+#arc-crt{position:fixed;inset:0;z-index:9997;pointer-events:none;opacity:0;transition:opacity .3s;background:repeating-linear-gradient(0deg,#0003 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+body.arc-crt-on #arc-crt{opacity:.55}
+#arc-start{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 35%,#2a1503,#050505 70%);text-align:center;padding:24px}
+#arc-start .coin{font-size:64px;color:var(--arc-neon);text-shadow:0 0 24px var(--arc-neon);animation:arc-coin 1.6s var(--arc-spring) infinite}
+@keyframes arc-coin{50%{transform:rotateY(180deg) scale(1.08)}}
+#arc-start h2{font-family:ui-monospace,Menlo,monospace;font-size:clamp(28px,6vw,54px);color:#fff;margin:0}
+#arc-start .blink{font-family:ui-monospace,monospace;color:var(--arc-green);letter-spacing:.25em;animation:arc-blink 1s steps(2) infinite}
+@keyframes arc-blink{50%{opacity:.15}}
+#arc-start button{background:linear-gradient(180deg,#ffc94d,#f7931a);color:#1a0e00;border:0;border-radius:999px;padding:16px 42px;font-size:20px;font-weight:800;box-shadow:0 6px 0 #9a5a00,0 0 28px #f7931a99;cursor:pointer;min-height:56px}
+#arc-dock{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:9998;display:flex;gap:6px}
+#arc-dock button{background:#111c;color:#ffd27a;border:1px solid #f7931a88;border-radius:10px;padding:9px 11px;font:700 11px ui-monospace,monospace;letter-spacing:.08em;cursor:pointer;min-height:40px;backdrop-filter:blur(8px)}
+#arc-hi{position:fixed;inset:auto 12px 64px auto;z-index:9998;background:#0a0a12f2;border:2px solid var(--arc-pink);border-radius:14px;padding:16px 20px;color:#fff;font-family:ui-monospace,monospace;box-shadow:0 0 30px #ff2e8866;display:none;max-width:min(92vw,360px)}
+#arc-hi h3{color:var(--arc-neon);margin:0 0 8px;letter-spacing:.2em}
+#arc-pop{position:fixed;top:18%;left:50%;transform:translateX(-50%) scale(.6);z-index:9998;font:900 clamp(26px,6vw,52px) ui-monospace,monospace;color:var(--arc-green);text-shadow:0 0 18px var(--arc-green),3px 3px 0 #000;opacity:0;pointer-events:none;transition:all .35s var(--arc-spring)}
+#arc-pop.show{opacity:1;transform:translateX(-50%) scale(1)}
+@media (prefers-reduced-motion:reduce){#arc-marquee,#arc-start .coin,#arc-start .blink{animation:none}button{transition:none}}
+@media (prefers-contrast:more){#arc-dock button{background:#000;color:#fff;border-color:#fff}}
+</style>
+<script>
+/* v14 arcade layer JS: start screen, attract, hi-scores, chiptune (muted default), CRT. All guarded. */
+(function(){try{
+var $=function(s){return document.querySelector(s)};
+var mk=function(tag,id,html){var e=document.createElement(tag);e.id=id;if(html)e.innerHTML=html;document.body.appendChild(e);return e};
+mk('div','arc-marquee');mk('div','arc-crt');mk('div','arc-pop');
+if(localStorage.getItem('arc-crt')==='1')document.body.classList.add('arc-crt-on');
+var sound=localStorage.getItem('arc-sound')==='1',ctx=null;
+function bleep(f,d){if(!sound)return;try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();var o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.05,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+(d||.09));o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+(d||.09))}catch(e){}}
+function pop(t){var p=$('#arc-pop');p.textContent=t;p.classList.add('show');setTimeout(function(){p.classList.remove('show')},1600)}
+var dock=mk('div','arc-dock','<button id="arc-b-crt">CRT</button><button id="arc-b-snd">SOUND '+(sound?'ON':'OFF')+'</button><button id="arc-b-hi">HI-SCORE</button>');
+$('#arc-b-crt').onclick=function(){var on=document.body.classList.toggle('arc-crt-on');localStorage.setItem('arc-crt',on?'1':'0');bleep(660)};
+$('#arc-b-snd').onclick=function(){sound=!sound;localStorage.setItem('arc-sound',sound?'1':'0');this.textContent='SOUND '+(sound?'ON':'OFF');bleep(880,.12)};
+var hi=mk('div','arc-hi','<h3>HI-SCORES</h3><div id="arc-hi-body">Loading…</div>');
+$('#arc-b-hi').onclick=function(){hi.style.display=hi.style.display==='block'?'none':'block';bleep(990);
+ fetch('/api/standings').then(function(r){return r.json()}).then(function(d){var rows=(d.standings||d.rows||[]).slice(0,8);
+  $('#arc-hi-body').innerHTML=rows.length?rows.map(function(r,i){return (i+1)+'. '+String(r.name||r.player||'player').slice(0,18)+' — '+(r.points!=null?r.points:(r.net||0))}).join('<br>'):'No scores yet. Be the first legend.'})
+ .catch(function(){$('#arc-hi-body').textContent='Scores load at the table.'})};
+document.addEventListener('click',function(e){if(e.target.closest('button,a'))bleep(520,.05)});
+/* combo popups: watch balance/record text changes for WIN/BLACKJACK words */
+new MutationObserver(function(){var t=document.body.innerText;if(/BLACKJACK!|Blackjack pays/.test(t)&&!window._arcBj){window._arcBj=1;pop('BLACKJACK!');bleep(1320,.2);setTimeout(function(){window._arcBj=0},4000)}}).observe(document.body,{childList:true,subtree:true});
+/* insert-coin start screen: once per session, skippable, never blocks solo deep-link */
+if(!sessionStorage.getItem('arc-started')&&!/[?&]solo=1/.test(location.search)){
+ var st=mk('div','arc-start','<div class="coin">\u20BF</div><h2>HGX ARCADE</h2><div class="blink">INSERT COIN</div><button id="arc-go">PRESS START</button><div style="color:#aaa;font:12px ui-monospace,monospace">FREE PLAY \u00B7 1 COIN = 1 GAME \u00B7 YOUR KEYS \u00B7 YOUR NODE</div>');
+ var go=function(){sessionStorage.setItem('arc-started','1');st.remove();pop('VS DEALER');bleep(784,.15);setTimeout(function(){bleep(1046,.15)},140)};
+ $('#arc-go').onclick=go;document.addEventListener('keydown',function k(e){if(e.key==='Enter'||e.key==='Escape'){go();document.removeEventListener('keydown',k)}});
+ setTimeout(function(){if(document.body.contains(st))go()},12000);
+}
+/* attract mode: 60s idle -> neon pulse + prompt; any input exits */
+var idle;function arm(){clearTimeout(idle);idle=setTimeout(function(){pop('INSERT COIN');document.body.classList.add('arc-crt-on');setTimeout(function(){if(localStorage.getItem('arc-crt')!=='1')document.body.classList.remove('arc-crt-on')},3000)},60000)}
+['pointerdown','keydown','touchstart'].forEach(function(ev){document.addEventListener(ev,arm,{passive:true})});arm();
+}catch(e){}})();
+</script>
+<!-- v14-arcade-end -->
 </body>
 </html>

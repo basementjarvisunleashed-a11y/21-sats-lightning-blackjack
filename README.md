@@ -7,18 +7,20 @@ the dealer's own laptop / local setup, next to their own Bitcoin Core
 + LND. Bitcoin only, sats only, MIT, transparent website + git, every
 version accessible.
 
-![status](https://img.shields.io/badge/status-v13%20iphone%2Bipad-brightgreen)
+![status](https://img.shields.io/badge/status-v14%2090s-arcade-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
-![features](https://img.shields.io/badge/features-172%20live-f7931a)
+![features](https://img.shields.io/badge/features-272%20live-f7931a)
 
 ## Contents
 
 - [Play now](#play-now)
 - [Run it yourself (60 seconds)](#run-it-yourself-60-seconds)
+- [v14: 90s arcade × modern app](#v14-90s-arcade--modern-app)
 - [The platform (v11)](#the-platform-v11)
+- [Discussions](#discussions)
 - [Money rails](#money-rails)
 - [Identity](#identity)
 - [Proof](#proof)
@@ -68,6 +70,29 @@ six side bets with published RTP, rail betting, tips + Wall of Fame,
 history waitlist, flex posts to X/Nostr, comments, standings, and
 SHA-256 proof for decks, hands and payments, every round named after
 its block height.
+
+## v14: 90s arcade × modern app
+
+Insert coin. Neon marquee, cabinet bezel, CRT scanlines (toggle, persisted),
+attract mode, VS DEALER splash, hi-score table, chiptune bleeps (**muted by
+default**), combo popups — fused with a modern smooth app: 60fps transforms,
+spring easing, one-thumb dock, plain words, reduced-motion/contrast respect.
+**100 GUI improvements**, each registered in `GET /api/features`
+(`gui14_001`–`gui14_100`, 272 live features total) and documented in
+[docs/GUI-100.md](docs/GUI-100.md). Lobby + table + iPhone/iPad + website.
+
+### Subsections
+- **Start:** insert-coin screen once per session, skippable, never blocks `?solo=1`
+- **Cabinet:** marquee chase lights, bezel, coin-door credit plate
+- **Sound:** WebAudio chiptune, toggle persisted, off until you turn it on
+- **Scores:** HI-SCORE dock button reads live standings; your record is yours
+- **Access:** keyboard Enter/Esc, focus rings, ARIA, 48px tap targets
+
+## Discussions
+
+Questions, ideas, show-and-tell and announcements live in GitHub Discussions
+(seed posts + categories in [DISCUSSIONS.md](DISCUSSIONS.md)). Bugs go to
+Issues; security reports follow [SECURITY.md](SECURITY.md) — never public.
 
 ## The platform (v11)
 

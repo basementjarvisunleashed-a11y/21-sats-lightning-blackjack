@@ -1,0 +1,67 @@
+# GitHub Discussions — HGX Arcade
+
+Community home for 21 Sats Lightning Blackjack / HGX Arcade.
+Repo: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack
+
+## Enable step (repo owner, one time)
+
+Settings → General → Features → check **Discussions** → Set up discussions.
+Then create/pin the seed posts below in their categories. (The Muse GitHub
+integration cannot toggle repo settings or post discussions; a signed-in
+browser session does it in about two minutes.)
+
+## Categories
+
+| Category | Format | For |
+|---|---|---|
+| Announcements | Announcement | Releases (v14, v15…), Genesis Table status |
+| Q&A | Question / answer | Help running your own table, node/LND, Nostr signers |
+| Ideas | Open-ended | New games, GUI, features — Bitcoin/Nostr mapped |
+| Show and tell | Open-ended | Your table, your cabinet, your hi-score |
+| General | Open-ended | Everything else arcade |
+
+## Seed post 1 — Announcements: "v14 is live: 90s arcade × modern app"
+
+Insert coin. HGX Arcade v14 ships 100 GUI improvements: neon marquee,
+cabinet bezel, CRT scanlines (toggle), insert-coin start screen, attract
+mode, VS DEALER splash, hi-score table, chiptune bleeps (muted by default),
+combo popups — fused with a modern smooth app (60fps, spring easing,
+one-thumb, plain words, reduced-motion respect). 272 live features,
+registered at `/api/features`, documented in `docs/GUI-100.md`.
+
+Play: https://hgx.tailde0a74.ts.net/ · Solo: `/blackjack?solo=1`
+Run your own: `docker compose up -d --build` → http://localhost:2121
+Bitcoin only, sats only, MIT, your keys, your node.
+
+## Seed post 2 — Q&A: "How do I run my own table? (start here)"
+
+Clone, `docker compose up -d --build`, open http://localhost:2121.
+Play sats work immediately, guest or Nostr (NIP-07/46/55/read-only).
+Real sats need your own Bitcoin Core + LND + Lightning liquidity —
+the dealer node check gates them honestly; exits are never gated.
+Ask below with your OS, Docker/Python version, and `/api/health` output
+(no keys, seeds, macaroons or xpubs — ever).
+
+## Seed post 3 — Ideas: "What game joins the arcade next?"
+
+Blackjack is live; Poker/Roulette/Dice are catalogued coming-soon.
+Propose games that start with NIP + Bitcoin, run off the dealer's
+laptop/node/LND, are provably fair, and keep feature parity across
+guest/NIP, anyone/invite, play/real, local/world. See docs/PLATFORM.md
+and docs/SDK.md before proposing — then pitch mechanics, not branding.
+
+## Seed post 4 — Show and tell: "Show us your cabinet"
+
+Post your table: lobby screenshot, hi-score, node setup, onion/funnel
+address if public. Genesis Table runs on a laptop in Toronto over
+Tailscale Funnel + Tor. Yours can run anywhere Bitcoin runs.
+
+## House rules
+
+- No seeds, private keys, macaroons, xpubs, or passwords — ever, anywhere.
+- Bugs → Issues with repro steps. Security → SECURITY.md, never public.
+- Real-money play is the operator's legal responsibility in their territory.
+- Be excellent to each other. The dealer always stands on 17.
+
+HGX Arcade · HGX Engineering · Jarvis ·
+@basementjarvisu · basementjarvisunleashed@gmail.com

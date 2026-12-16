@@ -9,13 +9,17 @@ Start at the [README hub](../README.md), then:
 |---|---|
 | [PLATFORM.md](PLATFORM.md) | Platform spec: lobby-first, stable URLs, how to add a future game, parity requirement |
 | [SDK.md](SDK.md) | Game SDK: manifest, identity, rails, proof, registry |
-| [FEATURES-100.md](FEATURES-100.md) | All 100 live features, where to find each |
+| [FEATURES-100.md](FEATURES-100.md) | The original 100 live features, where to find each |
+| [GUI-100.md](GUI-100.md) | v14: 100 GUI improvements, 90s arcade × modern app |
+| [NOSTR.md](NOSTR.md) | v12 Nostr: signers, relays, zaps, 36-NIP matrix |
+| [IOS.md](IOS.md) | v13 iPhone/iPad: PWA, Capacitor, App Store gates |
+| [../DISCUSSIONS.md](../DISCUSSIONS.md) | GitHub Discussions categories + seed posts |
 | [API.md](API.md) | HTTP API reference |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Server architecture, ledgers, proof design |
 | [DEPLOY.md](DEPLOY.md) | Host your own table: Docker, VPS+Caddy, Tor onion, funnel |
 | [TESTING.md](TESTING.md) | Test report: suites, coverage, fresh-clone verification |
 | [TRANSPARENCY.md](TRANSPARENCY.md) | Open-source, Bitcoin-only, version-access principles |
-| [VERSIONS.md](VERSIONS.md) | Every version v1-v10, commit + zip |
+| [VERSIONS.md](VERSIONS.md) | Every version v1-v14, commit + zip |
 
 Repo root: [CHANGELOG](../CHANGELOG.md) ·
 [CONTRIBUTING](../CONTRIBUTING.md) · [SECURITY](../SECURITY.md) ·

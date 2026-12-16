@@ -1,5 +1,15 @@
 # Changelog
 
+## v14.0.0 — 2026-12-16 (90s arcade × modern app, health version 14)
+
+100 GUI improvements (docs/GUI-100.md, registry gui14_001-100; 272 live
+features): neon marquee/cabinet bezel, CRT scanlines toggle, insert-coin
+start + attract mode + VS DEALER, hi-score table, chiptune WebAudio
+(muted default), combo popups, spring/60fps motion, one-thumb, plain
+words, reduced-motion/contrast. Lobby+table+iPhone/iPad+website.
+All features/Nostr/settings preserved; stuck-round + own-record bugfix
+carried. DISCUSSIONS.md seed posts added; docs index completed.
+
 ## v13.0.0 — 2026-12-16 (iPhone + iPad + website, health version 13)
 
 PNG icons/splash, install coach, safe-area, one-thumb iPhone table,

@@ -87,6 +87,13 @@
   .sidebets input{width:90px}
   .chatbox{height:180px;overflow-y:auto;font-size:14px;line-height:1.5}
   .chatbox .who{color:var(--gold2)}
+  .post{border-top:1px solid #24466e;padding:10px 0}
+  .post .who{color:var(--gold2);font-weight:bold}
+  .post img{max-width:100%;border-radius:10px;margin:6px 0}
+  .post .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .comment{margin:4px 0 4px 14px;font-size:14px}
+  tr.you td{background:#17365a}
+  .toggle button{margin-right:6px}
   .lb{width:100%;border-collapse:collapse;font-size:14px}
   .lb td,.lb th{padding:4px 6px;text-align:right}
   .lb td:first-child,.lb th:first-child{text-align:left;word-break:break-all}
@@ -199,9 +206,18 @@
       <button id="chatBtn" type="button">Send</button></p>
     </div>
     <div class="panel">
-      <h2>Leaderboard</h2>
-      <div id="leaderboard" class="fair">Loading&hellip;</div>
+      <h2>Standings</h2>
+      <p class="toggle">
+        <button type="button" data-window="all">All time</button><button type="button" data-window="week">Week</button><button type="button" data-window="day">Day</button>
+        <button type="button" data-standcur="play">Play</button><button type="button" data-standcur="real">Real</button>
+      </p>
+      <div id="standings" class="fair">Loading&hellip;</div>
+      <div class="fair">Points = net + wins &times; 21.</div>
     </div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <h2>Flex feed</h2>
+    <div id="posts" class="fair">Loading&hellip;</div>
   </div>
   <div class="panel" style="margin-top:14px">
     <h2>Ledger</h2>
@@ -213,7 +229,7 @@
 
 <script>
 'use strict';
-// 21 Sats v3 frontend: thin client. The server deals, escrows and settles.
+// 21 Sats v4 frontend: thin client. The server deals, escrows and settles.
 var CHIP_VALUES = [21,100,500,1000,2100];
 var selectedBet = 100, currency = 'play', S = null, depositHash = null, pollTimer = null;
 
@@ -354,6 +370,7 @@ function renderControls(){
     var last = lastBet();
     if (last) html += btn('Rebet '+fmt(last.bet)+' '+last.currency, false,
                           S.balances[last.currency]<last.bet+last.side_pairs+last.side_21_3);
+    if (S.phase==='done' && mine && mine.hand_id) html += btn('Flex this hand', false, false);
     if (currency==='play' && S.balances.play<21000) html += btn('Faucet to 21,000', false, false);
   } else if (S.phase==='insurance'){
     if (mine && !mine.insurance_decided)
@@ -395,6 +412,14 @@ function rememberBet(bet, cur, sb){
 function refresh(){ return api('/api/state').then(function(s){ S=s; render(); }); }
 function act(label){
   var p, sb=sideBets();
+  if (label==='Flex this hand'){
+    var mine=mySeat();
+    api('/api/flex',{hand_id: mine ? mine.hand_id : null}).then(function(r){
+      loadPosts();
+      el('message').textContent = r.created ? 'Flex posted. Share it on X or Nostr below.' : 'Already flexed - see the feed below.';
+    }).catch(fail);
+    return;
+  }
   if (label.indexOf('Take seat')===0){
     rememberBet(selectedBet, currency, sb);
     p=api('/api/seat', Object.assign({bet:selectedBet,currency:currency}, sb));
@@ -520,18 +545,93 @@ function sendChat(){
   if (!text) return;
   api('/api/chat',{text:text}).then(function(){ input.value=''; loadChat(); }).catch(fail);
 }
-function loadLeaderboard(){
-  api('/api/leaderboard').then(function(r){
-    el('leaderboard').innerHTML = r.leaderboard.length
-      ? '<table class="lb"><tr><th>Player</th><th>Hands</th><th>Wins</th><th>Net play</th><th>Net real</th><th>Best</th></tr>' +
-        r.leaderboard.map(function(row){
-          var who = row.player==='guest' ? 'guest' : row.player.slice(0,14)+'...';
-          return '<tr><td>'+esc(who)+'</td><td>'+fmt(row.hands)+'</td><td>'+fmt(row.wins)+
-            '</td><td>'+(row.net_play>0?'+':'')+fmt(row.net_play)+'</td><td>'+
-            (row.net_real>0?'+':'')+fmt(row.net_real)+'</td><td>+'+fmt(row.biggest_win)+'</td></tr>';
+var standWindow='all', standCurrency='play';
+function loadLeaderboard(){ loadStandings(); }
+function loadStandings(){
+  api('/api/standings?window='+standWindow+'&currency='+standCurrency).then(function(r){
+    var medals=['\uD83E\uDD47','\uD83E\uDD48','\uD83E\uDD49'];
+    el('standings').innerHTML = r.standings.length
+      ? '<table class="lb"><tr><th>#</th><th>Player</th><th>Hands</th><th>Win%</th><th>Net</th><th>Streak</th><th>BJ</th><th>Points</th></tr>' +
+        r.standings.map(function(row){
+          return '<tr class="'+(row.you?'you':'')+'"><td>'+(medals[row.rank-1]||row.rank)+'</td><td>'+esc(row.player)+
+            '</td><td>'+fmt(row.hands)+'</td><td>'+Math.round(row.win_rate*100)+'%</td><td>'+
+            (row.net>0?'+':'')+fmt(row.net)+'</td><td>'+(row.current_streak>0?'+':'')+row.current_streak+
+            '</td><td>'+fmt(row.blackjacks)+'</td><td>'+fmt(row.points)+'</td></tr>';
         }).join('') + '</table>'
-      : 'No settled hands yet.';
+      : 'No settled hands in this window yet.';
   }).catch(function(){});
+}
+Array.prototype.forEach.call(document.querySelectorAll('[data-window]'), function(b){
+  b.onclick=function(){ standWindow=b.getAttribute('data-window'); loadStandings(); };
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-standcur]'), function(b){
+  b.onclick=function(){ standCurrency=b.getAttribute('data-standcur'); loadStandings(); };
+});
+function loadPosts(){
+  api('/api/posts?limit=50').then(function(r){
+    el('posts').innerHTML = r.posts.length ? r.posts.map(function(post){
+      return '<div class="post" data-post="'+post.id+'"><span class="who">'+esc(post.player)+'</span> '+
+        '<span class="betline">'+new Date(post.ts*1000).toLocaleString()+' &middot; '+(post.net>0?'+':'')+fmt(post.net)+' '+post.currency+' sats</span>'+
+        '<div>'+esc(post.text)+'</div>'+
+        '<img alt="Flex card" src="'+post.card_url+'">'+
+        '<div class="row">'+
+        '<a href="'+post.x_share_url+'" target="_blank" rel="noopener"><button type="button">Share on X</button></a>'+
+        '<button type="button" data-nostr="'+post.id+'">Share on Nostr</button>'+
+        '<button type="button" data-copy="'+post.id+'">Copy text</button>'+
+        '<a href="'+post.card_url+'" download="flex-'+post.id+'.svg"><button type="button">Download card</button></a>'+
+        '<button type="button" data-like="'+post.id+'">'+(post.liked?'\u2764':'\u2661')+' '+post.likes+'</button>'+
+        '<button type="button" data-comments="'+post.id+'">Comments ('+post.comments+')</button>'+
+        '</div><div class="comments" id="comments-'+post.id+'" style="display:none"></div></div>';
+    }).join('') : 'No flexes yet. Settle a hand and hit Flex this hand.';
+    wirePosts(r.posts);
+  }).catch(function(){});
+}
+function wirePosts(posts){
+  var byId={}; posts.forEach(function(p){ byId[p.id]=p; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-like]'), function(b){
+    b.onclick=function(){ api('/api/posts/'+b.getAttribute('data-like')+'/like',{}).then(loadPosts).catch(fail); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function(b){
+    b.onclick=function(){
+      if (navigator.clipboard) navigator.clipboard.writeText(byId[b.getAttribute('data-copy')].text);
+      b.textContent='Copied';
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-nostr]'), function(b){
+    b.onclick=function(){
+      api('/api/flex/'+b.getAttribute('data-nostr')+'/nostr',{}).then(function(r){
+        b.textContent = r.published ? 'Published to Nostr' : 'No relays configured';
+      }).catch(fail);
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-comments]'), function(b){
+    b.onclick=function(){
+      var id=b.getAttribute('data-comments'), box=el('comments-'+id);
+      if (box.style.display!=='none'){ box.style.display='none'; return; }
+      box.style.display='block';
+      api('/api/posts/'+id+'/comments').then(function(r){
+        box.innerHTML = r.comments.map(function(cm){
+          return '<div class="comment"><span class="who">'+esc(cm.player)+'</span> '+esc(cm.text)+
+            (cm.you?' <button type="button" data-delcomment="'+cm.id+'">Delete</button>':'')+'</div>';
+        }).join('') +
+        '<p><input type="text" maxlength="280" size="34" id="commentInput-'+id+'" placeholder="Comment">'+
+        ' <button type="button" data-sendcomment="'+id+'">Post</button></p>';
+        Array.prototype.forEach.call(box.querySelectorAll('[data-sendcomment]'), function(sb){
+          sb.onclick=function(){
+            var input=el('commentInput-'+id);
+            api('/api/posts/'+id+'/comments',{text:input.value}).then(function(){ loadPosts(); }).catch(fail);
+          };
+        });
+        Array.prototype.forEach.call(box.querySelectorAll('[data-delcomment]'), function(db){
+          db.onclick=function(){
+            fetch('/api/comments/'+db.getAttribute('data-delcomment'),{method:'DELETE',
+              headers:{'X-Table-Code':tableCode(),'X-Session-Token':window.localStorage.getItem('bj_session')||''}})
+              .then(function(){ loadPosts(); });
+          };
+        });
+      }).catch(fail);
+    };
+  });
 }
 
 // Ecash rails (Cashu bearer tokens + Fedimint gateway)
@@ -602,11 +702,11 @@ el('chatBtn').onclick=sendChat;
 el('chatInput').addEventListener('keydown', function(e){ if (e.key==='Enter') sendChat(); });
 el('depositBtn').onclick=deposit;
 el('withdrawBtn').onclick=withdraw;
-refresh().then(function(){ loadHistory(); loadChat(); loadLeaderboard(); }).catch(function(e){
+refresh().then(function(){ loadHistory(); loadChat(); loadLeaderboard(); loadPosts(); }).catch(function(e){
   el('message').textContent='Game server unreachable: '+e.message+' - is the blackjack container running?';
 });
 setInterval(function(){ refresh(); loadChat(); }, 3000);
-setInterval(loadLeaderboard, 15000);
+setInterval(function(){ loadLeaderboard(); loadPosts(); }, 15000);
 
 </script>
 </body>

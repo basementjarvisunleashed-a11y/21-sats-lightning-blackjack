@@ -1,5 +1,22 @@
 # Changelog
 
+## v4.0.0 — 2026-12-16
+
+The social table: flex, post, comment, standings.
+
+- **Flex posts:** one tap turns a settled hand into a post (net, bet,
+  result, side-bet hits, honest play/real label, hashtags). Idempotent
+  per hand, ownership enforced.
+- **Share on X** via pre-composed intent URL (no API keys) and **Share on
+  Nostr** as a kind-1 note from the table key.
+- **Flex card:** server-generated 1200x630 SVG share image, frozen
+  blue/gold theme, download + attach to your post.
+- **Comments + likes** on every flex, delete-own, rate-limited.
+- **Standings:** all-time/weekly/daily, play and real separated — rank,
+  win rate, net, biggest win, streak, blackjacks, points = net + wins x 21.
+- 42 tests: flex/idempotence/ownership, X encoding, card SVG, comments,
+  likes, standings windows/streaks, plus all v2/v3 regression.
+
 ## v3.0.0 — 2026-12-16
 
 The multiplayer, ecash table.

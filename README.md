@@ -107,6 +107,15 @@ claim, and ecash is a bearer claim on its mint/federation. What ecash
 removes is account custody at the edges — you arrive holding bearer ecash
 and you leave holding bearer ecash.
 
+## Flex, post, standings (v4)
+
+Win a hand, flex it: one tap composes a post with your net, result and
+side-bet hits, a 1200x630 share card, a **Share on X** button (pre-written,
+posts from your own account) and **Share on Nostr**. Every flex lands in
+the table feed with **comments and likes**. **Standings** rank everyone
+all-time, weekly or daily, play and real sats separated: win rate, net,
+biggest win, streak, blackjacks, points = net + wins x 21.
+
 ## How it works
 
 - **Server-authoritative:** cards, escrow, balances and settlement are
@@ -146,7 +155,7 @@ python3 tests/test_server.py      # integration: multiplayer, cashier, Cashu/Fed
 python3 tests/test_scenarios.py   # rigged-shoe: blackjack, insurance, split+double, soft 17, bust
 ```
 
-37 tests, all passing. The cashier is tested against a mock LNbits; no real
+42 tests, all passing. The cashier is tested against a mock LNbits; no real
 sats move in tests.
 
 ## Offline spare

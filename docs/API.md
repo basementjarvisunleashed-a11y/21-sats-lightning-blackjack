@@ -60,6 +60,19 @@ Actions add `surrender` (first action only, half refunded).
 | GET | `/api/fedimint/deposit/<id>` | — | credits once paid |
 | POST | `/api/fedimint/withdraw` | `{bolt11, confirm:true}` | gateway pays invoice, escrow+refund |
 
+## Social (v4)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| POST | `/api/flex` | `{hand_id?, text?}` | flex your settled hand; returns post + `x_share_url` |
+| GET | `/api/posts?limit=` | — | flex feed with like/comment counts |
+| GET | `/api/flex/<id>/card.svg` | — | 1200x630 share card |
+| POST | `/api/flex/<id>/nostr` | `{}` | republish flex to relays |
+| GET/POST | `/api/posts/<id>/comments` | `{text}` | comment section |
+| DELETE | `/api/comments/<id>` | — | delete your own comment |
+| POST | `/api/posts/<id>/like` | `{}` | toggle like |
+| GET | `/api/standings?window=all\|week\|day&currency=play\|real` | — | ranked standings |
+
 Errors are `{error: "..."}` with HTTP 400 (bad request), 401 (access code
 required), or 500. Amounts are integer sats throughout.
 

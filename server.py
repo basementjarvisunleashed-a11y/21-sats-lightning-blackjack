@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-21 Sats - Lightning Blackjack v3 server.
+21 Sats - Lightning Blackjack v4 server.
 
 Open-source, self-hosted private table. Run it on your own machine or
 server, invite who you like, keep it private with TABLE_ACCESS_CODE.
@@ -26,9 +26,10 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from xml.sax.saxutils import escape as xml_escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import nostr as nostr_lib
 
@@ -64,6 +65,11 @@ FEDIMINT_INVOICE_STATUS_PATH = os.environ.get(
     "FEDIMINT_INVOICE_STATUS_PATH", "/lnv2/invoice/{payment_hash}")
 FEDIMINT_PAY_PATH = os.environ.get("FEDIMINT_PAY_PATH", "/lnv2/pay")
 FEDIMINT_MOCK = os.environ.get("FEDIMINT_MOCK", "") == "1"
+
+TABLE_NAME = os.environ.get("TABLE_NAME", "21 Sats")
+X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
+if X_HANDLE and not X_HANDLE.startswith("@"):
+    X_HANDLE = "@" + X_HANDLE
 
 MIN_BET = 21
 MAX_BET = 21000
@@ -189,6 +195,29 @@ def init_db():
                 status TEXT NOT NULL DEFAULT 'pending',
                 detail TEXT NOT NULL DEFAULT '',
                 player TEXT NOT NULL DEFAULT 'guest'
+            );
+            CREATE TABLE IF NOT EXISTS posts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts INTEGER NOT NULL,
+                player TEXT NOT NULL,
+                hand_id INTEGER NOT NULL,
+                text TEXT NOT NULL,
+                net INTEGER NOT NULL,
+                currency TEXT NOT NULL,
+                UNIQUE(player, hand_id)
+            );
+            CREATE TABLE IF NOT EXISTS comments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id INTEGER NOT NULL,
+                ts INTEGER NOT NULL,
+                player TEXT NOT NULL,
+                text TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS likes (
+                post_id INTEGER NOT NULL,
+                player TEXT NOT NULL,
+                ts INTEGER NOT NULL,
+                PRIMARY KEY (post_id, player)
             );
             INSERT OR IGNORE INTO account (id, play_balance, real_balance)
             VALUES (1, %d, 0);
@@ -428,6 +457,7 @@ def _public_seat(s, player):
         "side_21_3": s.get("side_21_3", 0),
         "side_results": s.get("side_results", {}),
         "net": s.get("net"),
+        "hand_id": s.get("hand_id"),
         "done": bool(s.get("done")),
     }
 
@@ -463,7 +493,7 @@ def public_state(c, player=GUEST):
         elif GAME["phase"] == "insurance" and not my_seat.get("insurance_decided"):
             is_turn = True
     return {
-        "version": 3,
+        "version": 4,
         "phase": GAME["phase"],
         "dealer": dealer,
         "dealer_score": dealer_score,
@@ -503,6 +533,7 @@ def public_state(c, player=GUEST):
         "cashu": cashu_status(),
         "fedimint": fedimint_status(),
         "private_table": True,
+        "social": {"table_name": TABLE_NAME, "x_handle": X_HANDLE},
     }
 
 
@@ -671,11 +702,12 @@ def _record_seat(c, seat):
         "dealer": GAME["dealer"], "hands": seat["hands"],
         "side_results": seat["side_results"], "message": GAME["message"],
     })
-    c.execute(
+    cur = c.execute(
         "INSERT INTO hands (ts, currency, bet, net, detail, player) VALUES (?,?,?,?,?,?)",
         (int(time.time()), seat["currency"], seat["total_bet"], seat["net"],
          detail, seat["player"]),
     )
+    seat["hand_id"] = cur.lastrowid
     publish_result(seat["net"], seat["total_bet"], player=seat["player"],
                    currency=seat["currency"], message=GAME["message"])
 
@@ -974,6 +1006,279 @@ def leaderboard(c):
         "wins": r["wins"] or 0,
         "biggest_win": r["biggest_win"] or 0,
     } for r in rows]}
+
+
+# ---- v4 social: flex posts, comments, likes, standings -------------------
+_COMMENT_TIMES = {}  # player -> [timestamps] in-memory rate limit
+
+
+def _short_label(player):
+    if player == GUEST:
+        return "guest"
+    try:
+        return nostr_lib.npub_encode(player)[:16] + "..."
+    except Exception:
+        return str(player)[:16]
+
+
+def _flex_text(hand, extra=""):
+    net, bet, currency = hand["net"], hand["bet"], hand["currency"]
+    try:
+        detail = json.loads(hand["detail"] or "{}")
+    except Exception:
+        detail = {}
+    results = [h.get("result") for h in detail.get("hands", []) if h.get("result")]
+    side_hits = []
+    for r in (detail.get("side_results") or {}).values():
+        if r.get("payout"):
+            side_hits.append(f"{r['result']} +{r['payout']}")
+    outcome = (f"+{net} sats" if net > 0 else (f"{net} sats" if net < 0 else "push"))
+    label = "real sats" if currency == "real" else "play sats"
+    parts = [f"{TABLE_NAME} blackjack: {outcome} ({label}) on a {bet}-sat bet."]
+    if results:
+        parts.append("Result: " + ", ".join(results) + ".")
+    if side_hits:
+        parts.append("Side bets hit: " + ", ".join(side_hits) + ".")
+    if extra:
+        parts.append(extra.strip()[:140])
+    parts.append("#21sats #blackjack #bitcoin #lightning #nostr")
+    return " ".join(parts)
+
+
+def _post_view(c, row, player=GUEST):
+    likes = c.execute("SELECT COUNT(*) FROM likes WHERE post_id=?",
+                      (row["id"],)).fetchone()[0]
+    comments = c.execute("SELECT COUNT(*) FROM comments WHERE post_id=?",
+                         (row["id"],)).fetchone()[0]
+    liked = bool(c.execute("SELECT 1 FROM likes WHERE post_id=? AND player=?",
+                           (row["id"], player)).fetchone())
+    return {
+        "id": row["id"], "ts": row["ts"], "player": _short_label(row["player"]),
+        "you": row["player"] == player, "hand_id": row["hand_id"],
+        "text": row["text"], "net": row["net"], "currency": row["currency"],
+        "likes": likes, "comments": comments, "liked": liked,
+        "x_share_url": "https://twitter.com/intent/tweet?text=" + quote(row["text"]),
+        "card_url": f"/api/flex/{row['id']}/card.svg",
+    }
+
+
+def create_flex(c, player=GUEST, hand_id=None, text=None):
+    if hand_id is not None:
+        if not isinstance(hand_id, int) or isinstance(hand_id, bool):
+            raise ValueError("hand_id must be an integer")
+        hand = c.execute("SELECT * FROM hands WHERE id=?", (hand_id,)).fetchone()
+        if not hand:
+            raise ValueError("hand not found")
+        if hand["player"] != player:
+            raise ValueError("you can only flex your own hands")
+    else:
+        hand = c.execute(
+            "SELECT * FROM hands WHERE player=? ORDER BY id DESC LIMIT 1",
+            (player,)).fetchone()
+        if not hand:
+            raise ValueError("no settled hand to flex yet - play a hand first")
+    existing = c.execute("SELECT * FROM posts WHERE player=? AND hand_id=?",
+                         (player, hand["id"])).fetchone()
+    if existing:
+        return {"post": _post_view(c, existing, player), "created": False}
+    extra = text if isinstance(text, str) else ""
+    flex_text = _flex_text(hand, extra)
+    cur = c.execute(
+        "INSERT INTO posts (ts, player, hand_id, text, net, currency) VALUES (?,?,?,?,?,?)",
+        (int(time.time()), player, hand["id"], flex_text, hand["net"], hand["currency"]))
+    row = c.execute("SELECT * FROM posts WHERE id=?", (cur.lastrowid,)).fetchone()
+    publish_flex(row)
+    return {"post": _post_view(c, row, player), "created": True}
+
+
+def publish_flex(row):
+    if not NOSTR_PUBLISH:
+        return False
+    tags = [["t", "21sats"], ["t", "blackjack"], ["t", "bitcoin"], ["t", "lightning"]]
+    if row["player"] != GUEST:
+        tags.append(["p", row["player"]])
+    event = nostr_lib.sign_event(table_secret(), 1, row["text"], tags)
+
+    def _publish():
+        for relay in NOSTR_RELAYS:
+            try:
+                result = nostr_lib.publish_to_relay(relay, event)
+                print(f"nostr flex publish {relay}: {result[:120]}", flush=True)
+            except Exception as e:
+                print(f"nostr flex publish {relay} failed: {e}", flush=True)
+
+    threading.Thread(target=_publish, daemon=True).start()
+    return True
+
+
+def list_posts(c, player=GUEST, limit=50):
+    try:
+        limit = max(1, min(100, int(limit)))
+    except Exception:
+        limit = 50
+    rows = c.execute("SELECT * FROM posts ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    return {"posts": [_post_view(c, r, player) for r in rows]}
+
+
+def flex_card_svg(c, post_id):
+    row = c.execute("SELECT * FROM posts WHERE id=?", (post_id,)).fetchone()
+    if not row:
+        raise ValueError("post not found")
+    hand = c.execute("SELECT * FROM hands WHERE id=?", (row["hand_id"],)).fetchone()
+    cards_line, result_line = "", ""
+    if hand:
+        try:
+            detail = json.loads(hand["detail"] or "{}")
+        except Exception:
+            detail = {}
+        def fmt(cards):
+            return " ".join(f"{cd['rank']}{cd['suit']}" for cd in cards if "rank" in cd)
+        mine = " | ".join(fmt(h.get("cards", [])) for h in detail.get("hands", []))
+        dealer = fmt(detail.get("dealer", []))
+        if mine:
+            cards_line = f"You: {mine}   Dealer: {dealer}"
+        results = [h.get("result") for h in detail.get("hands", []) if h.get("result")]
+        result_line = ", ".join(results)
+    net = row["net"]
+    net_text = f"+{net:,}" if net > 0 else f"{net:,}"
+    color = "#ffc46b" if net > 0 else ("#ff8a8a" if net < 0 else "#bfe3ff")
+    label = "real sats" if row["currency"] == "real" else "play sats"
+    esc = xml_escape
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#07111f"/><stop offset="1" stop-color="#10263f"/>
+</linearGradient></defs>
+<rect width="1200" height="630" fill="url(#bg)"/>
+<rect x="24" y="24" width="1152" height="582" rx="36" fill="none" stroke="#f7931a" stroke-width="3"/>
+<text x="70" y="110" font-family="Georgia,serif" font-size="44" fill="#ffc46b">{esc(TABLE_NAME)} Blackjack</text>
+<text x="70" y="170" font-family="Arial,sans-serif" font-size="28" fill="#bfe3ff">Frozen Toronto table &#183; dealer stands on all 17s</text>
+<text x="70" y="330" font-family="Arial,sans-serif" font-weight="bold" font-size="130" fill="{color}">{esc(net_text)}</text>
+<text x="74" y="385" font-family="Arial,sans-serif" font-size="34" fill="#eaf4ff">sats net ({esc(label)})</text>
+<text x="70" y="450" font-family="Arial,sans-serif" font-size="30" fill="#eaf4ff">{esc(result_line)}</text>
+<text x="70" y="500" font-family="Arial,sans-serif" font-size="28" fill="#bfe3ff">{esc(cards_line)}</text>
+<text x="70" y="565" font-family="Arial,sans-serif" font-size="24" fill="#8fb6d9">{esc(X_HANDLE)} &#183; #21sats #blackjack #bitcoin #lightning #nostr</text>
+</svg>"""
+
+
+def _require_post(c, post_id):
+    row = c.execute("SELECT * FROM posts WHERE id=?", (post_id,)).fetchone()
+    if not row:
+        raise ValueError("post not found")
+    return row
+
+
+def list_comments(c, post_id, player=GUEST):
+    _require_post(c, post_id)
+    rows = c.execute("SELECT * FROM comments WHERE post_id=? ORDER BY id ASC",
+                     (post_id,)).fetchall()
+    return {"comments": [{
+        "id": r["id"], "ts": r["ts"], "player": _short_label(r["player"]),
+        "you": r["player"] == player, "text": r["text"],
+    } for r in rows]}
+
+
+def add_comment(c, post_id, text, player=GUEST):
+    _require_post(c, post_id)
+    if not isinstance(text, str) or not text.strip() or len(text.strip()) > 280:
+        raise ValueError("comment must be 1 to 280 characters")
+    now = time.time()
+    times = [t for t in _COMMENT_TIMES.get(player, []) if now - t < 60]
+    if len(times) >= 10:
+        raise ValueError("rate limit: max 10 comments per minute")
+    times.append(now)
+    _COMMENT_TIMES[player] = times
+    cur = c.execute(
+        "INSERT INTO comments (post_id, ts, player, text) VALUES (?,?,?,?)",
+        (post_id, int(now), player, text.strip()))
+    row = c.execute("SELECT * FROM comments WHERE id=?", (cur.lastrowid,)).fetchone()
+    return {"comment": {"id": row["id"], "ts": row["ts"],
+                        "player": _short_label(row["player"]), "you": True,
+                        "text": row["text"]}}
+
+
+def delete_comment(c, comment_id, player=GUEST):
+    row = c.execute("SELECT * FROM comments WHERE id=?", (comment_id,)).fetchone()
+    if not row:
+        raise ValueError("comment not found")
+    if row["player"] != player:
+        raise ValueError("you can only delete your own comments")
+    c.execute("DELETE FROM comments WHERE id=?", (comment_id,))
+    return {"ok": True, "deleted": comment_id}
+
+
+def toggle_like(c, post_id, player=GUEST):
+    _require_post(c, post_id)
+    existing = c.execute("SELECT 1 FROM likes WHERE post_id=? AND player=?",
+                         (post_id, player)).fetchone()
+    if existing:
+        c.execute("DELETE FROM likes WHERE post_id=? AND player=?", (post_id, player))
+        liked = False
+    else:
+        c.execute("INSERT INTO likes (post_id, player, ts) VALUES (?,?,?)",
+                  (post_id, player, int(time.time())))
+        liked = True
+    count = c.execute("SELECT COUNT(*) FROM likes WHERE post_id=?",
+                      (post_id,)).fetchone()[0]
+    return {"post_id": post_id, "liked": liked, "likes": count}
+
+
+def standings(c, window="all", currency="play", player=GUEST):
+    """Ranked standings. points = net + wins*21 (documented formula)."""
+    if window not in ("all", "week", "day"):
+        raise ValueError("window must be all, week or day")
+    if currency not in ("play", "real"):
+        raise ValueError("currency must be play or real")
+    since = 0
+    if window == "day":
+        since = int(time.time()) - 86400
+    elif window == "week":
+        since = int(time.time()) - 7 * 86400
+    rows = c.execute(
+        "SELECT player, ts, net, detail FROM hands "
+        "WHERE currency=? AND ts>=? ORDER BY player, id ASC",
+        (currency, since)).fetchall()
+    by_player = {}
+    for r in rows:
+        st = by_player.setdefault(r["player"], {
+            "player_key": r["player"], "hands": 0, "wins": 0, "net": 0,
+            "biggest_win": 0, "blackjacks": 0, "nets": []})
+        st["hands"] += 1
+        st["net"] += r["net"]
+        st["nets"].append(r["net"])
+        if r["net"] > 0:
+            st["wins"] += 1
+        st["biggest_win"] = max(st["biggest_win"], r["net"])
+        try:
+            detail = json.loads(r["detail"] or "{}")
+            st["blackjacks"] += sum(
+                1 for h in detail.get("hands", []) if h.get("result") == "BLACKJACK")
+        except Exception:
+            pass
+    ranked = []
+    for st in by_player.values():
+        streak = 0
+        for net in reversed(st["nets"]):
+            if net > 0 and streak >= 0:
+                streak += 1
+            elif net < 0 and streak <= 0:
+                streak -= 1
+            else:
+                break
+        ranked.append({
+            "player": _short_label(st["player_key"]),
+            "you": st["player_key"] == player,
+            "hands": st["hands"], "wins": st["wins"],
+            "win_rate": round(st["wins"] / st["hands"], 4) if st["hands"] else 0,
+            "net": st["net"], "biggest_win": st["biggest_win"],
+            "current_streak": streak, "blackjacks": st["blackjacks"],
+            "points": st["net"] + st["wins"] * 21,
+        })
+    ranked.sort(key=lambda x: (-x["points"], -x["net"], -x["hands"]))
+    for i, row in enumerate(ranked, 1):
+        row["rank"] = i
+    return {"window": window, "currency": currency,
+            "points_formula": "points = net + wins*21",
+            "standings": ranked[:50]}
 
 
 # --------------------------------------------------------------------------
@@ -2096,7 +2401,7 @@ class Handler(BaseHTTPRequestHandler):
                     with db() as c:
                         state = public_state(c)
                     self.send_json({
-                        "ok": True, "service": "21-sats-blackjack", "version": 3,
+                        "ok": True, "service": "21-sats-blackjack", "version": 4,
                         "private_table": True, "access_code_required": bool(TABLE_ACCESS_CODE),
                         "mock_lnbits": MOCK_LNBITS,
                         "cashier_configured": state["cashier"]["configured"],
@@ -2112,6 +2417,34 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == "/api/leaderboard":
                     with db() as c:
                         self.send_json(leaderboard(c))
+                elif path == "/api/standings":
+                    q = parse_qs(urlparse(self.path).query)
+                    with db() as c:
+                        self.send_json(standings(
+                            c, q.get("window", ["all"])[0],
+                            q.get("currency", ["play"])[0],
+                            current_player(self, c)))
+                elif path == "/api/posts":
+                    q = parse_qs(urlparse(self.path).query)
+                    with db() as c:
+                        self.send_json(list_posts(
+                            c, current_player(self, c),
+                            q.get("limit", ["50"])[0]))
+                elif path.startswith("/api/flex/") and path.endswith("/card.svg"):
+                    post_id = int(path.split("/")[3])
+                    with db() as c:
+                        svg = flex_card_svg(c, post_id).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
+                    self.send_header("Content-Length", str(len(svg)))
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+                    self.end_headers()
+                    self.wfile.write(svg)
+                elif path.startswith("/api/posts/") and path.endswith("/comments"):
+                    post_id = int(path.split("/")[3])
+                    with db() as c:
+                        self.send_json(list_comments(c, post_id, current_player(self, c)))
                 elif path == "/api/state":
                     with db() as c:
                         self.send_json(public_state(c, current_player(self, c)))
@@ -2175,6 +2508,18 @@ class Handler(BaseHTTPRequestHandler):
                     result = public_state(c, player)
                 elif path == "/api/chat":
                     result = post_chat(c, body.get("text"), player)
+                elif path == "/api/flex":
+                    result = create_flex(c, player, body.get("hand_id"),
+                                         body.get("text"))
+                elif path.startswith("/api/flex/") and path.endswith("/nostr"):
+                    row = _require_post(c, int(path.split("/")[3]))
+                    result = {"ok": True, "published": publish_flex(row),
+                              "relays": len(NOSTR_RELAYS)}
+                elif path.startswith("/api/posts/") and path.endswith("/comments"):
+                    result = add_comment(c, int(path.split("/")[3]),
+                                         body.get("text"), player)
+                elif path.startswith("/api/posts/") and path.endswith("/like"):
+                    result = toggle_like(c, int(path.split("/")[3]), player)
                 elif path == "/api/action":
                     action(c, body.get("action", ""), player)
                     result = public_state(c, player)
@@ -2216,11 +2561,30 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": f"server error: {e}"}, 500)
 
 
+    def do_DELETE(self):
+        path = urlparse(self.path).path
+        if not access_ok(self):
+            return self.send_json({"error": "table access code required", "code_required": True}, 401)
+        try:
+            with LOCK, db() as c:
+                player = current_player(self, c)
+                if path.startswith("/api/comments/"):
+                    result = delete_comment(c, int(path.rsplit("/", 1)[1]), player)
+                else:
+                    return self.send_json({"error": "not found"}, 404)
+                c.commit()
+            self.send_json(result)
+        except ValueError as e:
+            self.send_json({"error": str(e)}, 400)
+        except Exception as e:
+            self.send_json({"error": f"server error: {e}"}, 500)
+
+
 def main():
     init_db()
     load_game()
     server = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
-    print(f"21 Sats Blackjack v3 listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
+    print(f"21 Sats Blackjack v4 listening on {PORT} (mock_lnbits={MOCK_LNBITS})", flush=True)
     server.serve_forever()
 
 

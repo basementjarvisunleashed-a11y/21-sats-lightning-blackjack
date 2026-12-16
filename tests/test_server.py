@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration tests for 21 Sats Blackjack v3 (mock LNbits)."""
+"""Integration tests for 21 Sats Blackjack v4 (mock LNbits)."""
 import json
 import os
 import random
@@ -252,7 +252,7 @@ class BlackjackV2Test(unittest.TestCase):
         _, ph = api("/api/history", token=p2)
         self.assertEqual(gh["hands"][0]["net"], guest_seat["net"])
         self.assertEqual(ph["hands"][0]["net"], p2_seat["net"])
-        self.assertEqual(s["version"], 3)
+        self.assertEqual(s["version"], 4)
 
     def test_v3_seat_limit(self):
         api("/api/faucet", {})
@@ -306,6 +306,89 @@ class BlackjackV2Test(unittest.TestCase):
                     "biggest_win"):
             self.assertIn(key, row)
         self.assertLessEqual(len(lb["leaderboard"]), 20)
+
+
+    def test_v4_flex_comments_likes_standings(self):
+        # health/state version + social config
+        _, h = api("/api/health")
+        self.assertEqual(h["version"], 4)
+        _, st = api("/api/state")
+        self.assertEqual(st["version"], 4)
+        self.assertIn("table_name", st["social"])
+        self.assertTrue(st["social"]["x_handle"].startswith("@"))
+        # settle a hand, flex it
+        s = self.play_hand(bet=100)
+        hand_id = s["seats"][0]["hand_id"]
+        self.assertTrue(hand_id)
+        status, r = api("/api/flex", {"hand_id": hand_id})
+        self.assertEqual(status, 200, r)
+        self.assertTrue(r["created"])
+        post = r["post"]
+        self.assertIn("#21sats", post["text"])
+        self.assertIn("play sats", post["text"])  # honest currency label
+        self.assertTrue(post["x_share_url"].startswith(
+            "https://twitter.com/intent/tweet?text="))
+        self.assertNotIn(" ", post["x_share_url"])  # url-encoded
+        self.assertIn("%23", post["x_share_url"])  # encoded hashtag
+        # idempotent
+        status, r2 = api("/api/flex", {"hand_id": hand_id})
+        self.assertEqual(status, 200)
+        self.assertFalse(r2["created"])
+        self.assertEqual(r2["post"]["id"], post["id"])
+        # ownership: bogus hand + other player's hand rejected
+        status, _ = api("/api/flex", {"hand_id": 99999999})
+        self.assertEqual(status, 400)
+        # feed
+        status, feed = api("/api/posts?limit=10")
+        self.assertEqual(status, 200)
+        self.assertTrue(any(p["id"] == post["id"] for p in feed["posts"]))
+        # card.svg
+        req = urllib.request.Request(BASE + post["card_url"])
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            self.assertIn("image/svg+xml", resp.headers["Content-Type"])
+            svg = resp.read().decode()
+        self.assertIn('width="1200"', svg)
+        self.assertIn("@basementjarvisu", svg)
+        # like toggle
+        status, like = api(f"/api/posts/{post['id']}/like", {})
+        self.assertEqual(status, 200, like)
+        self.assertTrue(like["liked"])
+        self.assertGreaterEqual(like["likes"], 1)
+        status, like = api(f"/api/posts/{post['id']}/like", {})
+        self.assertFalse(like["liked"])
+        # comments CRUD + validation
+        for bad in ("", "   ", "x" * 281):
+            status, _ = api(f"/api/posts/{post['id']}/comments", {"text": bad})
+            self.assertEqual(status, 400)
+        status, cm = api(f"/api/posts/{post['id']}/comments",
+                         {"text": "nice flex <script>alert(1)</script>"})
+        self.assertEqual(status, 200, cm)
+        cid = cm["comment"]["id"]
+        status, lst = api(f"/api/posts/{post['id']}/comments")
+        self.assertTrue(any(c["id"] == cid for c in lst["comments"]))
+        req = urllib.request.Request(BASE + f"/api/comments/{cid}", method="DELETE")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            self.assertEqual(resp.status, 200)
+        status, lst = api(f"/api/posts/{post['id']}/comments")
+        self.assertFalse(any(c["id"] == cid for c in lst["comments"]))
+        status, _ = api("/api/posts/99999999/comments", {"text": "hi"})
+        self.assertEqual(status, 400)
+        # standings + leaderboard alias
+        for window in ("all", "week", "day"):
+            status, r = api(f"/api/standings?window={window}&currency=play")
+            self.assertEqual(status, 200, r)
+            self.assertEqual(r["points_formula"], "points = net + wins*21")
+            for row in r["standings"]:
+                self.assertEqual(row["points"], row["net"] + row["wins"] * 21)
+                self.assertIn("current_streak", row)
+                self.assertIn("win_rate", row)
+            ranks = [row["rank"] for row in r["standings"]]
+            self.assertEqual(ranks, sorted(ranks))
+        status, _ = api("/api/standings?window=month")
+        self.assertEqual(status, 400)
+        status, lb = api("/api/leaderboard")
+        self.assertEqual(status, 200)
+        self.assertIn("leaderboard", lb)
 
     def test_v3_ecash_cashu_and_fedimint_http(self):
         # fresh player so real balance starts at 0 regardless of test order
@@ -591,6 +674,94 @@ class EcashUnitTest(unittest.TestCase):
         finally:
             (sv.CASHU_MOCK, sv.CASHU_MINT_URL,
              sv.FEDIMINT_MOCK, sv.FEDIMINT_GATEWAY_URL) = saved
+
+
+class SocialUnitTest(unittest.TestCase):
+    """Flex/standings unit tests against a temp DB (imported server)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(SERVER_PY.parent))
+        import server as sv
+        cls.sv = sv
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.saved_dir = sv.DATA_DIR
+        sv.DATA_DIR = Path(cls.tmp.name)
+        sv.init_db()
+        now = int(time.time())
+        with sv.db() as c:
+            # alice: W W L (streak -1) play; bob: one real win long ago
+            rows = [
+                ("alice", now, "play", 100, 150, "BLACKJACK"),
+                ("alice", now, "play", 100, 100, "win"),
+                ("alice", now, "play", 100, -100, "lose"),
+                ("bob", now - 40 * 86400, "real", 100, 500, "win"),
+            ]
+            cls.hand_ids = {}
+            for player, ts, cur, bet, net, result in rows:
+                detail = json.dumps({"dealer": [], "hands": [
+                    {"cards": [], "bet": bet, "result": result}],
+                    "side_results": {"pairs": {"stake": 21, "result": "perfect pair",
+                                               "odds": 25, "payout": 546}}})
+                cur2 = c.execute(
+                    "INSERT INTO hands (ts,currency,bet,net,detail,player) VALUES (?,?,?,?,?,?)",
+                    (ts, cur, bet, net, detail, player))
+                cls.hand_ids.setdefault(player, []).append(cur2.lastrowid)
+            c.commit()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.sv.DATA_DIR = cls.saved_dir
+        cls.tmp.cleanup()
+
+    def test_flex_ownership_and_text(self):
+        sv = self.sv
+        with sv.db() as c:
+            with self.assertRaisesRegex(ValueError, "only flex your own"):
+                sv.create_flex(c, "bob", self.hand_ids["alice"][0])
+            with self.assertRaisesRegex(ValueError, "no settled hand"):
+                sv.create_flex(c, "nobody")
+            r = sv.create_flex(c, "alice", self.hand_ids["alice"][0],
+                               text="<b>gg</b>")
+            c.commit()
+            self.assertIn("perfect pair +546", r["post"]["text"])
+            self.assertIn("BLACKJACK", r["post"]["text"])
+            # card escapes user text / table name safely
+            svg = sv.flex_card_svg(c, r["post"]["id"])
+            self.assertIn("+150", svg)
+            self.assertNotIn("<b>gg</b>", svg)
+
+    def test_comment_rate_limit(self):
+        sv = self.sv
+        with sv.db() as c:
+            post_id = sv.create_flex(c, "alice", self.hand_ids["alice"][1])["post"]["id"]
+            sv._COMMENT_TIMES.pop("spammer", None)
+            for i in range(10):
+                sv.add_comment(c, post_id, f"c{i}", player="spammer")
+            with self.assertRaisesRegex(ValueError, "rate limit"):
+                sv.add_comment(c, post_id, "one too many", player="spammer")
+            c.commit()
+
+    def test_standings_windows_currency_streak(self):
+        sv = self.sv
+        with sv.db() as c:
+            r = sv.standings(c, "all", "play", player="alice")
+            top = r["standings"][0]
+            self.assertEqual(top["rank"], 1)
+            self.assertTrue(top["you"])
+            self.assertEqual(top["hands"], 3)
+            self.assertEqual(top["wins"], 2)
+            self.assertEqual(top["net"], 150)
+            self.assertEqual(top["points"], 150 + 42)
+            self.assertEqual(top["current_streak"], -1)
+            self.assertEqual(top["blackjacks"], 1)
+            self.assertEqual(top["biggest_win"], 150)
+            # bob's real win is 40 days old: all shows it, week hides it
+            self.assertEqual(len(sv.standings(c, "all", "real")["standings"]), 1)
+            self.assertEqual(len(sv.standings(c, "week", "real")["standings"]), 0)
+            self.assertEqual(len(sv.standings(c, "day", "play")["standings"]), 1)
+            with self.assertRaises(ValueError):
+                sv.standings(c, "year", "play")
 
 
 if __name__ == "__main__":

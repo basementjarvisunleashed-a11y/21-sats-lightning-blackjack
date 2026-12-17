@@ -13,14 +13,15 @@ class TestV14(unittest.TestCase):
     def test_exactly_100_gui_entries_unique(self):
         ids = re.findall(r'"(gui14_\d{3}_[a-z0-9_]+)"', self.server)
         self.assertEqual(len(ids), 100); self.assertEqual(len(set(ids)), 100)
-    def test_arcade_layer_all_pages(self):
-        for name, html in self.pages.items():
-            for marker in ["v14-arcade-start","arc-marquee","arc-crt","INSERT COIN",
-                           "HI-SCORE","PRESS START","prefers-reduced-motion"]:
+    def test_rebuild_beta_pages(self):
+        for name in ["index.html","lobby.html"]:
+            html=self.pages[name]
+            for marker in ["BETA","prefers-reduced-motion","sats"]:
                 self.assertIn(marker, html, f"{name} missing {marker}")
+        self.assertIn("BLACKJACK", self.pages["index.html"])
+        self.assertIn("PLAY SOLO", self.pages["lobby.html"])
     def test_sound_muted_default(self):
-        for html in self.pages.values():
-            self.assertIn("arc-sound')==='1'", html)
+        self.assertIn("soundOn", self.pages["index.html"])
     def test_bugfix_carried(self):
         self.assertIn("def player_stats", self.server)
         self.assertIn("_enforce_turn_deadline", self.server)

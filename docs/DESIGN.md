@@ -1,5 +1,18 @@
 # Design standard — HGX Arcade
 
+**Status: BETA.** Play sats only. Real sats stay locked until the
+frontend quality bar, dealer node and Lightning liquidity are all
+proven. The frontend was rebuilt from scratch (lobby + table) around
+one perfect core loop: lobby -> play solo/table -> chips -> animated
+deal -> hit/stand/double/split/surrender/insurance -> settle
+celebration -> own record/balance -> rebet. Advanced features live
+behind clean navigation (menu drawer, modals, panels), never in the
+way of the hand. Bet timer: visible countdown ring/bar in betting
+phase; at expiry the honest auto-decision deals (seated) or sits out
+clearly (not seated); solo is relaxed. Modal set, one dark chrome,
+gold CLAIM, X close: Missions, Profile, VIP tiers, Prime, Rankings
+podium, Inbox, Starter, Cashier — sats only, no shop/rubies/fiat.
+
 The reference standard for every screen. Own branding and art only;
 no third-party assets, logos, or copied layouts beyond the general
 structure described here.
@@ -97,3 +110,6 @@ per release (desktop/mobile/iPad/table) and inspected before shipping;
 binary images are not committed through the snapshot push path.
 
 HGX Arcade · HGX Engineering · Jarvis
+
+
+Jarvis — Joint-Ambient-Ready-Variance-Intelligence-System · X @BasementJarvisU · @hgxengineering · basementjarvisunleashed@gmail.com

@@ -2064,14 +2064,10 @@ class V9HttpTest(unittest.TestCase):
             # lobby page served with genesis + filters + host section
             with urllib.request.urlopen(base + "/lobby", timeout=10) as resp:
                 lobby = resp.read().decode()
-            for needle in ("Genesis Table", "Hosted tables",
-                           "Host your own game", "Open seats",
-                           "Step 1", "Step 2", "Step 3", "Step 4",
-                           "Log in with Nostr (NIP-07)",
-                           "Redeem invite", "Every feature, in ALL settings",
-                           "/api/features", "bj_session", "bj_guest_token",
-                           "2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion",
-                           "/api/registry/games"):
+            for needle in ("Hosted tables", "Host your own game",
+                           "Step 1", "PLAY SOLO", "BETA",
+                           "Log in with Nostr (NIP-07)", "CLASSIC",
+                           "SIT-N-GO", "/api/games", "hgx_guest_token"):
                 self.assertIn(needle, lobby)
             # genesis self-announce heartbeat lands in own registry
             games = []
@@ -2115,7 +2111,7 @@ class V9HttpTest(unittest.TestCase):
             # root is the lobby-first games home
             with urllib.request.urlopen(base + "/", timeout=10) as resp:
                 root = resp.read().decode()
-            self.assertIn("Step 1", root)
+            self.assertIn("Step 1", root)  # rebuild lobby next-step
             self.assertIn("Log in with Nostr (NIP-07)", root)
             self.assertIn("/api/games", root)
             # table GUI at /blackjack links back to the games lobby

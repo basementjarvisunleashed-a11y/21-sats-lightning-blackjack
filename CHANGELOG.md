@@ -1,5 +1,12 @@
 # Changelog
 
+## Frontend rebuild (BETA) — lobby + table from scratch
+
+- Steam-style library lobby, championship mode cards, blue oval felt table; core loop first, widgets/modals behind clean navigation.
+- Bet timer ring/bar with honest auto-decision; seat selection spots; dealer speech bubble; BLACKJACK/bust/push celebrations, coin rain, quick chat.
+- Missions/Profile/VIP/Prime/Rankings/Inbox/Starter/Cashier modals, one dark chrome. Sats only.
+- **BETA labelled in UI and docs; real sats gated.**
+
 ## v14.1.0 — 2026-12-16 (simple lobby + widgets, health version 14)
 
 Proper lobby setup, much simpler, user-friendly above all: one hero

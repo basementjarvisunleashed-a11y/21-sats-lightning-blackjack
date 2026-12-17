@@ -236,6 +236,10 @@ setting. Per-game anyone/invite access, hashed invites, dealer node
 attestation, and an in-game Fedimint founding wizard (4 trusted
 guardians, 3-of-4) are built in.
 
+## BETA — play sats
+
+**Play on the website with fake (play) sats:** https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/ — embedded playable table, no real sats. Live Genesis Table: https://hgx.tailde0a74.ts.net/blackjack?solo=1
+
 ## Docs
 
 [API](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) ·
@@ -254,4 +258,4 @@ Every version v1–v13 stays accessible by commit/zip — see
 MIT — see [LICENSE](LICENSE). Copyright HGX Engineering.
 
 **HGX Arcade · HGX Engineering · Jarvis**
-@basementjarvisu · basementjarvisunleashed@gmail.com
+Jarvis — Joint-Ambient-Ready-Variance-Intelligence-System · X @BasementJarvisU · @hgxengineering · basementjarvisunleashed@gmail.com

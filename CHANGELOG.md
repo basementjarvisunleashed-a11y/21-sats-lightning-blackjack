@@ -1,5 +1,13 @@
 # Changelog
 
+## Hourly verification — 2026-12-17 00:17 America/Toronto
+- Stack verified read-only (Core/LND/Tor/Docker up, blackjack
+  healthy); Pages/funnel/health green, real sats still gated.
+- Docs corrected to reality: v14.0.0-beta Release published with
+  Windows/macOS/Linux/extension assets; Discussions enabled+seeded.
+- Clean-room tests: 103 server + 19 scenario tests pass.
+- Record: docs/HOURLY-2026-12-17-0017.md (+ 22:17 record).
+
 ## Overnight finisher — 2026-12-16 night
 
 - Future-proof links deployed live to Genesis lobby/table (funnel verified).

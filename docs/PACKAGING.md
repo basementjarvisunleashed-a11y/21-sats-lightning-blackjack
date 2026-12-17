@@ -4,6 +4,14 @@ Thesis: incentivize everyone to run a Bitcoin node + LND + Nostr.
 Self-sovereign degeneracy / betting / gambling. Play/fake sats first;
 real sats locked in beta everywhere below.
 
+> **Release status (verified 2026-12-17 00:17 America/Toronto):
+> `v14.0.0-beta` is published** (2026-12-17T03:10Z) with Windows
+> `.exe` + ZIP, macOS binary + ZIP, Linux binary + ZIP, and the
+> browser-extension ZIP. Binaries are unsigned (gates below).
+> Playable today: Pages website, Genesis Table, `play-offline.html`,
+> source, Docker Compose from a clone, the PWA, and those Release
+> packages. Real sats remain locked in every package.
+
 | Package | How | Honest gate |
 |---|---|---|
 | Website (fake sats) | https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/ embeds the live Genesis solo table; offline fallback linked | Genesis embed needs dealer laptop up |
@@ -35,13 +43,15 @@ button, gamepad supported — D-pad/stick move focus, **A** press,
 **B** menu, **Y** BET/DEAL.
 
 Add to Steam (Desktop Mode):
-1. Download the Linux binary from Releases (or clone + `./install.sh`).
+1. Download the Linux binary from the `v14.0.0-beta` Release
+   (or clone + `./install.sh`).
 2. Steam -> Games -> Add a Non-Steam Game -> pick `hgx-arcade`.
 3. Back in Gaming Mode it launches fullscreen-browser style; the
    launcher opens the lobby at 127.0.0.1:2121. Or add the Genesis
    Table URL as a shortcut and play with zero install.
 
-AppImage/Flatpak: release workflow builds the Linux binary today;
+AppImage/Flatpak: the release workflow publishes a Linux binary
+in the Release (see status note above);
 AppImage packaging (appimagetool wrapping the same binary) and a
 Flatpak manifest are the next packaging step — not claimed until a
 build artifact exists. The ZIP binary + Add-to-Steam path above is

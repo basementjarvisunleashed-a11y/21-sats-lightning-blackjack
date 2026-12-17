@@ -3,12 +3,11 @@
 Community home for 21 Sats Lightning Blackjack / HGX Arcade.
 Repo: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack
 
-## Enable step (repo owner, one time)
+## Status (verified 2026-12-17 00:17 America/Toronto)
 
-Settings → General → Features → check **Discussions** → Set up discussions.
-Then create/pin the seed posts below in their categories. (The Muse GitHub
-integration cannot toggle repo settings or post discussions; a signed-in
-browser session does it in about two minutes.)
+Discussions are enabled on the repo and the seed posts below are live
+on the Discussions tab (Announcements / Q&A / Ideas / Show and tell).
+This file remains the canonical seed text for re-posting or for a fork.
 
 ## Categories
 

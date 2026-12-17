@@ -46,3 +46,14 @@ AppImage packaging (appimagetool wrapping the same binary) and a
 Flatpak manifest are the next packaging step — not claimed until a
 build artifact exists. The ZIP binary + Add-to-Steam path above is
 the honest Deck route tonight.
+
+## Controllers
+
+Gamepad API standard mapping, auto-detected with on-screen prompts:
+Xbox (A/B/Y, LT/RT), PlayStation DualShock/DualSense (✕/○/△, L2/R2),
+Switch Pro/Joy-Con (A/B/X, ZL/ZR), Logitech (A/B/Y, LT/RT), Steam Deck.
+D-pad/left stick navigate, confirm presses the focused pill, back
+opens/closes the menu, top button = BET/DEAL, triggers adjust the bet
+by 100 sats (shoulders by 21). Connect via Bluetooth/USB, press any
+button; a prompt bar shows your controller's buttons. Touch/mouse/
+keyboard always work too.

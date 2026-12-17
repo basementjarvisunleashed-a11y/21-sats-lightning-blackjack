@@ -367,16 +367,32 @@ if(location.hash==='#controls')setTimeout(()=>showPanel('controls'),600);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){drawer(false);document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'))}});
 </script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 <script>
-/* Steam Deck / gamepad: D-pad + left stick move focus, A clicks,
-   B opens/closes menu, Y = BET/DEAL primary. Touch already works:
-   every control is a big pill button. */
-(function(){let last=0,prev=[];
+/* Controllers (Gamepad API standard mapping): Xbox, PlayStation,
+   Switch Pro/Joy-Con, Logitech, Steam Deck. D-pad/stick navigate,
+   confirm/back per family prompts, triggers adjust bet. */
+(function(){
+function family(id){id=(id||'').toLowerCase();
+ if(/xbox|045e/.test(id))return{name:'Xbox',ok:'A',back:'B',bet:'Y',lt:'LT',rt:'RT'};
+ if(/playstation|dualshock|dualsense|054c/.test(id))return{name:'PlayStation',ok:'✕',back:'○',bet:'△',lt:'L2',rt:'R2'};
+ if(/nintendo|switch|joy-?con|057e/.test(id))return{name:'Switch',ok:'A',back:'B',bet:'X',lt:'ZL',rt:'ZR'};
+ if(/logitech|046d/.test(id))return{name:'Logitech',ok:'A',back:'B',bet:'Y',lt:'LT',rt:'RT'};
+ if(/steam|deck|28de/.test(id))return{name:'Steam Deck',ok:'A',back:'B',bet:'Y',lt:'L2',rt:'R2'};
+ return{name:'Gamepad',ok:'A',back:'B',bet:'Y',lt:'LT',rt:'RT'}}
+window.__hgxPadFamily=family;
+let bar=null,last=0,prev=[];
+function prompts(f){if(!bar){bar=document.createElement('div');
+ bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:45;background:#0b1220dd;border:1px solid #f5c54266;border-radius:999px;padding:8px 16px;font-weight:800;font-size:14px;white-space:nowrap';
+ document.body.appendChild(bar)}
+ bar.textContent='🎮 '+f.name+': D-pad move · '+f.ok+' press · '+f.back+' menu · '+f.bet+' BET/DEAL · '+f.lt+'/'+f.rt+' bet −/+'}
 function btns(){return [...document.querySelectorAll('button')].filter(e=>e.offsetParent!==null&&!e.disabled)}
 function move(d){const b=btns();if(!b.length)return;let i=b.indexOf(document.activeElement);
  i=i<0?0:(i+d+b.length)%b.length;b[i].focus();b[i].scrollIntoView({block:'nearest'})}
 function primary(){const b=btns().find(e=>/BET|DEAL|PLAY/.test(e.innerText));if(b)b.click()}
+window.addEventListener('gamepadconnected',e=>{prompts(family(e.gamepad.id));toast('Controller connected: '+family(e.gamepad.id).name)});
+window.addEventListener('gamepaddisconnected',()=>{if(bar)bar.remove(),bar=null});
 setInterval(()=>{const g=navigator.getGamepads&&[...navigator.getGamepads()].find(Boolean);if(!g)return;
- const now=Date.now(),p=g.buttons.map(b=>b.pressed);
+ if(!bar)prompts(family(g.id));
+ const now=Date.now(),p=g.buttons.map(b=>b.pressed||b.value>0.5);
  const hit=i=>p[i]&&!prev[i];
  if(now-last>180){
   if(p[14]||g.axes[0]<-0.6){move(-1);last=now}
@@ -386,5 +402,9 @@ setInterval(()=>{const g=navigator.getGamepads&&[...navigator.getGamepads()].fin
  if(hit(0)&&document.activeElement&&document.activeElement.tagName==='BUTTON')document.activeElement.click();
  if(hit(1)){const d=document.getElementById('drawer');if(d)drawer(!d.classList.contains('open'))}
  if(hit(3))primary();
+ if(hit(6)){bet=Math.max(21,bet-100);render()}
+ if(hit(7)){bet=Math.min(21000,bet+100);render()}
+ if(hit(4)){bet=Math.max(21,bet-21);render()}
+ if(hit(5)){bet=Math.min(21000,bet+21);render()}
  prev=p},90)})();
 </script></body></html>

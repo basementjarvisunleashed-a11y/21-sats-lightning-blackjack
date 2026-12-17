@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>21 Sats Blackjack — BETA</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2746%27 fill=%27%23f5c542%27/%3E%3Ctext x=%2750%27 y=%2766%27 font-size=%2744%27 font-weight=%27900%27 text-anchor=%27middle%27%3E21%3C/text%3E%3C/svg%3E"><meta name="theme-color" content="#062a5e">
+<title>21 Sats Blackjack — BETA</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2746%27 fill=%27%23f5c542%27/%3E%3Ctext x=%2750%27 y=%2766%27 font-size=%2744%27 font-weight=%27900%27 text-anchor=%27middle%27%3E21%3C/text%3E%3C/svg%3E"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="HGX Arcade"><meta name="theme-color" content="#062a5e">
 <style>
 *{box-sizing:border-box;margin:0}body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1000px 560px at 50% -10%,#1d3a5f,#081120 65%);color:#eef4fc;min-height:100vh;overflow-x:hidden}
 button{font:inherit;cursor:pointer;border:0}a{color:#7cc4ff}
@@ -364,4 +364,4 @@ setMode(mode);load();setInterval(()=>{if(!busy)load()},4000);
 if(location.hash==='#cashier')setTimeout(()=>showPanel('cashier'),600);
 if(location.hash==='#controls')setTimeout(()=>showPanel('controls'),600);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){drawer(false);document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'))}});
-</script></body></html>
+</script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script></body></html>

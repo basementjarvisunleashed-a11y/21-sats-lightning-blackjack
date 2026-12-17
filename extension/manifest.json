@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "HGX Arcade — 21 Sats Blackjack",
+  "version": "14.0.0",
+  "description": "Self-sovereign degeneracy: Bitcoin blackjack, play sats, your node, your keys. Opens the Genesis Table / your own table.",
+  "action": {"default_popup": "popup.html", "default_title": "HGX Arcade"},
+  "icons": {"128": "icon.svg"}
+}

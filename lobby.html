@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>HGX Arcade — Lobby (BETA)</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2746%27 fill=%27%23f5c542%27/%3E%3Ctext x=%2750%27 y=%2766%27 font-size=%2744%27 font-weight=%27900%27 text-anchor=%27middle%27%3E21%3C/text%3E%3C/svg%3E"><meta name="theme-color" content="#0b1220">
+<title>HGX Arcade — Lobby (BETA)</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2746%27 fill=%27%23f5c542%27/%3E%3Ctext x=%2750%27 y=%2766%27 font-size=%2744%27 font-weight=%27900%27 text-anchor=%27middle%27%3E21%3C/text%3E%3C/svg%3E"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="HGX Arcade"><meta name="theme-color" content="#0b1220">
 <style>
 *{box-sizing:border-box;margin:0}body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 600px at 70% -10%,#1d3a5f,#0b1220 60%);color:#e8eef7;min-height:100vh}
 a{color:#7cc4ff}button{font:inherit;cursor:pointer;border:0}.wrap{max-width:1280px;margin:auto;padding:0 16px 120px}
@@ -170,4 +170,4 @@ $('activity').innerHTML=(h.hands||[]).slice(0,5).map(x=>`<div class="row"><span>
 }catch(e){$('next').innerHTML='Could not reach the table computer. <button class="btn" onclick="load()">Try again</button> Nothing is lost.'}}
 load();setInterval(load,15000);
 fetch('/api/audit').then(r=>r.json()).then(a=>{document.getElementById('auditbox').textContent=a.badge+' · up '+Math.floor(a.uptime_s/60)+' min'}).catch(()=>{});
-</script></body></html>
+</script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script></body></html>

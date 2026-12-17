@@ -47,6 +47,7 @@ import qr as qr_lib
 import sovereign as sovereign_lib
 import rail16 as rail16_lib
 import bitcoin17 as bitcoin17_lib
+import counting18 as counting18_lib
 
 PORT = int(os.environ.get("PORT", "2121"))
 BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")
@@ -161,7 +162,7 @@ BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
 # v15 sovereign update (2026-12-17): 100 self-sovereign features,
 # 79 live / 21 roadmap (docs/FEATURES-100-SOVEREIGN.md). Health
 # version reports 15; API contract stays 14 (additive /api/sovereign/*).
-VERSION = 17  # v17 Bitcoin-only update, additive /api/bitcoin17/*
+VERSION = 18  # v18 counting + prediction engine, additive /api/count18/*
 API_VERSION = 14  # stable API contract version (docs/PLATFORM.md)
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
@@ -9306,6 +9307,16 @@ FEATURE_REGISTRY = [
     ("btc17_node","bitcoin-v17","Own Core+LND node gate","/api/bitcoin17"),
     ("btc17_open_source","bitcoin-v17","MIT open source for life charter","/api/bitcoin17"),
     ("btc17_futureproof","bitcoin-v17","Quantum/timelock future-proof roadmap","/api/bitcoin17"),
+    ("count18_engine","counting-v18","Card counting + next-card prediction engine (exact composition math)","/api/count18"),
+    ("count18_systems","counting-v18","Hi-Lo / KO / Omega II / Wong Halves running+true counts","/api/count18/analyze"),
+    ("count18_predict","counting-v18","Exact next-card rank/suit/class probabilities","/api/count18/predict"),
+    ("count18_dealer","counting-v18","Exact dealer final-total distribution recursion","/api/count18/dealer"),
+    ("count18_ev","counting-v18","Exact stand/hit/double EV over remaining composition","/api/count18/ev"),
+    ("count18_insurance","counting-v18","Exact insurance EV vs 1/3 break-even","/api/count18/insurance"),
+    ("count18_deviations","counting-v18","Illustrious 18 + Fab Four deviation indices","/api/count18/deviations"),
+    ("count18_kelly","counting-v18","Kelly bet ramp from true count (assumptions stated)","/api/count18/ramp"),
+    ("count18_calibration","counting-v18","Brier/log-loss prediction calibration scoring","/api/count18/calibrate"),
+    ("count18_training","counting-v18","Counting training drills + shoe-tracking tape","/api/count18/train"),
     # --- end v14 GUI-100 ---
     # --- v14.1 simple lobby + widgets (plain words, user-friendly) ---
     ("lobby_simple_hero", "lobby-v14.1", "Simple lobby front door: one hero, PLAY SOLO / PLAY TABLE", "lobby"),
@@ -9447,6 +9458,29 @@ class Handler(BaseHTTPRequestHandler):
                     elif sub=="no-middleman": self.send_json(bitcoin17_lib.no_middleman({k:g(k) in ("1","true") for k in ("own_core","own_lnd","own_keys","own_table","open_source")}))
                     elif sub=="ecosystem": self.send_json(bitcoin17_lib.ecosystem())
                     else: self.send_json({"error":"unknown bitcoin17 endpoint"},404)
+                elif path == "/api/count18":
+                    self.send_json(counting18_lib.features())
+                elif path.startswith("/api/count18/"):
+                    q=parse_qs(urlparse(self.path).query); g=lambda k,d="":q.get(k,[d])[0]
+                    sub=path.rsplit("/",1)[-1]
+                    try:
+                        seen=g("seen"); decks=int(g("decks","6"))
+                        hand=[h for h in g("hand").replace(",", " ").split() if h] or None
+                        up=g("dealer") or None
+                        if sub=="analyze": self.send_json(counting18_lib.analyze(seen,decks,hand,up,int(g("bankroll","210000"))))
+                        elif sub=="counts": self.send_json(counting18_lib.counts(seen,decks))
+                        elif sub=="predict": self.send_json(counting18_lib.predict_next(seen,decks))
+                        elif sub=="dealer": self.send_json(counting18_lib.dealer_distribution(seen,decks,up or "6",g("h17") in ("1","true")))
+                        elif sub=="ev": self.send_json(counting18_lib.ev(seen,decks,tuple(hand or ("10","6")),up or "10"))
+                        elif sub=="insurance": self.send_json(counting18_lib.insurance(seen,decks))
+                        elif sub=="deviations": self.send_json(counting18_lib.deviations(float(g("tc","0")),hand,up))
+                        elif sub=="ramp": self.send_json(counting18_lib.bet_ramp(float(g("tc","0")),int(g("bankroll","210000"))))
+                        elif sub=="calibrate": self.send_json(counting18_lib.self_calibration(int(g("seed","21")),decks,int(g("draws","200"))))
+                        elif sub=="train": self.send_json(counting18_lib.train(int(g("seed","21")),decks,int(g("cards","12"))))
+                        elif sub=="tape": self.send_json(counting18_lib.shoe_history(seen,decks))
+                        else: self.send_json({"error":"unknown count18 endpoint"},404)
+                    except (ValueError,TypeError) as e:
+                        self.send_json({"error":str(e)},400)
                 elif path == "/api/features":
                     with db() as c:
                         result = features_matrix(c)

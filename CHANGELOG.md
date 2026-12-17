@@ -1,5 +1,17 @@
 # Changelog
 
+## v18.0.0-beta — 2026-12-17 (counting + prediction engine, health version 18)
+- Card counting + next-card prediction: `counting18.py` + `/api/count18/*`.
+  Hi-Lo / KO (pivot, key count) / Omega II (ace side count) / Wong Halves
+  running + true counts, penetration, exact remaining composition, exact
+  next-card rank/suit/class probabilities, exact dealer distribution and
+  stand/hit/double EV by composition recursion, exact insurance EV,
+  Illustrious 18 + Fab Four indices, Kelly bet ramp, Brier/log-loss
+  calibration, training drills, shoe-tracking tape. Lobby shoe tracker.
+  Registry 317 -> 327. Docs: COUNTING-PREDICTION-V18.md.
+- Honest math, no magic: exact odds, calibration-scored, best single-rank
+  guess usually under 10%. Real sats gated.
+
 ## Main page: the two hundreds explained — 2026-12-17
 - README front page now prominently explains both feature hundreds
   with category tables, examples and links:

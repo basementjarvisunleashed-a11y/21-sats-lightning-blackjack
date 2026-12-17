@@ -46,3 +46,5 @@ Repo root: [CHANGELOG](../CHANGELOG.md) ·
 
 HGX Arcade · HGX Engineering · Jarvis ·
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+- [COUNTING-PREDICTION-V18.md](COUNTING-PREDICTION-V18.md) — v18 counting + prediction engine (exact composition math)

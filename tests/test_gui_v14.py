@@ -8,8 +8,8 @@ class TestV14(unittest.TestCase):
         cls.server = (ROOT/"server.py").read_text()
         cls.pages = {n:(ROOT/n).read_text() for n in
                      ["index.html","lobby.html","website/index.html"]}
-    def test_version14(self):
-        self.assertIn("VERSION = 16", self.server)
+    def test_version18(self):
+        self.assertIn("VERSION = 18", self.server)
     def test_exactly_100_gui_entries_unique(self):
         ids = re.findall(r'"(gui14_\d{3}_[a-z0-9_]+)"', self.server)
         self.assertEqual(len(ids), 100); self.assertEqual(len(set(ids)), 100)

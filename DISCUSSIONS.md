@@ -106,3 +106,12 @@ Docs: docs/FEATURES-100-BITCOIN-ONLY.md · API /api/bitcoin17
 Roadmap is labelled, never claimed live. Registry 317, health
 version 17, real sats gated, play/fake sats now. Self-sovereign
 degeneracy: run your node + LND + Nostr, the house is you.
+
+
+## Seed post: v18 counting + prediction engine announcement
+Title: v18.0.0-beta — counting + prediction engine: exact next-card odds, 327 registry
+Body: Hi-Lo/KO/Omega II/Wong Halves, true count, penetration, exact
+next-card probabilities, exact dealer distribution + EV, Illustrious 18,
+Kelly ramp, calibration scoring, training drills, lobby shoe tracker.
+Honest math, no magic. Docs: docs/COUNTING-PREDICTION-V18.md.
+Health version 18, registry 327, real sats gated, play sats now.

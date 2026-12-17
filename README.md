@@ -17,15 +17,18 @@ the dealer's own laptop / local setup, next to their own Bitcoin Core
 + LND. Bitcoin only, sats only, MIT, transparent website + git, every
 version accessible.
 
-![status](https://img.shields.io/badge/status-v17%20bitcoin--only-beta-brightgreen)
+![status](https://img.shields.io/badge/status-v18%20counting--prediction-beta-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
-![features](https://img.shields.io/badge/features-317%20live-f7931a)
+![features](https://img.shields.io/badge/features-327%20live-f7931a)
 
-> **Status 2026-12-17: v17 Bitcoin-only update live** on Genesis
-> Table, GitHub and Pages — health version 17, registry 317.
+> **Status 2026-12-17: v18 counting + prediction engine live** on
+> Genesis Table, GitHub and Pages — health version 18, registry 327.
+> Hi-Lo/KO/Omega II/Wong Halves, exact next-card odds, exact dealer
+> distribution + EV, Illustrious 18, Kelly ramp, calibration scoring:
+> [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.md).
 > Two feature hundreds define this game:
 > **[100 self-sovereign features (v15): 79 live / 21 roadmap](#100-self-sovereign-features-v15)**
 > and **[100 Bitcoin-only features (v17): 85 live / 15 roadmap](#100-bitcoin-only-features-v17)**.
@@ -38,6 +41,7 @@ version accessible.
 - [Run it yourself (60 seconds)](#run-it-yourself-60-seconds)
 - [100 self-sovereign features (v15)](#100-self-sovereign-features-v15)
 - [100 Bitcoin-only features (v17)](#100-bitcoin-only-features-v17)
+- [v18: counting + prediction engine](#v18-counting--prediction-engine)
 - [v14: 90s arcade × modern app](#v14-90s-arcade--modern-app)
 - [The platform (v11)](#the-platform-v11)
 - [Discussions](#discussions)
@@ -127,6 +131,21 @@ treasury, BOLT12, PSBT/hardware signer, DLC settlement, reproducible
 + signed releases, CoinJoin/silent payments, Miniscript/Ark/RGB/
 BitVM/covenants, pruned/satellite/mesh paths, gitleaks CI.
 
+## v18: counting + prediction engine
+
+Actively guess the next card — with exact math, not magic. Four counting
+systems (Hi-Lo, KO with pivot/key count, Omega II with ace side count,
+Wong Halves), running + true count, penetration, exact remaining
+composition, exact next-card rank/suit/class probabilities, exact dealer
+final-total distribution and stand/hit/double EV by recursion over the
+remaining shoe, exact insurance EV, Illustrious 18 + Fab Four deviation
+indices, Kelly bet ramp, Brier/log-loss calibration scoring, training
+drills and a shoe-tracking tape. Lobby shoe tracker included.
+Full write-up: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.md)
+· API: `/api/count18/analyze?seen=2s,3h,4d,5c,6s&hand=10,6&dealer=10`.
+Honest limit: the best single-rank guess is usually under 10% — counting
+shifts odds at the margins, it does not see the future.
+
 ## 100 Bitcoin-only features (v17)
 
 **Why:** make this the only blackjack game that is truly only
@@ -157,7 +176,7 @@ silent payments, Miniscript, covenant vaults, BitVM,
 satellite/mesh, post-quantum migration triggers, prediction-market
 scale.
 
-Registry 317 (`GET /api/features`), health version 17. Real sats
+Registry 327 (`GET /api/features`), health version 18. Real sats
 remain gated until LND funding + proof cycle; play/fake sats now.
 
 ## v14: 90s arcade × modern app
@@ -283,8 +302,8 @@ honest gates, local/world).
     timer, dealer-funded promo pool with a hash-chained public ledger
     (claims pay only while the pool covers them — no fake money).
 
-Registry then: 172 live features. Current registry: **317 live features**
-(`GET /api/features`), health version **17** (v17 Bitcoin-only; v15 sovereign + v16 rail carried).
+Registry then: 172 live features. Current registry: **327 live features**
+(`GET /api/features`), health version **18** (v18 counting/prediction; v15 sovereign + v16 rail + v17 Bitcoin-only carried).
 
 ## Money rails
 
@@ -370,7 +389,7 @@ Open source (MIT) in every format — full matrix and honest gates in
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Support](SUPPORT.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
-Every version v1–v17 stays accessible by commit/zip — see
+Every version v1–v18 stays accessible by commit/zip — see
 [docs/VERSIONS.md](docs/VERSIONS.md). History is append-only.
 
 ## License

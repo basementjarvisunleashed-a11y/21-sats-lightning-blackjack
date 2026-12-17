@@ -9,5 +9,5 @@ else
   echo "Docker not found - running with python3 directly"
   ALLOW_REAL_SATS=0 DATA_DIR=./data python3 server.py &
 fi
-echo "HGX Arcade lobby: http://localhost:2121  (fake sats, BETA)"
+echo "HGX Arcade lobby: http://localhost:2121  (play sats, v18.0)"
 echo "Quality score:    http://localhost:2121/api/audit"

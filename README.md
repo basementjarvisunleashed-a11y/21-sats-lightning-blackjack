@@ -23,7 +23,7 @@ version accessible.
 prediction model runs at all times: a real-time **heat map** showing the
 % chance of everything about to happen — next card by rank/suit/class,
 dealer bust, blackjack, insurance, stand/hit/double EV for every total
-against every upcard, side-bet and rail-bet probabilities. Four counting
+against every upcard, side-bet and rail-bet probabilities. Seven counting
 systems (Hi-Lo, KO, Omega II, Hi-Opt II, Zen, Mentor, Wong Halves), exact remaining-composition
 math, Illustrious 18 deviations, Kelly sizing, calibration scoring.
 Viewers, guests, players and bettors always know the odds — exact odds,
@@ -33,14 +33,14 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 5 seconds.
 
 
-![status](https://img.shields.io/badge/status-v18%20counting--prediction-beta-brightgreen)
+![status](https://img.shields.io/badge/status-v18.0.0%20final-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
 ![features](https://img.shields.io/badge/features-330%20live-f7931a)
 
-> **Status 2026-12-17: v18 counting + prediction engine live** on
+> **Status 2026-12-17: v18.0.0 final — counting + prediction engine live** on
 > Genesis Table, GitHub and Pages — health version 18, registry 330.
 > Hi-Lo/KO/Omega II/Wong Halves, exact next-card odds, exact dealer
 > distribution + EV, Illustrious 18, Kelly ramp, calibration scoring:
@@ -49,7 +49,8 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 > Two feature hundreds define this game:
 > **[100 self-sovereign features (v15): 79 live / 21 roadmap](#100-self-sovereign-features-v15)**
 > and **[100 Bitcoin-only features (v17): 79 live / 21 roadmap (audit-corrected)](#100-bitcoin-only-features-v17)**.
-> Real sats locked in beta; play/fake sats everywhere. Core-fix proof:
+> **Final release, no longer beta.** Real sats remain gated until the
+> operator funds LND and passes the proof cycle; play sats everywhere. Core-fix proof:
 > [docs/CORE-FIX-2026-12-16.md](docs/CORE-FIX-2026-12-16.md).
 
 ## Contents
@@ -187,7 +188,7 @@ Live API: `GET /api/bitcoin17` (`/denomination /supply /scale
 | **Scaling** | Grows as Bitcoin grows | stateless spectator rail, federated registries, table sharding by operator, published load targets, health/quality scores, Lightning routing path |
 | **Future-proof** | Ready for what's next | honest quantum roadmap, address hygiene, RGB-refusal policy (Bitcoin only means Bitcoin only), 100-year open-source charter |
 
-**Roadmap (15, labelled not live):** hold-invoice escrow, BOLT12,
+**Roadmap (21, labelled not live):** hold-invoice escrow, BOLT12,
 PSBT/hardware signer, reproducible + signed releases, DLC, Ark,
 silent payments, Miniscript, covenant vaults, BitVM,
 satellite/mesh, post-quantum migration triggers, prediction-market
@@ -374,8 +375,8 @@ Open source (MIT) in every format — full matrix and honest gates in
 - **Packaged builds (published):** GitHub Releases carry Windows
   EXE/ZIP, macOS and Linux binaries, a browser-extension ZIP
   (`extension/`, MV3, load-unpacked) and a Docker/GHCR image —
-  latest [v17.0.0-beta](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases)
-  (v15/v16 also published). Binaries are unsigned
+  latest [v18.0.0](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v18.0.0)
+  (v15–v17 beta releases also published, kept for history). Binaries are unsigned
   (SmartScreen/Gatekeeper warnings) and
   play-sats-only by default. iPhone/iPad/Android: installable PWA
   (no App Store / Play Store build claimed).
@@ -390,7 +391,7 @@ Open source (MIT) in every format — full matrix and honest gates in
   [docs/PACKAGING.md](docs/PACKAGING.md#steam-deck--every-screen)).
   No AppImage/Flatpak yet.
 
-## BETA — play sats
+## v18.0.0 final — play sats now, real sats gated
 
 **Play on the website with fake (play) sats:** https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/ — embedded playable table, no real sats. Live Genesis Table: https://hgx.tailde0a74.ts.net/blackjack?solo=1
 

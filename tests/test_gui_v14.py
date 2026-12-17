@@ -16,7 +16,7 @@ class TestV14(unittest.TestCase):
     def test_rebuild_beta_pages(self):
         for name in ["index.html","lobby.html"]:
             html=self.pages[name]
-            for marker in ["BETA","prefers-reduced-motion","sats"]:
+            for marker in ["v18.0","prefers-reduced-motion","sats"]:
                 self.assertIn(marker, html, f"{name} missing {marker}")
         self.assertIn("BLACKJACK", self.pages["index.html"])
         self.assertIn("PLAY SOLO", self.pages["lobby.html"])

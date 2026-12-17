@@ -98,7 +98,7 @@ Lightning, custody, Nostr, proof, privacy, self-host, community,
 safety, future-proof. Sovereignty ladder Guest -> Builder.
 Docs: docs/FEATURES-100-SOVEREIGN.md · API /api/sovereign
 
-**100 Bitcoin-only features (v17): 85 live / 15 roadmap** —
+**100 Bitcoin-only features (v17): 79 live / 21 roadmap (audit-corrected)** —
 Bitcoin-only, node, Lightning scale, custody, verification, open
 source forever, no middleman, ecosystem, scaling, future-proof.
 Docs: docs/FEATURES-100-BITCOIN-ONLY.md · API /api/bitcoin17
@@ -109,9 +109,20 @@ degeneracy: run your node + LND + Nostr, the house is you.
 
 
 ## Seed post: v18 counting + prediction engine announcement
-Title: v18.0.0-beta — counting + prediction engine: exact next-card odds, 327 registry
+Title: v18.0.0-beta — counting + prediction engine: exact next-card odds, 330 registry
 Body: Hi-Lo/KO/Omega II/Wong Halves, true count, penetration, exact
 next-card probabilities, exact dealer distribution + EV, Illustrious 18,
 Kelly ramp, calibration scoring, training drills, lobby shoe tracker.
 Honest math, no magic. Docs: docs/COUNTING-PREDICTION-V18.md.
-Health version 18, registry 327, real sats gated, play sats now.
+Health version 18, registry 330, real sats gated, play sats now.
+
+## Seed post: v18.0.0 final announcement
+Title: v18.0.0 — final release: counting + prediction engine, live heat map, 330 registry
+Body: 21 Sats Lightning Blackjack v18.0.0 is final — no longer beta.
+Seven counting systems, exact next-card/dealer/EV math, live prediction
+heat map for viewers/guests/players/bettors, 100 self-sovereign +
+100 Bitcoin-only features, rail/side watcher gamification. Play sats
+ship now; real sats stay gated until the operator funds LND and passes
+the proof cycle — honest gate, exits never blocked. Downloads:
+Windows/macOS/Linux/extension/Docker on the v18.0.0 release.
+Docs: docs/RELEASE-V18.0.0.md · docs/COUNTING-PREDICTION-V18.md.

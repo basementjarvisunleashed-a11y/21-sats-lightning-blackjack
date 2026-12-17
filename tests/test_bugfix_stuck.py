@@ -30,9 +30,10 @@ class StuckRoundTest(unittest.TestCase):
 
     def rig(self, ranks):
         cards = [{"rank": r, "suit": "♠", "red": False} for r in ranks]
-        cards += [{"rank": "2", "suit": "♣", "red": False}] * 60
+        cards += [{"rank": "2", "suit": "♣", "red": False}] * 200
         sv.SHOE.cards = list(reversed(cards))
         sv.SHOE.cut = 0
+        sv.SHOE.finalized = True  # rigged shoe: deal() must not reshuffle it away (flaky insurance phase)
 
     def test_idle_seat_auto_advances_on_state_poll(self):
         with sv.db() as c:

@@ -27,7 +27,7 @@ Start at the [README hub](../README.md), then:
 | [TRANSPARENCY.md](TRANSPARENCY.md) | Open-source, Bitcoin-only, version-access principles |
 | [VERSIONS.md](VERSIONS.md) | Every version v1-v15, commit + zip |
 | [AUDIT.md](AUDIT.md) | Audit notes |
-| [REAL-SATS-RUNBOOK.md](REAL-SATS-RUNBOOK.md) | Real-sats operator runbook (beta: real sats locked) |
+| [REAL-SATS-RUNBOOK.md](REAL-SATS-RUNBOOK.md) | Real-sats operator runbook (v18.0.0: real sats gated) |
 | [FUTURE-PROOF.md](FUTURE-PROOF.md) | Bitcoin tools/utilities survey, honest status per tool |
 | [TIMELOCKS.md](TIMELOCKS.md) | CLTV/CSV/HTLC/vault design: escrow, operator bond, jackpot lock |
 | [QUANTUM.md](QUANTUM.md) | Quantum resistance: honest position + roadmap triggers |

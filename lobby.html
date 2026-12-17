@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>HGX Arcade — Lobby (BETA)</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2746%27 fill=%27%23f5c542%27/%3E%3Ctext x=%2750%27 y=%2766%27 font-size=%2744%27 font-weight=%27900%27 text-anchor=%27middle%27%3E21%3C/text%3E%3C/svg%3E"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="HGX Arcade"><meta name="theme-color" content="#0b1220">
+<title>HGX Arcade — Lobby v18.0</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2746%27 fill=%27%23f5c542%27/%3E%3Ctext x=%2750%27 y=%2766%27 font-size=%2744%27 font-weight=%27900%27 text-anchor=%27middle%27%3E21%3C/text%3E%3C/svg%3E"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="HGX Arcade"><meta name="theme-color" content="#0b1220">
 <style>
 *{box-sizing:border-box;margin:0}body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 600px at 70% -10%,#1d3a5f,#0b1220 60%);color:#e8eef7;min-height:100vh}
 a{color:#7cc4ff}button{font:inherit;cursor:pointer;border:0}.wrap{max-width:1280px;margin:auto;padding:0 16px 120px}
 .top{position:sticky;top:0;z-index:30;background:linear-gradient(#16263f,#101c30);border-bottom:1px solid #000;box-shadow:0 4px 18px #0008}
 .topin{max-width:1280px;margin:auto;display:flex;align-items:center;gap:20px;padding:12px 16px}
 .brand{font-weight:900;letter-spacing:.06em;color:#f5c542}.brand small{color:#9fb3cc}
-.beta{background:#b91c1c;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:800;letter-spacing:.12em}
+.verbadge{background:#b91c1c;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:800;letter-spacing:.12em}
 nav{display:flex;gap:20px;font-weight:800;letter-spacing:.08em}nav a{color:#c7d5ea;text-decoration:none;padding:6px 2px}nav a.on{color:#fff;border-bottom:3px solid #2ea6ff}
 .ident{margin-left:auto;text-align:right;font-size:14px;color:#c7d5ea}.ident b{color:#fff}
 .layout{display:grid;grid-template-columns:250px 1fr;gap:18px;margin-top:18px}
@@ -70,7 +70,7 @@ body{font-variant-numeric:tabular-nums}:focus-visible{outline:3px solid #f5c542;
  .bal{padding:7px 11px;font-size:13px;white-space:nowrap}
  .wrap{padding:0 10px 110px}
  .pbin .bal:nth-of-type(2),#faucet{display:none}
- .beta{display:none}nav{font-size:11px;gap:8px}.brand{font-size:12px}
+ .verbadge{display:none}nav{font-size:11px;gap:8px}.brand{font-size:12px}
  .pbin .btn{padding:10px 14px}
 }
 /* Fixed-footer clearance: trailing sections sit outside .wrap, so body
@@ -95,9 +95,9 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
  .toast{bottom:calc(190px + env(safe-area-inset-bottom))}
 }
 </style></head><body>
-<header class="top"><div class="topin"><div class="brand">HGX ARCADE <small>· 21 SATS</small></div><span class="beta">BETA</span>
+<header class="top"><div class="topin"><div class="brand">HGX ARCADE <small>· 21 SATS</small></div><span class="verbadge">v18.0</span>
 <nav><a class="on" href="/">GAMES</a><a href="/">LOBBY</a><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions">COMMUNITY</a><a href="#profile">PROFILE</a></nav>
-<div class="ident" id="ident">Guest player<br><b>Play sats only — real sats locked in beta</b></div></div></header>
+<div class="ident" id="ident">Guest player<br><b>Play sats only — Real sats locked until the operator proof cycle</b></div></div></header>
 <main class="wrap"><div class="layout">
 <aside class="side"><input id="search" placeholder="Search games" aria-label="Search games">
 <h3>FAVORITES</h3><div id="fav"></div><h3>ALL GAMES</h3><div id="games"></div>
@@ -107,7 +107,7 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 <div class="hero"><div class="cards-art" aria-hidden="true"><div class="pc a">A<small>♠</small></div><div class="pc j red">J<small>♥</small></div><div class="chip21">21</div></div>
 <h1>BLACKJACK<br><span class="goldtxt">CHAMPIONSHIP</span></h1>
 <p>Bitcoin blackjack on your own node. Your keys, your sats, proof you can verify. No fiat, no KYC, no accounts.</p>
-<p><span class="beta">BETA</span> <b>Play sats only.</b> Real sats stay locked until this earns it.</p>
+<p><span class="verbadge">v18.0</span> <b>Play sats only.</b> Real sats stay locked until this earns it.</p>
 <div class="playrow"><button class="play" onclick="location.href='/blackjack?solo=1'">▶ PLAY SOLO</button>
 <button class="play2" onclick="location.href='/blackjack'">PLAY AT TABLE</button>
 <div class="stat">Last played<b id="last">—</b></div><div class="stat">Your record<b id="record">—</b></div><div class="stat">Balance<b id="bal">— sats</b></div></div>
@@ -141,11 +141,11 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 <section class="panel" id="profile"><h2>NOTES</h2><textarea id="notes" rows="3" style="width:100%;background:#0d1728;color:#fff;border:1px solid #334a6b;border-radius:10px;padding:10px" placeholder="Saved on this device only"></textarea></section></div>
 <section class="widgets"><h2>Your arcade, in plain words</h2><p class="muted">Advanced features, simple cards. Nothing here blocks playing.</p>
 <div class="wgrid" id="wgrid"></div></section>
-<div class="maxi"><h2>For Bitcoin maxis</h2><p>Dealer runs Bitcoin Core + LND locally · sats only · Nostr identity · SHA-256 proof · open source MIT · Host your own game — run your own from GitHub. <b>Beta:</b> real sats gated until node + liquidity + quality bar are proven.</p></div>
+<div class="maxi"><h2>For Bitcoin maxis</h2><p>Dealer runs Bitcoin Core + LND locally · sats only · Nostr identity · SHA-256 proof · open source MIT · Host your own game — run your own from GitHub. <b>Real sats:</b> gated until node + liquidity + quality bar are proven.</p></div>
 </section></div></main>
 <footer class="playerbar"><div class="pbin"><div class="avatar" id="avatar">G</div>
 <div><b id="pname">Guest</b><div class="muted" id="plevel">LEVEL 1 · Railbird</div><div class="xp"><i id="xpfill" style="width:8%"></i></div></div>
-<div class="bal">₿ <span id="pbal">—</span> play sats</div><div class="bal">Real: <span id="rbal">0</span> sats 🔒 beta</div>
+<div class="bal">₿ <span id="pbal">—</span> play sats</div><div class="bal">Real: <span id="rbal">0</span> sats 🔒 gated</div>
 <button class="btn" onclick="location.href='/blackjack#cashier'">Cashier</button><button class="btn" id="faucet">Get free play sats</button></div></footer>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -167,7 +167,7 @@ $('search').oninput=renderGames;renderGames();
 $('notes').value=localStorage.getItem('hgx_notes')||'';$('notes').oninput=e=>localStorage.setItem('hgx_notes',e.target.value);
 const WIDGETS=[
 ['Who you are','Guest or Nostr identity. Balance follows your npub after login.','Log in with Nostr',()=>$('nip07').click()],
-['Your money','Play sats now. Real sats locked in beta.','Open cashier',()=>location.href='/blackjack#cashier'],
+['Your money','Play sats now. Real sats locked until the operator proof cycle.','Open cashier',()=>location.href='/blackjack#cashier'],
 ['The Bitcoin computer','Dealer node + block height, checked live.','Check node',async()=>{const d=await api('/api/health');toast('Version '+d.version+' · '+(d.game?.name||'table live'))}],
 ['High scores','Weekly standings in sats.','See standings',()=>document.querySelector('.panels').scrollIntoView({behavior:'smooth'})],
 ['Tables you can join','Hosted tables: Genesis Table plus public/private tables.','Join table',()=>location.href='/blackjack'],
@@ -188,7 +188,7 @@ async function load(){try{await ensureGuest();const s=await api('/api/state');
 $('bal').textContent=fmt(s.balances.play)+' sats';$('pbal').textContent=fmt(s.balances.play);$('rbal').textContent=fmt(s.balances.real);
 $('record').textContent=`${s.stats.wins}-${s.stats.losses}-${s.stats.pushes} · ${s.stats.hands} hands`;
 $('pname').textContent=s.player.display_name||s.player.label;$('avatar').textContent=($('pname').textContent[0]||'G').toUpperCase();
-$('ident').innerHTML=`${$('pname').textContent}<br><b>Play sats only — real sats locked in beta</b>`;
+$('ident').innerHTML=`${$('pname').textContent}<br><b>Play sats only — Real sats locked until the operator proof cycle</b>`;
 const vip=s.v11?.vip;if(vip){$('plevel').textContent=`LEVEL ${vip.level+1} · ${vip.title} · ${fmt(vip.xp)} XP`;$('xpfill').style.width=Math.min(100,8+vip.xp%100)+'%'}
 $('queue').textContent=`${s.seats.length} of ${s.max_seats} seats taken · phase: ${s.phase}`;
 $('last').textContent=localStorage.getItem('hgx_last_played')||'Not yet — today';

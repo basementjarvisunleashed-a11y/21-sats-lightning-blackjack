@@ -1,5 +1,21 @@
 # Changelog
 
+## v18.0.0 — 2026-12-17 (final release, no longer beta)
+- Professional ship pass over the whole product: beta labels removed
+  from all current surfaces (UI, lobby, website, README, docs,
+  extension, installer); historical beta releases stay labelled in
+  history. Health now reports `release: "18.0.0"`, `beta: false`.
+- **Real sats remain gated** — final does not mean funded:
+  `ALLOW_REAL_SATS=0` by default plus dealer Core+LND node-check;
+  the gate lifts only after LND funding + the 2,100-sat proof cycle
+  (docs/REAL-SATS-RUNBOOK.md). Play sats are the shipped mode.
+- Full re-audit for ship: every test suite, button/menu click-through
+  (desktop + iPhone), API sweep, counting/prediction endpoints.
+  See docs/RELEASE-V18.0.0.md for the ship checklist and proof.
+- Registry 330, health version 18. Counting + prediction engine,
+  live heat map, 100 sovereign (79/21), 100 Bitcoin-only (79/21),
+  rail/side watcher (35/65) — audit-corrected honest counts.
+
 ## Audit correction — 2026-12-17
 - Full button/API/logic audit: UI footer/Cashier/modal/drawer fixes; rail16 odds/watcher/leaderboard corrected, honest 35 live / 65 roadmap; bitcoin17 honest 79/21; sovereign verify-chain + checksum validation; CI runs all suites. See docs/AUDIT-100-2026-12-17.md.
 

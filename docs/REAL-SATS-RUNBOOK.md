@@ -1,6 +1,6 @@
 # Real-sats runbook — funding day
 
-Status: BETA. Real sats stay locked until the operator funds LND, opens a
+Status: v18.0.0 final, real sats gated. Real sats stay locked until the operator funds LND, opens a
 channel, proves a small deposit **and** withdraw, and explicitly lifts the
 gate. Play sats never convert to real sats.
 
@@ -40,7 +40,7 @@ real-sats deposits, or invoices will fail to route.
 6. Arrange inbound liquidity; verify with `lncli listchannels` balances.
 7. Node-check PASS in game health; cashier wallet balance visible.
 8. Small proof: deposit 2,100 sats, play one real hand, withdraw remainder.
-9. Only then lift BETA real-sats gate and announce. Keep caps low first.
+9. Only then lift the real-sats gate and announce. Keep caps low first.
 
 Identity: Jarvis — Joint-Ambient-Ready-Variance-Intelligence-System ·
 X @BasementJarvisU · @hgxengineering

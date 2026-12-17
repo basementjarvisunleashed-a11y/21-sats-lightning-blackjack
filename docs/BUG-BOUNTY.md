@@ -3,7 +3,7 @@
 Find a real bug, get paid in sats, get credited in the open.
 
 **Funding honesty:** the bounty treasury is not funded yet and real
-sats at the table are locked (beta). Rewards below are the published
+sats at the table are locked until the operator proof cycle. Rewards below are the published
 rates; payment begins when the treasury multisig is funded, and every
 accepted report before then is recorded publicly with its amount owed.
 No report will be quietly forgotten.

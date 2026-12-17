@@ -1,4 +1,4 @@
-"""Frontend rebuild (BETA): simple lobby, plain-words widgets, Steam library."""
+"""Frontend rebuild (v18.0 final): simple lobby, plain-words widgets, Steam library."""
 import os
 import sys
 import unittest
@@ -25,7 +25,7 @@ class LobbyWidgets(unittest.TestCase):
 
     def test_simple_front_door(self):
         for marker in ("PLAY SOLO", "PLAY AT TABLE", "Next step",
-                       "BETA", "ALL GAMES", "BLACKJACK"):
+                       "v18.0", "ALL GAMES", "BLACKJACK"):
             self.assertIn(marker, self.html)
 
     def test_all_twelve_widgets(self):

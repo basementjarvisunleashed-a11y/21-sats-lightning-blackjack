@@ -1,6 +1,6 @@
 # Design standard — HGX Arcade
 
-**Status: BETA.** Play sats only. Real sats stay locked until the
+**Status: v18.0.0 final.** Play sats ship now. Real sats stay locked until the
 frontend quality bar, dealer node and Lightning liquidity are all
 proven. The frontend was rebuilt from scratch (lobby + table) around
 one perfect core loop: lobby -> play solo/table -> chips -> animated

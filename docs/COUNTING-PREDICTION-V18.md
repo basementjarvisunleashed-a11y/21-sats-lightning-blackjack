@@ -87,7 +87,7 @@ GET /api/count18/tape?seen=...
 ```
 
 Seen cards use rank+suit (`As`, `10h`, `Kd`); suit is optional.
-Health version 18, registry 330. Real sats stay gated in beta.
+Health version 18, release 18.0.0 final, registry 330. Real sats stay gated until the operator proof cycle.
 
 @basementjarvisu · basementjarvisunleashed@gmail.com
 

@@ -6,7 +6,10 @@ rewritten. Download any version as a zip, or check it out by commit.
 
 | Version | What landed | Commit | Download |
 |---|---|---|---|
-| v16.0.0-beta | Rail & side watcher update: 100 features (90 live / 10 roadmap), leaderboards, watcher XP, watch parties (307 registry) | pending | [release](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v16.0.0-beta) |
+| v18.0.0 | **Final release (no longer beta):** counting + prediction engine, live heat map, full ship audit (330 registry); real sats gated until operator proof cycle | this commit | [release](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v18.0.0) |
+| v18.0.0-beta | Counting + prediction engine beta (330 registry) | [`4447d74`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/4447d74) | [release](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v18.0.0-beta) |
+| v17.0.0-beta | Bitcoin-only 100 (79 live / 21 roadmap audit-corrected, 317 registry) | [`472d756`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/472d756) | [release](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v17.0.0-beta) |
+| v16.0.0-beta | Rail & side watcher update: 100 features (35 live / 65 roadmap audit-corrected), leaderboards, watcher XP, watch parties (307 registry) | [`c76d82e`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/c76d82e) | [release](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v16.0.0-beta) |
 | v15.0.0-beta | Sovereign update: 100 self-sovereign features (79 live / 21 roadmap), sovereignty score/ladder, timelock + channel planners, parsers, checklists (297 registry) | [`0b5af76`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/0b5af7642ca946df93c07c9c05aca7d630e7b76c) | [release](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v15.0.0-beta) |
 | v14.1.0 | Steam-style library lobby + championship modes + blue-felt table + 12 plain-words widgets (286 features) | [`01fc0c0`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/01fc0c062e3c90d2ea8e3d4a2ecf1e98e688e598) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/01fc0c062e3c90d2ea8e3d4a2ecf1e98e688e598.zip) |
 | v14.0.0 | 90s arcade × modern app: 100 GUI improvements, neon/CRT/insert-coin/hi-scores/chiptune (272 features) | [`dedbaf2`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/dedbaf2b01b36b287cd344774333f161184e8484) | [zip](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/archive/dedbaf2b01b36b287cd344774333f161184e8484.zip) |
@@ -30,5 +33,3 @@ See [CHANGELOG.md](../CHANGELOG.md) for full release notes and
 
 @basementjarvisu · basementjarvisunleashed@gmail.com
 
-| v17 | Bitcoin-only 100 (85/15) | registry 317 |
-| v18 | Counting + prediction engine (exact composition math) | registry 330 |

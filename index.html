@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>21 Sats Blackjack — BETA</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2746%27 fill=%27%23f5c542%27/%3E%3Ctext x=%2750%27 y=%2766%27 font-size=%2744%27 font-weight=%27900%27 text-anchor=%27middle%27%3E21%3C/text%3E%3C/svg%3E"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="HGX Arcade"><meta name="theme-color" content="#062a5e">
+<title>21 Sats Blackjack — v18.0</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2746%27 fill=%27%23f5c542%27/%3E%3Ctext x=%2750%27 y=%2766%27 font-size=%2744%27 font-weight=%27900%27 text-anchor=%27middle%27%3E21%3C/text%3E%3C/svg%3E"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="HGX Arcade"><meta name="theme-color" content="#062a5e">
 <style>
 *{box-sizing:border-box;margin:0}body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1000px 560px at 50% -10%,#1d3a5f,#081120 65%);color:#eef4fc;min-height:100vh;overflow-x:hidden}
 button{font:inherit;cursor:pointer;border:0}a{color:#7cc4ff}
 .topbar{display:flex;align-items:center;gap:14px;padding:10px 16px;max-width:1280px;margin:auto}
-.brand{font-weight:950;letter-spacing:.05em;color:#f5c542}.beta{background:#b91c1c;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:800;letter-spacing:.12em}
+.brand{font-weight:950;letter-spacing:.05em;color:#f5c542}.verbadge{background:#b91c1c;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:800;letter-spacing:.12em}
 .modeTabs{margin-left:auto;display:flex;background:#0d1728;border-radius:999px;padding:4px}
 .modeTabs button{padding:10px 20px;border-radius:999px;background:transparent;color:#c7d5ea;font-weight:900}
 .modeTabs button.on{background:linear-gradient(#ffd97a,#d97706);color:#2a1a00}
@@ -151,7 +151,7 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 }
 </style></head><body>
 <header class="topbar"><a href="/" style="text-decoration:none"><button class="act">← Lobby</button></a>
-<div class="brand">21 Sats Lightning Blackjack · HGX Arcade</div><span class="beta">BETA · PLAY SATS</span>
+<div class="brand">21 Sats Lightning Blackjack · HGX Arcade</div><span class="verbadge">v18.0 · PLAY SATS</span>
 <div class="modeTabs"><button id="tabSolo" onclick="setMode('solo')">SOLO</button><button id="tabTable" onclick="setMode('table')">TABLE</button></div></header>
 <main class="stage"><section class="table" id="felt" aria-label="Blackjack table">
 <div class="hud hudL" id="hudL">Weekly sats won<small>ends Sunday</small></div>
@@ -193,12 +193,12 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 <label style="display:block;margin:14px 4px;font-weight:800"><input type="checkbox" id="focusMode"> Focus Mode (hide panels)</label>
 <label style="display:block;margin:14px 4px;font-weight:800"><input type="checkbox" id="soundOn"> Sound on</label>
 <div style="background:#0006;border-radius:14px;padding:14px;margin-top:14px"><b>Bitcoin maxi panel</b>
-<p class="muted" id="maxi">Dealer runs Core + LND locally · your node · your keys · sats only · proof you can verify · open source. Real sats locked in beta.</p></div>
+<p class="muted" id="maxi">Dealer runs Core + LND locally · your node · your keys · sats only · proof you can verify · open source. Real sats locked until the operator proof cycle.</p></div>
 </aside>
 <div class="modal" id="modal"><div class="sheet"><button class="closeX" onclick="closeModal()">✕</button><div id="modalBody"></div></div></div>
 <footer class="playerbar"><div class="pbin"><div class="avatar" id="avatar">G</div>
 <div><b id="pname">Guest</b><div class="muted" id="precord">Record —</div></div>
-<div class="bal">₿ <span id="pbal">—</span> play sats</div><div class="bal">Real <span id="rbal">0</span> 🔒 beta</div>
+<div class="bal">₿ <span id="pbal">—</span> play sats</div><div class="bal">Real <span id="rbal">0</span> 🔒 gated</div>
 <button class="act" onclick="showPanel('cashier')">Cashier</button></div></footer>
 <div class="toast" id="toast"></div>
 <script>
@@ -256,7 +256,7 @@ function render(){if(!S)return;const g=currentGame();
  else{msg=mode==='solo'?'Set your bet with chips, then press BET.':'Set your bet, press BET, then DEAL when ready.'}
  $('bubble').textContent=bubble;$('msg').textContent=(msg||'').split(S.player.label).join('You').split(S.player.display_name||'\0').join('You');
  renderActions(phase,g);renderFX(phase,g);startBetTimer(phase);
- $('betDisp').innerHTML=(phase==='betting'||phase==='done')?`Your bet: <span>${fmt(bet)} sats</span> · play sats · BETA`:'';
+ $('betDisp').innerHTML=(phase==='betting'||phase==='done')?`Your bet: <span>${fmt(bet)} sats</span> · play sats · v18.0`:'';
  $('chips').innerHTML=(phase==='betting'||phase==='done')?CHIPS.map(c=>`<button class="chip" style="background:radial-gradient(circle at 35% 30%,${c[1]}cc,${c[1]})" onclick="addChip(${c[0]})">${fmt(c[0])}</button>`).join(''):'';
 }
 function renderActions(phase,g){const A=$('actions');let h='';
@@ -318,8 +318,8 @@ async function load(){try{await ensureGuest();S=await api('/api/state');render()
 }catch(e){$('msg').textContent='Could not reach the table computer. Nothing is lost — try again.';$('actions').innerHTML='<button class="gold" onclick="load()">TRY AGAIN</button>'}}
 function showPanel(name){if(focus){toast('Focus Mode is on — turn it off in MENU to open panels.');return}
  const p=$('panel');p.classList.add('on');drawer(false);
- if(name==='cashier')p.innerHTML=`<h2>Cashier — BETA</h2><p>Play sats are free. <b>Real sats are locked in beta</b> until dealer node + Lightning liquidity + quality bar are proven. Exits are never gated.</p>
- <button class="gold" onclick="faucet()">GET FREE PLAY SATS</button> <button class="act" onclick="toast('Real-sats deposits locked in beta — honest gate, not a bug.')">DEPOSIT REAL SATS 🔒</button>`;
+ if(name==='cashier')p.innerHTML=`<h2>Cashier — v18.0</h2><p>Play sats are free. <b>Real sats are locked until the operator proof cycle</b> until dealer node + Lightning liquidity + quality bar are proven. Exits are never gated.</p>
+ <button class="gold" onclick="faucet()">GET FREE PLAY SATS</button> <button class="act" onclick="toast('Real-sats deposits locked until the operator proof cycle — honest gate, not a bug.')">DEPOSIT REAL SATS 🔒</button>`;
  else if(name==='proof')p.innerHTML=`<h2>Fairness proof</h2><p>Shoe committed before the deal, revealed at reshuffle. Hands and payments hash-chained.</p>
  <p><a href="/api/proof/verify-chain" target="_blank">Verify hash chains</a> · <a href="/api/proof" target="_blank">Public proof</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack" target="_blank">Source on GitHub</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/RESPONSIBLE-PLAY.md" target="_blank">Gambling help</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/BUG-BOUNTY.md" target="_blank">Bug bounty</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/CODE_OF_CONDUCT.md" target="_blank">Conduct</a></p>`;
  else if(name==='nostr')p.innerHTML=`<h2>Nostr login</h2><p>Guest always works. Log in with a signer and your balance follows your npub.</p>
@@ -374,11 +374,11 @@ async function openModal(kind){drawer(false);document.body.style.overflow='hidde
   ${['Run your own Bitcoin node','Log in with Nostr','Verify proofs','Play with discipline — limits on'].map(x=>`<div class="mrow"><div class="ic">₿</div><div class="grow"><b>${x}</b></div><button class="claim" onclick="toast('Prime: sovereignty is the reward.')">VIEW</button></div>`).join('')}
   <p class="muted">No shop, no rubies, no fiat. Sats only.</p>`}
  else if(kind==='starter'){b.innerHTML=`<h2>STARTER PACK</h2><p style="text-align:center;font-size:20px">Welcome to the cabinet.</p>
-  <p style="text-align:center" class="muted">Free play sats to learn the table. Real sats locked in beta.</p>
+  <p style="text-align:center" class="muted">Free play sats to learn the table. Real sats locked until the operator proof cycle.</p>
   <div style="text-align:center;margin:18px"><button class="claim" style="font-size:20px;padding:16px 40px" onclick="claimMission()">CLAIM FREE PLAY SATS</button></div>`}
  else if(kind==='cashier'){b.innerHTML=`<h2>CASHIER</h2>
   <div class="mrow"><div class="ic">₿</div><div class="grow"><b>Play sats</b><div class="muted">Balance ${fmt(S.balances.play)} sats</div></div><button class="claim" onclick="claimMission()">CLAIM FREE</button></div>
-  <div class="mrow"><div class="ic">⚡</div><div class="grow"><b>Real sats (Lightning)</b><div class="muted">Locked in beta until node + liquidity + quality proven. Exits never gated.</div></div><button class="claim" disabled>LOCKED 🔒</button></div>
+  <div class="mrow"><div class="ic">⚡</div><div class="grow"><b>Real sats (Lightning)</b><div class="muted">Locked until the operator proof cycle until node + liquidity + quality proven. Exits never gated.</div></div><button class="claim" disabled>LOCKED 🔒</button></div>
   <p class="muted">No shop, no rubies, no fiat. Sats only.</p>`}
  else if(kind==='vip'){const vip=S.v11?.vip||{};const tiers=[['Bronze','x1'],['Silver','x1.2'],['Gold','x1.5'],['Platinum','x2'],['Diamond','x2.5'],['Royal','x3']];
   b.innerHTML='<h2>VIP</h2><p style="text-align:center">Earned by play, proof and running a node — <b>never purchases</b>. Rakeback from a transparent dealer pool.</p>'+

@@ -162,7 +162,8 @@ BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
 # v15 sovereign update (2026-12-17): 100 self-sovereign features,
 # 79 live / 21 roadmap (docs/FEATURES-100-SOVEREIGN.md). Health
 # version reports 15; API contract stays 14 (additive /api/sovereign/*).
-VERSION = 18  # v18 counting + prediction engine, additive /api/count18/*
+VERSION = 18  # v18.0.0 final: counting + prediction engine, /api/count18/*
+RELEASE_VERSION = "18.0.0"  # final release, no longer beta; real sats still gated by ALLOW_REAL_SATS + dealer node-check
 API_VERSION = 14  # stable API contract version (docs/PLATFORM.md)
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
@@ -1026,7 +1027,7 @@ MIN_SIDE_BET = 21
 MAX_SIDE_BET = 2100
 
 GAME = {
-    "version": VERSION,
+    "version": VERSION, "release": RELEASE_VERSION, "beta": False,
     "mode": "multiplayer",  # multiplayer | solo (per-player session)
     "solo_player": None,
     "round_id": 0,
@@ -1289,7 +1290,7 @@ def public_state(c, player=GUEST):
         _fedimint["linked_federation_id"] = _fedi["session"]["federation_id"]
         _fedimint["linked_invite_code"] = _fedi["session"]["invite_code"]
     return {
-        "version": VERSION,
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False,
         "game": game_view(),
         "round_id": GAME.get("round_id", 0),
         "phase": GAME["phase"],
@@ -1350,7 +1351,7 @@ def public_state(c, player=GUEST):
         "cashu": cashu_status(),
         "fedimint": _fedimint,
         "private_table": True,
-        "transparency": {"version": VERSION, "license": "MIT",
+        "transparency": {"version": VERSION, "release": RELEASE_VERSION, "beta": False, "license": "MIT",
                          "source_url": SOURCE_URL, "open_source": True,
                          "bitcoin_only": True, "denomination": "sats",
                          "proof": "SHA-256 decks, hands and payments; "
@@ -1478,7 +1479,7 @@ def verify_chains(c):
 def proof_summary(c, recent=10):
     _fedi = fedi_view(c)
     summary = {
-        "version": VERSION,
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False,
         "game": game_view(),
         "access": {"mode": access_mode(c),
                    "pending_mode": pending_access_mode(c),
@@ -1994,7 +1995,7 @@ def deal(c, bet=None, currency="play", player=GUEST, side_pairs=0,
 
 def _fresh_solo_game(player):
     return {
-        "version": VERSION, "mode": "solo", "solo_player": player,
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False, "mode": "solo", "solo_player": player,
         "round_id": 0, "phase": "betting", "dealer": [], "seats": [],
         "active_seat": 0,
         "message": "Solo vs Dealer: place your bet and deal instantly.",
@@ -4151,7 +4152,7 @@ def games_catalog(c):
             private_tables=sum(1 for g in tables if g["private"]),
         ))
     return {
-        "version": VERSION,
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False,
         "api_version": VERSION,
         "brand": "HGX Arcade",
         "publisher": "HGX Engineering",
@@ -4264,7 +4265,7 @@ def features_matrix(c):
             "surfaces": surfaces, "honest_gate": gate,
         })
     return {
-        "version": VERSION,
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False,
         "api_version": VERSION,
         "brand": "HGX Arcade",
         "publisher": "HGX Engineering",
@@ -4601,7 +4602,7 @@ def self_announce_payload(c, for_external=False):
         "seats_taken": len(GAME["seats"]),
         "seats_total": MAX_SEATS,
         "phase": GAME["phase"],
-        "version": VERSION,
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False,
         "dealer_node_pass": node["dealer_runs_core_and_lnd_locally"],
         "real_sats": node["real_sats_allowed"],
         "table_npub": table_npub(),
@@ -4685,7 +4686,7 @@ def _genesis_seed_card():
                      "own Core + LND + laptop",
         "block_height": None, "seats_taken": 0,
         "seats_total": MAX_SEATS, "phase": "betting",
-        "version": VERSION, "dealer_node_pass": True,
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False, "dealer_node_pass": True,
         "real_sats": True, "table_npub": None,
         "variant": "classic", "tier": 21, "min_bet": 21,
         "max_bet": 21000,
@@ -4727,7 +4728,7 @@ def registry_games(c):
         -g["seats_open"],
         -(g["last_seen"] or 0)))   # freshest heartbeat
     return {
-        "version": VERSION,
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False,
         "games": cards,
         "stats": {
             "games_live": len(cards),
@@ -6060,7 +6061,7 @@ NIP_MATRIX = [
 def nostr_compliance(c):
     queue = json.loads(kv_get(c, "nostr_queue", "[]"))
     return {
-        "version": VERSION, "brand": "HGX Arcade",
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False, "brand": "HGX Arcade",
         "publisher": "HGX Engineering",
         "table_npub": table_npub(),
         "signers": ["nip07", "nip46-bunker", "nip55-android",
@@ -6323,7 +6324,7 @@ def nostr_registry_publish(c):
     payload = {"table_id": "genesis-table", "name": TABLE_NAME,
                "game": "blackjack", "join_url": (PUBLIC_TABLE_URL or "") + "/blackjack",
                "lobby_url": (PUBLIC_TABLE_URL or "") + "/",
-               "table_npub": table_npub(), "version": VERSION,
+               "table_npub": table_npub(), "version": VERSION, "release": RELEASE_VERSION, "beta": False,
                "tiers": [21, 210, 2100, 21000],
                "variants": list(TABLE_VARIANTS), "genesis": GENESIS_TABLE}
     events = [
@@ -6794,7 +6795,7 @@ def metrics(c):
             return c.execute(sql).fetchone()[0]
         except Exception:
             return 0
-    return {"version": VERSION, "api_version": API_VERSION,
+    return {"version": VERSION, "release": RELEASE_VERSION, "beta": False, "api_version": API_VERSION,
             "uptime_s": int(time.time()) - _START_TS,
             "requests": _REQUEST_COUNT[0],
             "spectators": spectator_count(),
@@ -7106,7 +7107,7 @@ def side_bet_odds():
 
     exact = "exact enumeration, fresh 6-deck shoe"
     odds = {
-        "version": VERSION,
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False,
         "side_bets": [
             entry("pairs", "mixed 6:1, coloured 12:1, perfect 25:1",
                   pp, exact, "at the deal"),
@@ -7229,7 +7230,7 @@ def proof_drawer(c, player=GUEST):
         (player,)).fetchone()
     last = _hand_view(row) if row else None
     return {
-        "version": VERSION,
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False,
         "shoe": SHOE.public(),
         "your_client_seed": state.get("client_seed"),
         "your_client_seed_hash": sha256_hex(state["client_seed"])
@@ -8980,7 +8981,7 @@ def session_handoff_redeem(c, code):
 
 def ios_info():
     return {
-        "version": VERSION, "platform": "iPhone + iPad + website",
+        "version": VERSION, "release": RELEASE_VERSION, "beta": False, "platform": "iPhone + iPad + website",
         "install": "Safari Share -> Add to Home Screen (manual only; "
                    "no install prompt exists on iOS)",
         "identity_order": ["NIP-46 nostrconnect/bunker (Clave/Aegis/"
@@ -9781,7 +9782,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == "/api/dealer/config":
                     require_dealer(self)
                     self.send_json({"config": {
-                        "version": VERSION, "table_name": TABLE_NAME,
+                        "version": VERSION, "release": RELEASE_VERSION, "beta": False, "table_name": TABLE_NAME,
                         "access_mode": access_mode(db()),
                         "public_table_url": PUBLIC_TABLE_URL,
                         "genesis": GENESIS_TABLE,
@@ -9827,7 +9828,7 @@ class Handler(BaseHTTPRequestHandler):
                         state = public_state(c)
                     self.send_json({
                         "ok": True, "service": "21-sats-blackjack",
-                        "version": VERSION,
+                        "version": VERSION, "release": RELEASE_VERSION, "beta": False,
                         "game": state["game"],
                         "proof_chains": state["proof"]["chains"],
                         "private_table": True,

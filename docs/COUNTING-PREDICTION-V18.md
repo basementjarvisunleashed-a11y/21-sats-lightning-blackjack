@@ -138,6 +138,8 @@ destroy the map, sequencing adjacency survives only weak shuffles, and
 it is easy to fool yourself into an edge that is not there. Knowing an
 ace comes first is worth ~50% — if it actually lands first.
 
+Blind/stress results: [COUNTING-BLIND-TEST-V18.md](COUNTING-BLIND-TEST-V18.md)
+
 ## Sources
 
 - Systems/efficiencies: https://www.qfit.com/card-counting.htm ·

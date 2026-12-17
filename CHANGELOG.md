@@ -1,5 +1,11 @@
 # Changelog
 
+## Overnight finisher — 2026-12-16 night
+
+- Future-proof links deployed live to Genesis lobby/table (funnel verified).
+- Website explains thesis/play/run/formats/controllers/future-proof/bounty/help/donations.
+- Core loop re-verified live: guest solo deal/stand/settle, balance exact.
+
 ## Social capital, brand, donations — 2026-12-16 night
 - Donations to development only (never HgX personally), transparent
   treasury policy, no address until multisig ready. Brand kit,

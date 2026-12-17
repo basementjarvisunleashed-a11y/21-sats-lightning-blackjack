@@ -1,3 +1,6 @@
+![21 Sats Lightning Blackjack - HGX Arcade](assets/banner.svg)  > **Wiki:** [Home](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki) - [Getting Started](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Getting-Started) - [Counting](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Counting-Prediction-Engine) - [Heatmap](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Heatmap) - [Responsible Play](https://github.com/basementjarvisunleashed-a11y/21-sats-
+lightning-blackjack/wiki/Responsible-Play) - [GitHub checklist](docs/GITHUB-CHECKLIST.md) 
+
 # HGX Arcade — 21 Sats Lightning Blackjack
 
 ## Self-sovereign degeneracy.
@@ -416,3 +419,5 @@ MIT — see [LICENSE](LICENSE). Copyright HGX Engineering.
 
 **HGX Arcade · HGX Engineering · Jarvis**
 Jarvis — Joint-Ambient-Ready-Variance-Intelligence-System · X @BasementJarvisU · @hgxengineering · basementjarvisunleashed@gmail.com
+![21 Sats Lightning Blackjack - HGX Arcade](assets/banner.svg)
+

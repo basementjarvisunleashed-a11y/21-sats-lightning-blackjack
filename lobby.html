@@ -66,7 +66,7 @@ body{font-variant-numeric:tabular-nums}:focus-visible{outline:3px solid #f5c542;
 <main class="wrap"><div class="layout">
 <aside class="side"><input id="search" placeholder="Search games" aria-label="Search games">
 <h3>FAVORITES</h3><div id="fav"></div><h3>ALL GAMES</h3><div id="games"></div>
-<h3>WEEKLY RANKINGS</h3><p class="muted" id="rankbox">Loading…</p>
+<h3>QUALITY SCORE</h3><p class="muted" id="auditbox">Checking…</p><h3>WEEKLY RANKINGS</h3><p class="muted" id="rankbox">Loading…</p>
 <h3>MISSIONS</h3><p class="muted">Win 3 hands · Hit a blackjack · Verify a proof</p></aside>
 <section>
 <div class="hero"><div class="cards-art" aria-hidden="true"><div class="pc a">A<small>♠</small></div><div class="pc j red">J<small>♥</small></div><div class="chip21">21</div></div>
@@ -155,4 +155,5 @@ const h=await api('/api/history');
 $('activity').innerHTML=(h.hands||[]).slice(0,5).map(x=>`<div class="row"><span>${x.round_name||'Hand'}</span><b class="${x.net>=0?'gold':''}">${x.net>=0?'+':''}${fmt(x.net)} sats</b></div>`).join('')||'No hands yet. Press PLAY SOLO.';
 }catch(e){$('next').innerHTML='Could not reach the table computer. <button class="btn" onclick="load()">Try again</button> Nothing is lost.'}}
 load();setInterval(load,15000);
+fetch('/api/audit').then(r=>r.json()).then(a=>{document.getElementById('auditbox').textContent=a.badge+' · up '+Math.floor(a.uptime_s/60)+' min'}).catch(()=>{});
 </script></body></html>

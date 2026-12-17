@@ -3621,6 +3621,53 @@ def dealer_node_check(cashier=None, detail=False):
     return result
 
 
+def quality_audit(c):
+    """Operator Quality Audit + Health + Uptime Score (0-100).
+
+    Honest by construction: unknown liquidity/payout data scores 0 with
+    the reason stated, never fabricated. Weights: node sync 25,
+    LND liquidity 20, uptime 15, proof integrity 15, payout 10,
+    fairness 10, response 5. See docs/AUDIT.md."""
+    node = dealer_node_check()
+    chains = verify_chains(c)
+    uptime = int(time.time()) - _START_TS
+    hands = chains.get("hands", {}).get("count", 0)
+    parts = []
+    def add(name, pts, mx, why):
+        parts.append({"name": name, "points": round(pts, 1), "max": mx,
+                      "why": why})
+    add("node_sync", 25 if node["dealer_runs_core_and_lnd_locally"] else
+        (12 if node["core"]["pass"] or node["lnd"]["pass"] else 0), 25,
+        node["attestation"])
+    liq = bool(os.environ.get("REAL_SATS_PROVEN") == "1" and
+               node["lnd"]["cashier_answering"] and not MOCK_LNBITS)
+    add("lnd_liquidity", 20 if liq else 0, 20,
+        "cashier answering + real sats allowed" if liq else
+        "no proven channel liquidity yet (funding/channel pending)")
+    add("uptime", 15 * min(1, uptime / 86400), 15,
+        f"up {uptime}s this run; full marks at 24h")
+    ok = chains.get("ok", chains.get("valid", False))
+    add("proof_integrity", 15 if ok else 0, 15,
+        f"hash chains verify, {hands} hands" if ok else
+        "chain verification not passing")
+    add("payout", 10 if liq else 0, 10,
+        "withdraw path live" if liq else
+        "payout unproven until first real withdraw")
+    add("fairness", 10 if hands else 5, 10,
+        "committed shoe + hash-chained hands" if hands else
+        "committed shoe ready, no hands yet")
+    add("response", 5, 5, "health endpoint answering")
+    score = round(sum(p["points"] for p in parts), 1)
+    grade = ("A" if score >= 90 else "B" if score >= 75 else
+             "C" if score >= 60 else "D" if score >= 40 else "F")
+    return {"ok": True, "score": score, "grade": grade, "max": 100,
+            "badge": f"Quality {grade} · {score}/100",
+            "uptime_s": uptime, "parts": parts,
+            "honest_gaps": [p["why"] for p in parts
+                            if p["points"] < p["max"]],
+            "docs": "docs/AUDIT.md"}
+
+
 def require_real_sats():
     """Real-sats gate (bets, tips, deposits in). Withdrawals/exits are
     never gated - leaving with your sats always works."""
@@ -9240,6 +9287,7 @@ FEATURE_REGISTRY = [
     ("lobby_widget_thumb_targets", "lobby-v14.1", "Big thumb targets on every lobby control", "lobby"),
     ("lobby_widget_responsive", "lobby-v14.1", "Mobile stack, iPad 2-col, desktop 3-col dashboard", "lobby"),
 ]
+FEATURE_REGISTRY.append(("quality_audit_score","platform","Operator Quality Audit + Health + Uptime Score","/api/audit"))
 assert len(FEATURE_REGISTRY) >= 100, len(FEATURE_REGISTRY)
 assert len({f[0] for f in FEATURE_REGISTRY}) == len(FEATURE_REGISTRY)
 
@@ -9673,6 +9721,9 @@ class Handler(BaseHTTPRequestHandler):
                         "announcement": state["announcement"],
                         "transparency": state["transparency"],
                     })
+                elif path == "/api/audit":
+                    with db() as c:
+                        self.send_json(quality_audit(c))
                 elif path == "/api/dealer/node-check":
                     self.send_json(dealer_node_check(
                         detail=dealer_ok(self)))

@@ -86,5 +86,23 @@ Docs: docs/FEATURES-100-SOVEREIGN.md · Play fake sats on Pages/Genesis.
 Which roadmap feature first: hold-invoice escrow, multisig treasury,
 BOLT12, or signed releases? Run your node + LND + Nostr.
 
-## v17 announcement seed
-v17.0.0-beta Bitcoin-only: 100 features 85 live / 15 roadmap, no middleman, all verified.
+## Seed post 6 — Announcements: "The two hundreds: 100 self-sovereign + 100 Bitcoin-only"
+
+<!-- two-hundreds announcement seed: post verbatim to Discussions Announcements. -->
+
+21 Sats is defined by two feature hundreds, now explained on the
+GitHub main page with category tables and examples:
+
+**100 self-sovereign features (v15): 79 live / 21 roadmap** — node,
+Lightning, custody, Nostr, proof, privacy, self-host, community,
+safety, future-proof. Sovereignty ladder Guest -> Builder.
+Docs: docs/FEATURES-100-SOVEREIGN.md · API /api/sovereign
+
+**100 Bitcoin-only features (v17): 85 live / 15 roadmap** —
+Bitcoin-only, node, Lightning scale, custody, verification, open
+source forever, no middleman, ecosystem, scaling, future-proof.
+Docs: docs/FEATURES-100-BITCOIN-ONLY.md · API /api/bitcoin17
+
+Roadmap is labelled, never claimed live. Registry 317, health
+version 17, real sats gated, play/fake sats now. Self-sovereign
+degeneracy: run your node + LND + Nostr, the house is you.

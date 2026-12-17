@@ -17,25 +17,27 @@ the dealer's own laptop / local setup, next to their own Bitcoin Core
 + LND. Bitcoin only, sats only, MIT, transparent website + git, every
 version accessible.
 
-![status](https://img.shields.io/badge/status-v15%20sovereign-beta-brightgreen)
+![status](https://img.shields.io/badge/status-v17%20bitcoin--only-beta-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
 ![features](https://img.shields.io/badge/features-317%20live-f7931a)
 
-> **Status 2026-12-17: v15.0.0-beta sovereign update live** on Genesis
-> Table, GitHub and Pages. **100 self-sovereign features: 79 live /
-> 21 roadmap** ([docs/FEATURES-100-SOVEREIGN.md](docs/FEATURES-100-SOVEREIGN.md)),
-> registry 317, health version 17. Real sats locked in beta;
-> play/fake sats everywhere. Core-fix proof:
+> **Status 2026-12-17: v17 Bitcoin-only update live** on Genesis
+> Table, GitHub and Pages — health version 17, registry 317.
+> Two feature hundreds define this game:
+> **[100 self-sovereign features (v15): 79 live / 21 roadmap](#100-self-sovereign-features-v15)**
+> and **[100 Bitcoin-only features (v17): 85 live / 15 roadmap](#100-bitcoin-only-features-v17)**.
+> Real sats locked in beta; play/fake sats everywhere. Core-fix proof:
 > [docs/CORE-FIX-2026-12-16.md](docs/CORE-FIX-2026-12-16.md).
 
 ## Contents
 
 - [Play now](#play-now)
 - [Run it yourself (60 seconds)](#run-it-yourself-60-seconds)
-- [v15: sovereign update](#v15-sovereign-update)
+- [100 self-sovereign features (v15)](#100-self-sovereign-features-v15)
+- [100 Bitcoin-only features (v17)](#100-bitcoin-only-features-v17)
 - [v14: 90s arcade × modern app](#v14-90s-arcade--modern-app)
 - [The platform (v11)](#the-platform-v11)
 - [Discussions](#discussions)
@@ -90,32 +92,73 @@ history waitlist, flex posts to X/Nostr, comments, standings, and
 SHA-256 proof for decks, hands and payments, every round named after
 its block height.
 
-## v15: sovereign update
+## 100 self-sovereign features (v15)
 
 <!-- v15: every claim below maps to code or a labelled roadmap item. -->
 
-100 self-sovereign features across 10 categories × 10 — node,
-Lightning, custody, Nostr, proof, privacy, self-host, community,
-safety, future-proof — **79 live / 21 roadmap**, honest count in
-[docs/FEATURES-100-SOVEREIGN.md](docs/FEATURES-100-SOVEREIGN.md).
+**Why:** the point of 21 Sats is to incentivize everyone to run
+their own Bitcoin node + LND + Nostr. These 100 features are that
+incentive, built into the game and platform: 10 categories × 10,
+**79 live / 21 roadmap**, honest count — roadmap is designed and
+documented, never claimed live. Full list with per-feature status
+and endpoints: [docs/FEATURES-100-SOVEREIGN.md](docs/FEATURES-100-SOVEREIGN.md).
+Live API: `GET /api/sovereign` (filter `?category=&status=`).
 
-### Live in v15
-- **Sovereignty score + ladder:** Guest → Verifier → Player → Node
-  runner → Dealer → Guardian → Builder (`GET /api/sovereign/score`)
-- **Planners:** timelock CLTV/CSV calculator, LND channel planner
-  (reserve + minimum + fee), fee scenarios
-- **Parsers/checks:** BOLT11 invoice parser, address-type checker,
-  privacy grade, halving/supply clock
-- **Operator kit:** backup/dealer/player checklists, export-manifest
-  SHA-256, hash-chain verifier; lobby score section
+| Category | What it means | Examples (live) |
+|---|---|---|
+| **Node** | Your Core is the referee | own-Core node-check gates real sats, block-height-named games, Tor-first onion table, node health score, halving/supply clock, fee planner |
+| **Lightning** | Your LND is the cashier | own-LND real-sats lock, channel planner (reserve + minimum + fee), watchtower + BTCPay + LNbits self-host, inbound-liquidity planner, BOLT11 parser |
+| **Custody** | Your keys never leave you | seed never asked/recorded, watch-only xpub accounting, CLTV/CSV timelock calculator, address checker, backup checklist, proven key-rotation runbook |
+| **Nostr** | Your identity is your keypair | NIP-07 + NIP-46 bunker login, guest→npub migration, signed standings/proofs, own strfry relay, NIP-58 badges, gift-wrapped DM invites, zaps/nutzaps |
+| **Proof** | Don't trust, verify | SHA-256 committed shoe, hand + payment hash chains, standalone chain verifier, editable client seed, published side-bet RTP, quality audit score |
+| **Privacy** | No KYC, no tracking | guest play, no third-party trackers, onion access, operator privacy grade, Cashu ecash, own Fedimint federation, data export/delete |
+| **Self-host** | Run it anywhere | one-command install, Docker/GHCR, EXE/ZIP/macOS/Linux/extension builds, installable PWA, Steam Deck + controllers, offline play, health badge |
+| **Community** | Reputation you own | operator quality/health/uptime score, score-ranked lobby registry, sovereignty ladder + score, bug bounty in sats, donations to development only, federated lobbies |
+| **Safety** | Degen responsibly | deposit/loss/wager limits, time-out/self-exclusion (exits never blocked), reality check, gambling help lines in-game, bet caps + timer, anti-collusion audit |
+| **Future-proof** | Built to outlast us | honest quantum roadmap, address hygiene, export-manifest hashing, thesis manifesto in this README |
 
-### Roadmap in v15 (labelled, not live)
-Hold-invoice escrow, multisig treasury, BOLT12, PSBT/hardware signer,
-DLC, reproducible/signed releases, CoinJoin/silent payments,
-Miniscript/Ark/RGB/BitVM/covenants, gitleaks CI, pruned/satellite/mesh.
+**Sovereignty ladder:** Guest → Verifier → Player → Node runner →
+Dealer → Guardian → Builder (`GET /api/sovereign/ladder`, personal
+score at `/api/sovereign/score`). Every rung is a reason to spin up
+more of your own stack.
 
-Registry 317 (`GET /api/features`), health version 17, API contract
-14 (additive). Real sats remain gated until LND funding + proof cycle.
+**Roadmap (21, labelled not live):** hold-invoice escrow, multisig
+treasury, BOLT12, PSBT/hardware signer, DLC settlement, reproducible
++ signed releases, CoinJoin/silent payments, Miniscript/Ark/RGB/
+BitVM/covenants, pruned/satellite/mesh paths, gitleaks CI.
+
+## 100 Bitcoin-only features (v17)
+
+**Why:** make this the only blackjack game that is truly only
+Bitcoin — self-sovereign, completely open source for life, no
+middleman, all verified — and lock in the Bitcoin ecosystem so the
+game scales forever as Bitcoin scales. 10 categories × 10,
+**85 live / 15 roadmap**, honest count. Full list:
+[docs/FEATURES-100-BITCOIN-ONLY.md](docs/FEATURES-100-BITCOIN-ONLY.md).
+Live API: `GET /api/bitcoin17` (`/denomination /supply /scale
+/verify /no-middleman /ecosystem`).
+
+| Category | What it means | Examples (live) |
+|---|---|---|
+| **Bitcoin-only** | Sats are the only unit | sats-only denomination, no fiat balances/pricing, no altcoins, no stablecoins, play vs real sats clearly separated, 21,000 free play sats |
+| **Node** | Your Core verifies everything | dealer runs own Core, sync gate for real sats, block-height games, mempool tip in proof, Tor peering, pruned-node path, one-command stack |
+| **Lightning scale** | Your LND settles | own LND, Lightning deposits, withdrawals never gated, channel + inbound planners, watchtower client/server, BOLT11 parser |
+| **Custody** | No one holds your coins | seed never asked, watch-only BTCPay, Sparrow cold path, multisig + timelock designs, Cashu mint + Fedimint self-host |
+| **Verification** | Every hand provable | committed shoe, hash-chained hands/payments, signed Nostr settlements, proof-verify endpoint, signed registry heartbeat, open RTP tables |
+| **Open source forever** | Free for life, forkable | MIT, public from day one, every version accessible, fork-your-own-table rights, stdlib-only core, public Docker + all-platform releases |
+| **No middleman** | No casino in the middle | no central registry (any table is a registry), guest play no account, Nostr-key identity, direct Lightning settlement, operator is the house, no platform rake, onion access |
+| **Ecosystem** | The whole Bitcoin stack | BTCPay, LNbits, RTL, Cashu, Fedimint, Nostr relay/strfry, Bisq/Sparrow companion docs |
+| **Scaling** | Grows as Bitcoin grows | stateless spectator rail, federated registries, table sharding by operator, published load targets, health/quality scores, Lightning routing path |
+| **Future-proof** | Ready for what's next | honest quantum roadmap, address hygiene, RGB-refusal policy (Bitcoin only means Bitcoin only), 100-year open-source charter |
+
+**Roadmap (15, labelled not live):** hold-invoice escrow, BOLT12,
+PSBT/hardware signer, reproducible + signed releases, DLC, Ark,
+silent payments, Miniscript, covenant vaults, BitVM,
+satellite/mesh, post-quantum migration triggers, prediction-market
+scale.
+
+Registry 317 (`GET /api/features`), health version 17. Real sats
+remain gated until LND funding + proof cycle; play/fake sats now.
 
 ## v14: 90s arcade × modern app
 
@@ -241,7 +284,7 @@ honest gates, local/world).
     (claims pay only while the pool covers them — no fake money).
 
 Registry then: 172 live features. Current registry: **317 live features**
-(`GET /api/features`), health version **15** (v15 sovereign; v14.1 lobby carried).
+(`GET /api/features`), health version **17** (v17 Bitcoin-only; v15 sovereign + v16 rail carried).
 
 ## Money rails
 
@@ -292,13 +335,12 @@ Open source (MIT) in every format — full matrix and honest gates in
   lobby/solo, Tor onion, or `play-offline.html` from the repo.
 - **Run your own:** source (`python3 server.py`, stdlib only),
   `./install.sh`, or Docker (`docker compose up -d --build`).
-- **Packaged builds (in progress, not yet published):** the release
-  workflow (`.github/workflows/release.yml`) + `packaging/launcher.py`
-  build Windows EXE/ZIP, macOS and Linux binaries, a browser-extension
-  ZIP (`extension/`, MV3, load-unpacked) and a Docker/GHCR image.
-  **As of 2026-12-16 night no GitHub Release is published yet** — do
-  not treat those binaries as downloadable until a Release appears on
-  GitHub. They will be unsigned (SmartScreen/Gatekeeper warnings) and
+- **Packaged builds (published):** GitHub Releases carry Windows
+  EXE/ZIP, macOS and Linux binaries, a browser-extension ZIP
+  (`extension/`, MV3, load-unpacked) and a Docker/GHCR image —
+  latest [v17.0.0-beta](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases)
+  (v15/v16 also published). Binaries are unsigned
+  (SmartScreen/Gatekeeper warnings) and
   play-sats-only by default. iPhone/iPad/Android: installable PWA
   (no App Store / Play Store build claimed).
 - **Controllers:** Gamepad API, auto-detected with on-screen prompts —
@@ -321,13 +363,14 @@ Open source (MIT) in every format — full matrix and honest gates in
 [Packaging/formats/controllers/Deck](docs/PACKAGING.md) ·
 [Self-host](docs/SELF-HOST.md) · [API](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Deploy](docs/DEPLOY.md) · [Platform](docs/PLATFORM.md) ·
-[SDK](docs/SDK.md) · [v11 features](docs/FEATURES-100.md) ·
+[SDK](docs/SDK.md) · [100 sovereign](docs/FEATURES-100-SOVEREIGN.md) ·
+[100 Bitcoin-only](docs/FEATURES-100-BITCOIN-ONLY.md) · [v11 features](docs/FEATURES-100.md) ·
 [Testing](docs/TESTING.md) · [Transparency](docs/TRANSPARENCY.md) ·
 [Versions](docs/VERSIONS.md) · [Changelog](CHANGELOG.md) ·
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Support](SUPPORT.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
-Every version v1–v15 stays accessible by commit/zip — see
+Every version v1–v17 stays accessible by commit/zip — see
 [docs/VERSIONS.md](docs/VERSIONS.md). History is append-only.
 
 ## License
@@ -336,6 +379,3 @@ MIT — see [LICENSE](LICENSE). Copyright HGX Engineering.
 
 **HGX Arcade · HGX Engineering · Jarvis**
 Jarvis — Joint-Ambient-Ready-Variance-Intelligence-System · X @BasementJarvisU · @hgxengineering · basementjarvisunleashed@gmail.com
-
-## v17 Bitcoin-only
-100 Bitcoin-only features (85 live / 15 roadmap) — see docs/FEATURES-100-BITCOIN-ONLY.md. Registry 317.

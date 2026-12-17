@@ -1,5 +1,21 @@
 # Changelog
 
+## Main page: the two hundreds explained — 2026-12-17
+- README front page now prominently explains both feature hundreds
+  with category tables, examples and links:
+  **100 self-sovereign features (v15): 79 live / 21 roadmap** and
+  **100 Bitcoin-only features (v17): 85 live / 15 roadmap**.
+  Status/badge/TOC updated to v17; stale release/health notes fixed.
+- Website mirrors both sections with category lists and GitHub links.
+
+## v17.0.0-beta — 2026-12-17 (Bitcoin-only update, health version 17)
+- 100 Bitcoin-only features: **85 live / 15 roadmap**. `bitcoin17.py`
+  + `/api/bitcoin17/*`: denomination, supply, scale, verify,
+  no-middleman, ecosystem. Lobby Bitcoin-only section.
+  Registry 307 -> 317. Docs: FEATURES-100-BITCOIN-ONLY.md.
+- Truly only Bitcoin, self-sovereign, open source for life, no
+  middleman, all verified; scales as Bitcoin scales. Real sats gated.
+
 ## v16.0.0-beta — 2026-12-17 (rail & side watcher update, health version 16)
 - 100 rail/side features: **90 live / 10 roadmap**. `rail16.py` + `/api/rail16/*`: odds/RTP, leaderboards, watcher XP/badges/missions, watch parties, sentiment. Lobby rail section. Registry 297 -> 307. Core loop unchanged; real sats gated.
 

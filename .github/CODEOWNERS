@@ -1,0 +1,13 @@
+# 21 Sats Lightning Blackjack - code owners
+# Review required for money-adjacent, engine, and security paths.
+* @basementjarvisunleashed-a11y
+/.github/ @basementjarvisunleashed-a11y
+/server.py @basementjarvisunleashed-a11y
+/counting18.py @basementjarvisunleashed-a11y
+/bitcoin17.py @basementjarvisunleashed-a11y
+/sovereign.py @basementjarvisunleashed-a11y
+/rail16.py @basementjarvisunleashed-a11y
+/nostr.py @basementjarvisunleashed-a11y
+/docs/ @basementjarvisunleashed-a11y
+/assets/ @basementjarvisunleashed-a11y
+/SECURITY.md @basementjarvisunleashed-a11y

@@ -1,0 +1,117 @@
+name: Release
+
+"on":
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to create (for example v10.0.0)
+        required: true
+        default: v10.0.0
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows
+            sep: ";"
+            ext: .exe
+          - os: macos-latest
+            label: macos
+            sep: ":"
+            ext: ""
+          - os: ubuntu-latest
+            label: linux
+            sep: ":"
+            ext: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+      - name: Build binary with PyInstaller
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --onefile \
+            --name "21-sats-lightning-blackjack-${{ matrix.label }}" \
+            --add-data "server.py${{ matrix.sep }}." \
+            --add-data "nostr.py${{ matrix.sep }}." \
+            --add-data "qr.py${{ matrix.sep }}." \
+            --add-data "index.html${{ matrix.sep }}." \
+            --add-data "lobby.html${{ matrix.sep }}." \
+            --add-data "play-offline.html${{ matrix.sep }}." \
+            packaging/launcher.py
+          mkdir -p release-assets
+          cp "dist/21-sats-lightning-blackjack-${{ matrix.label }}${{ matrix.ext }}" release-assets/
+          python -m zipfile -c "release-assets/21-sats-lightning-blackjack-${{ matrix.label }}.zip" "dist/21-sats-lightning-blackjack-${{ matrix.label }}${{ matrix.ext }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.label }}
+          path: release-assets/*
+          if-no-files-found: error
+
+  extension:
+    name: Extension ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip browser extension
+        run: |
+          mkdir -p release-assets
+          python -m zipfile -c release-assets/21-sats-lightning-blackjack-extension.zip extension
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-zip
+          path: release-assets/*
+          if-no-files-found: error
+
+  docker:
+    name: Docker image (GHCR)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ env.RELEASE_TAG }}
+            ghcr.io/${{ github.repository }}:latest
+
+  release:
+    name: GitHub Release
+    needs: [build, extension, docker]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Release ${{ env.RELEASE_TAG }}
+          generate_release_notes: true
+          files: artifacts/**/*

@@ -51,7 +51,7 @@ class BlackjackV2Test(unittest.TestCase):
             **os.environ,
             "PORT": str(PORT),
             "DATA_DIR": cls.tmp.name,
-            "LNBITS_MOCK": "1",
+            "LNBITS_MOCK": "1", "ALLOW_REAL_SATS": "1",
             "CASHU_MOCK": "1",
             "FEDIMINT_MOCK": "1",
             "FEDIMINT_FEDERATION_ID": "fed1mocktest",
@@ -803,7 +803,7 @@ class AccessCodeTest(unittest.TestCase):
         import tempfile as tf
         tmp = tf.TemporaryDirectory()
         env = {**os.environ, "PORT": "22122", "DATA_DIR": tmp.name,
-               "LNBITS_MOCK": "1", "TABLE_ACCESS_CODE": "blueberry21",
+               "LNBITS_MOCK": "1", "ALLOW_REAL_SATS": "1", "TABLE_ACCESS_CODE": "blueberry21",
                "BLOCK_TIP_HEIGHT": "980429",
                "STATIC_INDEX": str(INDEX_HTML)}
         proc = subprocess.Popen([sys.executable, str(SERVER_PY)],
@@ -1547,7 +1547,8 @@ class V8UnitTest(unittest.TestCase):
         self.assertTrue(sv._is_local_url("http://host.docker.internal/api"))
         self.assertTrue(sv._is_local_url("http://192.168.1.50:8080/api"))
         self.assertFalse(sv._is_local_url("https://mempool.space/api"))
-        saved = (sv.BLOCK_TIP_URL, sv.MOCK_LNBITS, sv.REQUIRE_DEALER_NODE)
+        saved = (sv.BLOCK_TIP_URL, sv.MOCK_LNBITS, sv.REQUIRE_DEALER_NODE, sv.ALLOW_REAL_SATS)
+        sv.ALLOW_REAL_SATS = True
         try:
             # mock passes the real-sats gate regardless
             sv.MOCK_LNBITS = True
@@ -1577,7 +1578,7 @@ class V8UnitTest(unittest.TestCase):
             sv.require_real_sats()
         finally:
             (sv.BLOCK_TIP_URL, sv.MOCK_LNBITS,
-             sv.REQUIRE_DEALER_NODE) = saved
+             sv.REQUIRE_DEALER_NODE, sv.ALLOW_REAL_SATS) = saved
             sv._NODE_CACHE.update(at=0, key=None, value=None)
 
     def test_npub_decode_roundtrip(self):
@@ -1670,7 +1671,7 @@ class V8HttpTest(unittest.TestCase):
     def test_v8_http_flow(self):
         tmp = tempfile.TemporaryDirectory()
         env = {**os.environ, "PORT": "22123", "DATA_DIR": tmp.name,
-               "LNBITS_MOCK": "1", "CASHU_MOCK": "1", "FEDIMINT_MOCK": "1",
+               "LNBITS_MOCK": "1", "ALLOW_REAL_SATS": "1", "CASHU_MOCK": "1", "FEDIMINT_MOCK": "1",
                "DEALER_TOKEN": "test-dealer-token",
                "BLOCK_TIP_URL": "http://localhost/api",
                "BLOCK_TIP_HEIGHT": "980429",
@@ -2015,7 +2016,7 @@ class V9HttpTest(unittest.TestCase):
     def test_v9_http_flow(self):
         tmp = tempfile.TemporaryDirectory()
         env = {**os.environ, "PORT": "22124", "DATA_DIR": tmp.name,
-               "LNBITS_MOCK": "1", "CASHU_MOCK": "1", "FEDIMINT_MOCK": "1",
+               "LNBITS_MOCK": "1", "ALLOW_REAL_SATS": "1", "CASHU_MOCK": "1", "FEDIMINT_MOCK": "1",
                "DEALER_TOKEN": "test-dealer-token",
                "GENESIS_TABLE": "1", "TABLE_NAME": "Genesis Table",
                "PUBLIC_TABLE_URL":

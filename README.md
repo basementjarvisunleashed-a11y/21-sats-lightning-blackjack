@@ -1,5 +1,15 @@
 # HGX Arcade — 21 Sats Lightning Blackjack
 
+## Self-sovereign degeneracy.
+
+**Self-sovereign betting. Self-sovereign gambling.** That is the thesis,
+and the main reason this exists: **incentivize everyone to run their
+own Bitcoin node + LND + Nostr.** Every table is a reason to spin up
+Core, open channels, run a relay, a watchtower, a Fedimint, a BTCPay
+Server — and get paid in sats for hosting the game yourself. No central
+casino. No custodial house. Your node, your keys, your table, your rules.
+Degeneracy, but sovereign: the house is you.
+
 **HGX Arcade** (the games division of **HGX Engineering**) presents an
 open-source Bitcoin games platform. Everything starts with **NIP +
 Bitcoin**: Bitcoin node + Lightning games + Nostr. Every game runs off
@@ -12,7 +22,7 @@ version accessible.
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
-![features](https://img.shields.io/badge/features-286%20live-f7931a)
+![features](https://img.shields.io/badge/features-287%20live-f7931a)
 
 ## Contents
 

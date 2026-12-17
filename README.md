@@ -1,5 +1,4 @@
-![21 Sats Lightning Blackjack - HGX Arcade](assets/banner.svg)  > **Wiki:** [Home](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki) - [Getting Started](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Getting-Started) - [Counting](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Counting-Prediction-Engine) - [Heatmap](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Heatmap) - [Responsible Play](https://github.com/basementjarvisunleashed-a11y/21-sats-
-lightning-blackjack/wiki/Responsible-Play) - [GitHub checklist](docs/GITHUB-CHECKLIST.md) 
+![21 Sats Lightning Blackjack - HGX Arcade](assets/banner.svg)  > **Wiki:** [Home](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki) - [Getting Started](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Getting-Started) - [Counting](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Counting-Prediction-Engine) - [Heatmap](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Heatmap) - [Responsible Play](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Responsible-Play) - [GitHub checklist](docs/GITHUB-CHECKLIST.md) - [Discussions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/22) - [Social preview](https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/21-sats-social-preview.png) - [Presentation audit #11](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/11) 
 
 # HGX Arcade — 21 Sats Lightning Blackjack
 
@@ -54,7 +53,13 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 > and **[100 Bitcoin-only features (v17): 79 live / 21 roadmap (audit-corrected)](#100-bitcoin-only-features-v17)**.
 > **Final release, no longer beta.** Real sats remain gated until the
 > operator funds LND and passes the proof cycle; play sats everywhere. Core-fix proof:
-> [docs/CORE-FIX-2026-12-16.md](docs/CORE-FIX-2026-12-16.md).
+> [docs/CORE-FIX-2026-12-16.md](docs/CORE-FIX-2026-12-16.m
+>
+> d).
+
+## Call for frontend contributors - help fix the front end
+
+**Fork it, fix one surface, open a PR.** The table, lobby and Pages site are vanilla HTML/CSS/JS with no build step, and the overhaul is sliced into mentored good-first issues: [#26 design tokens](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/26), [#27 aria-live + focus](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/27), [#28 heat-map narrow screens](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/28), [#29 lobby empty/loading/error states](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/29). Start with [docs/FRONTEND-OVERHAUL.md](docs/FRONTEND-OVERHAUL.md) (architecture, API contracts, design system) and [CONTRIBUTING](CONTRIBUTING.md); ask in [Discussions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions) before a large change.  **Recognition, honestly:** merged contributors are credited by name/handle in the PR, release notes and a Discussions shout-out, and get a real review with mentoring on the slice. **Bounty, honestly:** there is currently **no cash or sats bounty fund and no payment is promised** for these issues - please do not start work expecting one. If the operator ever funds a bounty, the amount, currency and acceptance terms will be written on that issue *before* work begins. Play sats only; real sats stay gated (see below). Backend Bitcoin/Lightning/Nostr roadmap work continues in parallel ([#13](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/13), [#14](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/14)).
 
 ## Contents
 
@@ -71,7 +76,10 @@ No blank tabs, no ignored menus — start anywhere:
 - **[Discussions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions)** — Announcements, Q&A, Ideas, Show and tell
 - **[Actions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/actions)** — CI, CodeQL, Pages, and Release workflows
 - **[Projects](https://github.com/users/basementjarvisunleashed-a11y/projects/2)** — Roadmap & Release Board (Todo / In Progress / Done, kept honest)
-- **[Wiki](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki)** — guided tour: Getting Started, Counting, Heatmap, Responsible Play, FAQ, Glossary
+- **[Wiki](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki)** — guided tour: Getting Started, Counting, Heatmap, Responsible Play, FAQ, Glossary, Frontend Overhaul (14 pages)
+- **[Social preview](https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/21-sats-social-preview.png)** - repo Settings preview + website og:image/twitter:image; announcement in [Discussions #22](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/22), audit in [#11](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/11)
+- **[Frontend overhaul](docs/FRONTEND-OVERHAUL.md)** - fork/fix readiness: architecture, API contracts, design system; good-first issues [#26](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/26)-[#29](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/29); start at [CONTRIBUTING](CONTRIBUTING.md)
+- **Backend Bitcoin roadmap continues** - [#14 Sovereign operator](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/14) + [#13 Rail side](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/13); 79 live / 21 roadmap, real sats gated until LND funded + proof cycle
 - **[Security](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/security)** — private vulnerability reporting, Dependabot, CodeQL, secret scanning (see [`SECURITY.md`](SECURITY.md))
 - **[Releases](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases)** — versioned downloads
 

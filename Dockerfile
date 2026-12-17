@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY server.py sovereign.py nostr.py qr.py index.html lobby.html play-offline.html /app/
+COPY server.py sovereign.py rail16.py nostr.py qr.py index.html lobby.html play-offline.html /app/
 ENV PORT=2121 DATA_DIR=/data CASHIER_CONFIG=/config/cashier.json STATIC_INDEX=/app/index.html STATIC_LOBBY=/app/lobby.html
 EXPOSE 2121
 HEALTHCHECK --interval=15s --timeout=5s --retries=3 \

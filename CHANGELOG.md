@@ -1,5 +1,8 @@
 # Changelog
 
+## v16.0.0-beta — 2026-12-17 (rail & side watcher update, health version 16)
+- 100 rail/side features: **90 live / 10 roadmap**. `rail16.py` + `/api/rail16/*`: odds/RTP, leaderboards, watcher XP/badges/missions, watch parties, sentiment. Lobby rail section. Registry 297 -> 307. Core loop unchanged; real sats gated.
+
 ## v15.0.0-beta — 2026-12-17 (sovereign update, health version 15)
 <!-- v15 release notes: 79 live / 21 roadmap, no fake-live claims. -->
 - 100 features across node/Lightning/custody/Nostr/proof/privacy/

@@ -133,7 +133,7 @@ class TestServerV12(unittest.TestCase):
         cls.s = server
         server.init_db()
     def test_version_and_registry(self):
-        self.assertEqual(self.s.VERSION, 15)
+        self.assertEqual(self.s.VERSION, 16)
         self.assertGreaterEqual(len(self.s.FEATURE_REGISTRY), 140)
         ids = [f[0] for f in self.s.FEATURE_REGISTRY]
         self.assertEqual(len(ids), len(set(ids)))

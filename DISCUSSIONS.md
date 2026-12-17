@@ -81,7 +81,7 @@ first button that fails for you — that is the next fix.
 21 Sats v15.0.0-beta: 100 self-sovereign features, **79 live / 21
 roadmap** — sovereignty score + ladder, timelock/channel planners,
 BOLT11/address/privacy checks, operator checklists, hash-chain
-verifier. Registry 297, health version 15, real sats still gated.
+verifier. Registry 307, health version 16, real sats still gated.
 Docs: docs/FEATURES-100-SOVEREIGN.md · Play fake sats on Pages/Genesis.
 Which roadmap feature first: hold-invoice escrow, multisig treasury,
 BOLT12, or signed releases? Run your node + LND + Nostr.

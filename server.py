@@ -45,6 +45,7 @@ from urllib.parse import parse_qs, quote, urlparse
 import nostr as nostr_lib
 import qr as qr_lib
 import sovereign as sovereign_lib
+import rail16 as rail16_lib
 
 PORT = int(os.environ.get("PORT", "2121"))
 BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")
@@ -159,7 +160,7 @@ BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
 # v15 sovereign update (2026-12-17): 100 self-sovereign features,
 # 79 live / 21 roadmap (docs/FEATURES-100-SOVEREIGN.md). Health
 # version reports 15; API contract stays 14 (additive /api/sovereign/*).
-VERSION = 15
+VERSION = 16  # v16 rail/side watcher update, additive /api/rail16/*
 API_VERSION = 14  # stable API contract version (docs/PLATFORM.md)
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
@@ -9284,6 +9285,16 @@ FEATURE_REGISTRY = [
     ("sovereign_privacy_grade", "sovereign", "Operator privacy grade", "/api/sovereign/privacy"),
     ("sovereign_checklists", "sovereign", "Backup/dealer/player checklists", "/api/sovereign/checklist"),
     ("sovereign_manifest", "sovereign", "Export manifest SHA-256 hashing", "/api/sovereign/manifest"),
+    ("rail16_100", "rail-v16", "100 rail/side watcher features (90 live / 10 roadmap)", "/api/rail16"),
+    ("rail16_odds", "rail-v16", "Rail+side odds/RTP calculator", "/api/rail16"),
+    ("rail16_leaderboard", "rail-v16", "Rail/side leaderboard", "/api/rail16"),
+    ("rail16_watcher", "rail-v16", "Watcher XP/levels/badges/missions", "/api/rail16"),
+    ("rail16_party", "rail-v16", "Watch party codes", "/api/rail16"),
+    ("rail16_sentiment", "rail-v16", "Crowd sentiment meter", "/api/rail16"),
+    ("rail16_notifications", "rail-v16", "Watcher notification prefs", "/api/rail16"),
+    ("rail16_streaks", "rail-v16", "Watcher streaks", "/api/rail16"),
+    ("rail16_safety", "rail-v16", "Rail responsible limits/anti-collusion", "/api/rail16"),
+    ("rail16_proof", "rail-v16", "Rail proof/flex", "/api/rail16"),
     # --- end v14 GUI-100 ---
     # --- v14.1 simple lobby + widgets (plain words, user-friendly) ---
     ("lobby_simple_hero", "lobby-v14.1", "Simple lobby front door: one hero, PLAY SOLO / PLAY TABLE", "lobby"),
@@ -9398,6 +9409,20 @@ class Handler(BaseHTTPRequestHandler):
                         result = registry_games(c)
                         c.commit()
                     self.send_json(result)
+                elif path == "/api/rail16":
+                    q=parse_qs(urlparse(self.path).query)
+                    self.send_json(rail16_lib.features(q.get("category",[None])[0],q.get("status",[None])[0]))
+                elif path.startswith("/api/rail16/"):
+                    q=parse_qs(urlparse(self.path).query); g=lambda k,d="":q.get(k,[d])[0]
+                    sub=path.rsplit("/",1)[-1]
+                    with db() as c:
+                        rows=[dict(r) for r in c.execute("SELECT bettor,status,amount,payout,pick FROM rail_bets ORDER BY id DESC LIMIT 500").fetchall()]
+                    if sub=="odds": self.send_json(rail16_lib.odds(int(g("stake","100"))))
+                    elif sub=="leaderboard": self.send_json(rail16_lib.leaderboard(rows,g("kind","rail")))
+                    elif sub=="watcher": self.send_json(rail16_lib.watcher(rows,int(g("rounds","0"))))
+                    elif sub=="party": self.send_json(rail16_lib.party(g("host","guest")))
+                    elif sub=="sentiment": self.send_json(rail16_lib.sentiment(rows))
+                    else: self.send_json({"error":"unknown rail16 endpoint"},404)
                 elif path == "/api/features":
                     with db() as c:
                         result = features_matrix(c)

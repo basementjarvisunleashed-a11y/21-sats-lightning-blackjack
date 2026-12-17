@@ -2925,7 +2925,7 @@ class V11Tier1UnitTest(unittest.TestCase):
 
     def test_registry_and_version(self):
         sv = self.sv
-        self.assertEqual(sv.VERSION, 15)
+        self.assertEqual(sv.VERSION, 16)
         self.assertGreaterEqual(len(sv.FEATURE_REGISTRY), 100)
         ids = {f[0] for f in sv.FEATURE_REGISTRY}
         for fid in ("multi_hand_solo", "infinite_shared_hand",

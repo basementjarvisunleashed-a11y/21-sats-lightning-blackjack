@@ -9,13 +9,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HGX Arcade — Play Bitcoin games. Your keys. Your node.</title>
-<meta name="description" content="HGX Arcade by HGX Engineering: open-source Bitcoin games that run off the dealer's own laptop and node. 21 Sats Lightning Blackjack, 297 live features, Nostr identity, SHA-256 proof. Your keys. Your node.">
+<meta name="description" content="HGX Arcade by HGX Engineering: open-source Bitcoin games that run off the dealer's own laptop and node. 21 Sats Lightning Blackjack, 307 live features, Nostr identity, SHA-256 proof. Your keys. Your node.">
 <meta name="theme-color" content="#0b0b0e">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="HGX Arcade">
 <meta property="og:title" content="HGX Arcade — Play Bitcoin games. Your keys. Your node.">
-<meta property="og:description" content="Open-source Bitcoin games on your own node: Lightning Blackjack, Nostr identity, SHA-256 proof, 297 live features. No central casino, ever.">
+<meta property="og:description" content="Open-source Bitcoin games on your own node: Lightning Blackjack, Nostr identity, SHA-256 proof, 307 live features. No central casino, ever.">
 <meta property="og:url" content="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">
 <meta property="og:image" content="https://hgx.tailde0a74.ts.net/favicon.svg">
 <meta property="og:image:alt" content="HGX Arcade gold Bitcoin coin">
@@ -377,7 +377,7 @@ footer b{color:var(--text)}
 </section>
 
 <section id="features" aria-labelledby="features-h">
- <h2 id="features-h">297 live <span>features</span></h2>
+ <h2 id="features-h">307 live <span>features</span></h2>
  <p class="sub">Not a roadmap — a registry. Every feature is enumerated in
  <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/FEATURES-100.md">docs/FEATURES-100.md</a>
  and served live at <code>GET /api/features</code> on any table, with a
@@ -625,7 +625,7 @@ function filter(){
   li.hidden=!ok;if(ok)shown++;
  });
  count.innerHTML='Showing <b>'+shown+'</b> of '+FEATURES.length+
-  ' sample features — the live registry holds <b>297</b>.';
+  ' sample features — the live registry holds <b>307</b>.';
 }
 search.addEventListener('input',filter);
 document.getElementById('feat-chips').addEventListener('click',function(e){
@@ -735,11 +735,11 @@ var idle;function arm(){clearTimeout(idle);idle=setTimeout(function(){pop('INSER
 score + ladder (Guest to Builder), timelock and LND channel planners,
 BOLT11/address/privacy checks, operator checklists, hash-chain verifier.
 Roadmap, labelled not live: hold-invoice escrow, multisig treasury,
-BOLT12, DLC, signed releases. Registry 297, health version 15, real
+BOLT12, DLC, signed releases. Registry 307, health version 15, real
 sats gated, play/fake sats now. Everything incentivizes running your
 own Bitcoin node + LND + Nostr.</p>
 <p><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/FEATURES-100-SOVEREIGN.md">Read the 100 sovereign features on GitHub</a></p>
 </section>
 <!-- v15-sovereign-end -->
-</body>
+<section id="v16-rail" style="max-width:900px;margin:2rem auto;padding:1rem"><h2>v16 rail &amp; side watcher update</h2><p><b>100 features: 90 live / 10 roadmap.</b> Bet from the rail without a seat, side bets published odds, leaderboards, watcher XP/badges/missions, watch parties. Registry 307, health version 16, real sats gated.</p></section></body>
 </html>

@@ -22,12 +22,12 @@ version accessible.
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
-![features](https://img.shields.io/badge/features-297%20live-f7931a)
+![features](https://img.shields.io/badge/features-307%20live-f7931a)
 
 > **Status 2026-12-17: v15.0.0-beta sovereign update live** on Genesis
 > Table, GitHub and Pages. **100 self-sovereign features: 79 live /
 > 21 roadmap** ([docs/FEATURES-100-SOVEREIGN.md](docs/FEATURES-100-SOVEREIGN.md)),
-> registry 297, health version 15. Real sats locked in beta;
+> registry 307, health version 16. Real sats locked in beta;
 > play/fake sats everywhere. Core-fix proof:
 > [docs/CORE-FIX-2026-12-16.md](docs/CORE-FIX-2026-12-16.md).
 
@@ -114,7 +114,7 @@ Hold-invoice escrow, multisig treasury, BOLT12, PSBT/hardware signer,
 DLC, reproducible/signed releases, CoinJoin/silent payments,
 Miniscript/Ark/RGB/BitVM/covenants, gitleaks CI, pruned/satellite/mesh.
 
-Registry 297 (`GET /api/features`), health version 15, API contract
+Registry 307 (`GET /api/features`), health version 16, API contract
 14 (additive). Real sats remain gated until LND funding + proof cycle.
 
 ## v14: 90s arcade × modern app
@@ -124,7 +124,7 @@ attract mode, VS DEALER splash, hi-score table, chiptune bleeps (**muted by
 default**), combo popups — fused with a modern smooth app: 60fps transforms,
 spring easing, one-thumb dock, plain words, reduced-motion/contrast respect.
 **100 GUI improvements**, each registered in `GET /api/features`
-(`gui14_001`–`gui14_100`, 297 live features total) and documented in
+(`gui14_001`–`gui14_100`, 307 live features total) and documented in
 [docs/GUI-100.md](docs/GUI-100.md). Lobby + table + iPhone/iPad + website.
 
 **v14.1 Steam-style library lobby + widgets:** top nav, games sidebar (favorites/search/categories), hero banner, giant green PLAY, last played/play time, Activity/Friends/Notes/Achievements panels, plus simple lobby + widgets: one hero, one next step, big PLAY SOLO / PLAY AT THE TABLE buttons, and every advanced feature as a plain-words widget card you can drag, resize, hide, and collapse — layout saved on your device. Design standard: [docs/DESIGN.md](docs/DESIGN.md). See [docs/PLATFORM.md](docs/PLATFORM.md#lobby-widgets-v141--simple-front-door-advanced-dashboard).
@@ -240,7 +240,7 @@ honest gates, local/world).
     timer, dealer-funded promo pool with a hash-chained public ledger
     (claims pay only while the pool covers them — no fake money).
 
-Registry then: 172 live features. Current registry: **297 live features**
+Registry then: 172 live features. Current registry: **307 live features**
 (`GET /api/features`), health version **15** (v15 sovereign; v14.1 lobby carried).
 
 ## Money rails

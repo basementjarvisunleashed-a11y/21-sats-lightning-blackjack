@@ -31,7 +31,7 @@ jobs:
             label: windows
             sep: ";"
             ext: .exe
-          - os: macos-latest
+          - os: macos-15
             label: macos
             sep: ":"
             ext: ""

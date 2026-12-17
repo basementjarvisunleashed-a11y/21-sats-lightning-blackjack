@@ -1,42 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500" role="img" aria-label="21 Sats Lightning Blackjack - HGX Arcade">
 <title>21 Sats Lightning Blackjack - HGX Arcade</title>
 <defs>
-<radialGradient id="felt" cx="50%" cy="35%" r="85%">
-<stop offset="0%" stop-color="#1450a0"/><stop offset="55%" stop-color="#0b3d91"/><stop offset="100%" stop-color="#041c44"/>
-</radialGradient>
-<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0%" stop-color="#ffe9a8"/><stop offset="50%" stop-color="#c9a227"/><stop offset="100%" stop-color="#8a6d1a"/>
-</linearGradient>
-<linearGradient id="berry" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0%" stop-color="#7c5cff"/><stop offset="100%" stop-color="#2b1a5e"/>
-</linearGradient>
+<radialGradient id="felt" cx="50%" cy="35%" r="85%"><stop offset="0%" stop-color="#1450a0"/><stop offset="55%" stop-color="#0b3d91"/><stop offset="100%" stop-color="#041c44"/></radialGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffe9a8"/><stop offset="50%" stop-color="#c9a227"/><stop offset="100%" stop-color="#8a6d1a"/></linearGradient>
+<linearGradient id="berry" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c5cff"/><stop offset="100%" stop-color="#2b1a5e"/></linearGradient>
 </defs>
 <rect width="1600" height="500" fill="url(#felt)"/>
-<path d="M-100 470 A 950 950 0 0 1 1700 470" fill="none" stroke="url(#gold)" stroke-width="10" opacity="0.95"/>
+<path d="M-100 470 A 950 950 0 0 1 1700 470" fill="none" stroke="url(#gold)" stroke-width="10"/>
 <path d="M-100 500 A 1000 1000 0 0 1 1700 500" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.35"/>
-<g fill="url(#berry)" stroke="#b9a7ff" stroke-width="2">
-<circle cx="120" cy="90" r="34"/><circle cx="185" cy="60" r="22"/><circle cx="1450" cy="80" r="30"/><circle cx="1520" cy="130" r="20"/><circle cx="1380" cy="55" r="16"/>
-</g>
-<g fill="#d9d0ff"><circle cx="108" cy="78" r="7"/><circle cx="1438" cy="68" r="6"/></g>
-<g transform="rotate(-10 300 300)">
-<rect x="225" y="180" width="150" height="215" rx="18" fill="#ffffff" stroke="url(#gold)" stroke-width="5"/>
-<text x="250" y="240" font-family="Georgia,serif" font-size="64" font-weight="bold" fill="#0b3d91">A</text>
-<text x="285" y="335" font-family="Georgia,serif" font-size="72" fill="#0b3d91">&#9824;</text>
-</g>
-<g transform="rotate(9 420 300)">
-<rect x="345" y="185" width="150" height="215" rx="18" fill="#fff8e6" stroke="url(#gold)" stroke-width="5"/>
-<text x="368" y="245" font-family="Georgia,serif" font-size="64" font-weight="bold" fill="#b91c1c">K</text>
-<text x="405" y="340" font-family="Georgia,serif" font-size="72" fill="#b91c1c">&#9829;</text>
-</g>
-<g font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle">
-<circle cx="1240" cy="330" r="62" fill="#c9a227" stroke="#ffffff" stroke-width="10" stroke-dasharray="18 14"/>
-<text x="1240" y="345" font-size="34" fill="#041c44">21</text>
-<circle cx="1365" cy="360" r="48" fill="#4b2e83" stroke="#ffffff" stroke-width="8" stroke-dasharray="14 11"/>
-<text x="1365" y="372" font-size="24" fill="#ffffff">sats</text>
-</g>
-<path d="M1150 120 L1065 265 L1125 265 L1085 385 L1215 225 L1145 225 Z" fill="url(#gold)" stroke="#fff3c4" stroke-width="3"/>
-<text x="800" y="185" text-anchor="middle" font-family="Georgia,serif" font-size="92" font-weight="bold" letter-spacing="4" fill="#ffffff">21 SATS</text>
-<text x="800" y="255" text-anchor="middle" font-family="Arial,sans-serif" font-size="44" font-weight="bold" letter-spacing="10" fill="url(#gold)">LIGHTNING BLACKJACK</text>
-<text x="800" y="320" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" letter-spacing="3" fill="#dbeafe">HGX ARCADE &#183; YOUR KEYS &#183; YOUR NODE</text>
-<text x="800" y="375" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" fill="#bfdbfe">Counting + Prediction &#183; Live Heatmap &#183; Provably Fair &#183; Bitcoin Only</text>
+<g fill="url(#berry)" stroke="#b9a7ff" stroke-width="2"><circle cx="90" cy="75" r="28"/><circle cx="150" cy="50" r="18"/><circle cx="1490" cy="70" r="26"/><circle cx="1550" cy="115" r="17"/></g>
+<g transform="rotate(-10 150 320)"><rect x="90" y="225" width="120" height="175" rx="16" fill="#ffffff" stroke="url(#gold)" stroke-width="5"/><text x="112" y="280" font-family="Georgia,serif" font-size="52" font-weight="bold" fill="#0b3d91">A</text><text x="140" y="365" font-size="60" fill="#0b3d91">&#9824;</text></g>
+<g transform="rotate(9 270 320)"><rect x="210" y="230" width="120" height="175" rx="16" fill="#fff8e6" stroke="url(#gold)" stroke-width="5"/><text x="232" y="285" font-family="Georgia,serif" font-size="52" font-weight="bold" fill="#b91c1c">K</text><text x="260" y="370" font-size="60" fill="#b91c1c">&#9829;</text></g>
+<path d="M1310 105 L1235 240 L1290 240 L1255 350 L1370 200 L1305 200 Z" fill="url(#gold)" stroke="#fff3c4" stroke-width="3"/>
+<g font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle"><circle cx="1415" cy="345" r="55" fill="#c9a227" stroke="#ffffff" stroke-width="9" stroke-dasharray="16 12"/><text x="1415" y="360" font-size="32" fill="#041c44">21</text><circle cx="1520" cy="375" r="42" fill="#4b2e83" stroke="#ffffff" stroke-width="7" stroke-dasharray="12 10"/><text x="1520" y="387" font-size="21" fill="#ffffff">sats</text></g>
+<text x="800" y="180" text-anchor="middle" font-family="Georgia,serif" font-size="96" font-weight="bold" letter-spacing="4" fill="#ffffff">21 SATS</text>
+<text x="800" y="252" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="bold" letter-spacing="7" fill="url(#gold)">LIGHTNING BLACKJACK</text>
+<text x="800" y="318" text-anchor="middle" font-family="Arial,sans-serif" font-size="29" letter-spacing="3" fill="#dbeafe">HGX ARCADE &#183; YOUR KEYS &#183; YOUR NODE</text>
+<text x="800" y="372" text-anchor="middle" font-family="Arial,sans-serif" font-size="23" fill="#bfdbfe">Counting + Prediction &#183; Live Heatmap &#183; Provably Fair &#183; Bitcoin Only</text>
 </svg>

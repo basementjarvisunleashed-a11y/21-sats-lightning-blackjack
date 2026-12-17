@@ -2,7 +2,7 @@
 
 Only Bitcoin. Self-sovereign. Open source for life. No middleman. All verified. Scales forever as Bitcoin scales.
 
-**85 live / 15 roadmap** — honest status, roadmap is not live.
+**79 live / 21 roadmap (audit-corrected)** — honest status, roadmap is not live.
 
 API: `/api/bitcoin17` · `/denomination` · `/supply` · `/scale` · `/verify` · `/no-middleman` · `/ecosystem`
 

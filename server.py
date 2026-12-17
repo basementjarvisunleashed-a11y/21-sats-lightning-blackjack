@@ -9287,7 +9287,7 @@ FEATURE_REGISTRY = [
     ("sovereign_privacy_grade", "sovereign", "Operator privacy grade", "/api/sovereign/privacy"),
     ("sovereign_checklists", "sovereign", "Backup/dealer/player checklists", "/api/sovereign/checklist"),
     ("sovereign_manifest", "sovereign", "Export manifest SHA-256 hashing", "/api/sovereign/manifest"),
-    ("rail16_100", "rail-v16", "100 rail/side watcher features (90 live / 10 roadmap)", "/api/rail16"),
+    ("rail16_100", "rail-v16", "100 rail/side watcher features (35 live / 65 roadmap, audit-corrected)", "/api/rail16"),
     ("rail16_odds", "rail-v16", "Rail+side odds/RTP calculator", "/api/rail16"),
     ("rail16_leaderboard", "rail-v16", "Rail/side leaderboard", "/api/rail16"),
     ("rail16_watcher", "rail-v16", "Watcher XP/levels/badges/missions", "/api/rail16"),
@@ -9297,7 +9297,7 @@ FEATURE_REGISTRY = [
     ("rail16_streaks", "rail-v16", "Watcher streaks", "/api/rail16"),
     ("rail16_safety", "rail-v16", "Rail responsible limits/anti-collusion", "/api/rail16"),
     ("rail16_proof", "rail-v16", "Rail proof/flex", "/api/rail16"),
-    ("btc17_100","bitcoin-v17","100 Bitcoin-only features (85 live / 15 roadmap)","/api/bitcoin17"),
+    ("btc17_100","bitcoin-v17","100 Bitcoin-only features (79 live / 21 roadmap, audit-corrected)","/api/bitcoin17"),
     ("btc17_denomination","bitcoin-v17","Sats-only denomination checker","/api/bitcoin17/denomination"),
     ("btc17_supply","bitcoin-v17","Supply/halving scale clock","/api/bitcoin17/supply"),
     ("btc17_scale","bitcoin-v17","Operator scaling planner","/api/bitcoin17/scale"),
@@ -9441,10 +9441,10 @@ class Handler(BaseHTTPRequestHandler):
                     q=parse_qs(urlparse(self.path).query); g=lambda k,d="":q.get(k,[d])[0]
                     sub=path.rsplit("/",1)[-1]
                     with db() as c:
-                        rows=[dict(r) for r in c.execute("SELECT bettor,status,amount,payout,pick FROM rail_bets ORDER BY id DESC LIMIT 500").fetchall()]
+                        rows=[dict(r) for r in c.execute("SELECT bettor,status,amount,payout,pick,ts,currency,seat_index FROM rail_bets ORDER BY id DESC LIMIT 500").fetchall()]; me=current_player(self,c)
                     if sub=="odds": self.send_json(rail16_lib.odds(int(g("stake","100"))))
-                    elif sub=="leaderboard": self.send_json(rail16_lib.leaderboard(rows,g("kind","rail")))
-                    elif sub=="watcher": self.send_json(rail16_lib.watcher(rows,int(g("rounds","0"))))
+                    elif sub=="leaderboard": self.send_json(rail16_lib.leaderboard(rows,g("kind","rail"),bettor=me))
+                    elif sub=="watcher": self.send_json(rail16_lib.watcher(rows,int(g("rounds","0")),bettor=me))
                     elif sub=="party": self.send_json(rail16_lib.party(g("host","guest")))
                     elif sub=="sentiment": self.send_json(rail16_lib.sentiment(rows))
                     else: self.send_json({"error":"unknown rail16 endpoint"},404)
@@ -9519,6 +9519,13 @@ class Handler(BaseHTTPRequestHandler):
                     elif sub == "checklist": self.send_json(sovereign_lib.checklist(g("name","backup")))
                     elif sub == "manifest": self.send_json(sovereign_lib.manifest(
                         {"table":"genesis","version":VERSION}))
+                    elif sub == "verify-chain":
+                        raw=g("entries")
+                        if raw:
+                            try: self.send_json(sovereign_lib.verify_chain_payload(raw))
+                            except ValueError as e: self.send_json({"error":str(e)},400)
+                        else:
+                            with db() as c: self.send_json(verify_chains(c))
                     else: self.send_json({"error":"unknown sovereign endpoint"}, 404)
                 elif path == "/api/games":
                     with db() as c:

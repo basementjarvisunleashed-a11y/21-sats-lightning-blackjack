@@ -7,7 +7,7 @@ Stdlib only. Real logic: sovereignty score, ladder, timelock/channel/fee
 planners, address/invoice parsing, halving/supply maths, hash-chain verify,
 backup/privacy checklists, export manifest hashing.
 """
-import hashlib, json, re, time
+import hashlib, hmac, json, math, re
 
 # (id, category, name, status, where/how)
 FEATURES = [
@@ -119,10 +119,53 @@ FEATURES = [
  ("sov96_rgb","future","RGB client-side validation prizes","roadmap","docs/FUTURE-PROOF.md"),
  ("sov97_bitvm","future","BitVM dispute resolution research","roadmap","docs/FUTURE-PROOF.md"),
  ("sov98_covenants_watch","future","Covenants (CTV/APO) watch + design","roadmap","docs/TIMELOCKS.md"),
- ("sov99_export_manifest","future","Signed export manifest hashing","live","/api/sovereign/manifest"),
+ ("sov99_export_manifest","future","Export manifest hashing (sign with your own key)","live","/api/sovereign/manifest"),
  ("sov100_thesis_manifesto","future","Thesis manifesto: incentivize node+LND+Nostr","live","README hero"),
 ]
 assert len(FEATURES) == 100, len(FEATURES)
+assert [int(re.match(r"sov(\d+)_", f[0]).group(1)) for f in FEATURES] == list(range(1, 101)), "sov numbering must be 01..100"
+
+GENESIS_HASH = "0" * 64
+_HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
+
+def _int(value, name, lo=None, hi=None):
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer")
+    if isinstance(value, int):
+        out = value
+    elif isinstance(value, float) and math.isfinite(value) and value.is_integer():
+        out = int(value)
+    elif isinstance(value, str) and re.fullmatch(r"[+-]?\d+", value.strip()):
+        out = int(value.strip())
+    else:
+        raise ValueError(f"{name} must be an integer")
+    if lo is not None and out < lo:
+        raise ValueError(f"{name} must be >= {lo}")
+    if hi is not None and out > hi:
+        raise ValueError(f"{name} must be <= {hi}")
+    return out
+
+def _num(value, name, lo=None, hi=None):
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a number")
+    try:
+        out = float(value.strip()) if isinstance(value, str) else float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a number") from None
+    if not math.isfinite(out):
+        raise ValueError(f"{name} must be finite")
+    if lo is not None and out < lo:
+        raise ValueError(f"{name} must be >= {lo}")
+    if hi is not None and out > hi:
+        raise ValueError(f"{name} must be <= {hi}")
+    return out
+
+def _flags(flags):
+    if flags is None:
+        return {}
+    if not isinstance(flags, dict):
+        raise ValueError("flags must be a dict")
+    return flags
 
 def summary():
     live = sum(1 for f in FEATURES if f[3] == "live")
@@ -134,6 +177,11 @@ def summary():
                       "their own Bitcoin node + LND + Nostr."}
 
 def features(category=None, status=None):
+    if status is not None and status not in ("live", "roadmap"):
+        raise ValueError("status must be 'live' or 'roadmap'")
+    cats = {f[1] for f in FEATURES}
+    if category is not None and category not in cats:
+        raise ValueError(f"unknown category {category!r}; available: {sorted(cats)}")
     out = [{"id": i, "category": c, "name": n, "status": s, "where": w}
            for i, c, n, s, w in FEATURES
            if (not category or c == category) and (not status or s == status)]
@@ -155,63 +203,235 @@ WEIGHTS = {"own_core":25,"own_lnd":20,"own_nostr_keys":15,"own_relay":5,
            "watchtower":10,"fedimint_guardian":10,"btcpay":5,"tor":5,
            "backups":5}
 def score(flags):
+    flags = _flags(flags)
     got = sum(w for k, w in WEIGHTS.items() if flags.get(k))
     rung = [n for n, h, s in LADDER if got >= s][-1]
     nxt = next(({"name": n, "how": h, "score": s} for n, h, s in LADDER if got < s), None)
     return {"score": got, "max": 100, "rung": rung, "next": nxt,
-            "missing": [k for k in WEIGHTS if not flags.get(k)], "weights": WEIGHTS}
+            "missing": [k for k in WEIGHTS if not flags.get(k)], "weights": dict(WEIGHTS)}
 
 def timelock(blocks=None, days=None, height=None):
-    if days is not None: blocks = int(float(days) * 144)
-    blocks = int(blocks or 0)
+    if blocks is None and days is None:
+        raise ValueError("give blocks or days")
+    from_days = None
+    if days is not None:
+        d = _num(days, "days")
+        if d <= 0:
+            raise ValueError("days must be > 0")
+        # Ceil: never unlock earlier than the requested duration.
+        from_days = math.ceil(d * 144)
+    if blocks is not None:
+        blocks = _int(blocks, "blocks", 1, 500_000_000)
+        if from_days is not None and from_days != blocks:
+            raise ValueError(f"blocks={blocks} and days disagree ({from_days} blocks)")
+    else:
+        blocks = from_days
+    unlock = None
+    if height is not None:
+        h = _int(height, "height", 0, 499_999_999)  # >=500M is a CLTV timestamp, not a height
+        unlock = h + blocks
+    warnings = []
+    if blocks > 65535:
+        warnings.append("exceeds BIP68 CSV relative-lock maximum of 65535 blocks; use CLTV absolute height")
     return {"blocks": blocks, "approx_days": round(blocks / 144, 2),
             "approx_hours": round(blocks / 6, 1),
-            "unlock_height": (int(height) + blocks) if height else None,
+            "unlock_height": unlock, "csv_compatible": blocks <= 65535,
+            "warnings": warnings,
             "note": "CLTV absolute height / CSV relative blocks; ~10 min/block estimate."}
 
 def channel_plan(capacity_sats, fee_sat_vb=2, vbytes=170):
-    cap = int(capacity_sats); reserve = 10000; minimum = 20000
-    fee = int(float(fee_sat_vb) * int(vbytes))
-    need = cap + reserve + fee
+    cap = _int(capacity_sats, "capacity_sats", 1, 21_000_000 * 100_000_000)
+    rate = _num(fee_sat_vb, "fee_sat_vb")
+    if rate <= 0 or rate > 100_000:
+        raise ValueError("fee_sat_vb must be > 0 and <= 100000")
+    vb = _int(vbytes, "vbytes", 1, 1_000_000)
+    reserve = 10000; minimum = 20000
+    fee = math.ceil(rate * vb)
+    warnings = []
+    if cap < minimum:
+        warnings.append(f"capacity below LND minimum channel size of {minimum} sats")
     return {"capacity_sats": cap, "anchor_reserve_sats": reserve,
-            "estimated_fee_sats": fee, "total_needed_sats": need,
-            "minimum_channel_sats": minimum,
+            "estimated_fee_sats": fee, "total_needed_sats": cap + reserve + fee,
+            "minimum_channel_sats": minimum, "meets_minimum": cap >= minimum,
+            "warnings": warnings,
             "inbound_note": "Outbound = capacity at open; inbound needs peer/loop/pool or spend first."}
 
 def fees(vbytes=170):
-    return {"vbytes": int(vbytes), "scenarios": [
-        {"sat_vb": r, "fee_sats": int(r * int(vbytes))} for r in (1, 2, 5, 10, 25, 50)],
+    vb = _int(vbytes, "vbytes", 1, 1_000_000)
+    return {"vbytes": vb, "scenarios": [
+        {"sat_vb": r, "fee_sats": r * vb} for r in (1, 2, 5, 10, 25, 50)],
         "note": "Use your own mempool estimate; never trust a third party."}
 
 def clock(height):
-    h = int(height); halving = 210000; era = h // halving
-    nxt = (era + 1) * halving; subsidy = 50 / (2 ** era)
-    supply = sum(210000 * 50 / (2 ** e) for e in range(era)) + (h % halving) * subsidy
-    return {"height": h, "era": era, "subsidy_btc": subsidy,
+    h = _int(height, "height", 0, 100_000_000)
+    halving = 210000; era = h // halving
+    nxt = (era + 1) * halving
+    subsidy_sats = (5_000_000_000 >> era) if era < 33 else 0
+    # Exact issued supply including the block at height h itself.
+    issued_sats = sum(halving * (5_000_000_000 >> e) for e in range(min(era, 33)))
+    issued_sats += (h % halving + 1) * subsidy_sats
+    return {"height": h, "era": era, "subsidy_btc": subsidy_sats / 100_000_000,
+            "subsidy_sats": subsidy_sats,
             "next_halving_height": nxt, "blocks_to_halving": nxt - h,
             "approx_days_to_halving": round((nxt - h) / 144, 1),
-            "supply_btc_approx": round(supply, 2), "max_supply_btc": 21000000}
+            "supply_sats": issued_sats,
+            "supply_btc_approx": round(issued_sats / 100_000_000, 8),
+            "max_supply_btc": 21000000}
+
+# --- address / invoice validation (checksum-verified, stdlib only) ---
+_BECH32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+def _bech32_polymod(values):
+    gen = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]
+    chk = 1
+    for v in values:
+        b = chk >> 25
+        chk = (chk & 0x1ffffff) << 5 ^ v
+        for i in range(5):
+            if (b >> i) & 1:
+                chk ^= gen[i]
+    return chk
+
+def _bech32_check(hrp, data):
+    """data: list of 5-bit ints including 6-char checksum. Returns const or None."""
+    expanded = [ord(c) >> 5 for c in hrp] + [0] + [ord(c) & 31 for c in hrp]
+    const = _bech32_polymod(expanded + data)
+    return const if const in (1, 0x2bc830a3) else None
+
+def _convertbits(data, frm, to):
+    acc = bits = 0; out = []
+    for v in data:
+        acc = (acc << frm) | v; bits += frm
+        while bits >= to:
+            bits -= to; out.append((acc >> bits) & ((1 << to) - 1))
+    if bits >= frm or ((acc << (to - bits)) & ((1 << to) - 1)):
+        return None
+    return bytes(out)
+
+_B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+def _b58decode(s):
+    n = 0
+    for c in s:
+        if c not in _B58:
+            return None
+        n = n * 58 + _B58.index(c)
+    raw = n.to_bytes((n.bit_length() + 7) // 8, "big") if n else b""
+    return b"\x00" * (len(s) - len(s.lstrip("1"))) + raw
 
 def address(addr):
-    a = (addr or "").strip(); low = a.lower()
-    kind = ("taproot (P2TR)" if low.startswith("bc1p") else
-            "segwit v0 (P2WPKH/P2WSH)" if low.startswith("bc1q") else
-            "nested segwit (P2SH)" if a.startswith("3") else
-            "legacy (P2PKH)" if a.startswith("1") else
-            "testnet/signet" if low.startswith(("tb1", "m", "n", "2")) else "unknown")
-    return {"address": a, "type": kind, "mainnet": low.startswith(("bc1",)) or a[:1] in "13",
-            "hygiene": "Never reuse addresses; fresh address per deposit; verify on your own node."}
+    hygiene = "Never reuse addresses; fresh address per deposit; verify on your own node."
+    def bad(error):
+        return {"address": addr.strip() if isinstance(addr, str) else addr,
+                "valid": False, "type": "unknown", "network": None,
+                "mainnet": False, "error": error, "hygiene": hygiene}
+    if not isinstance(addr, str) or not addr.strip():
+        return bad("empty or non-string address")
+    a = addr.strip(); low = a.lower()
+    m = re.match(r"^(bc|tb|bcrt)1", low)
+    if m:
+        if a != low and a != a.upper():
+            return bad("mixed-case bech32 address")
+        if len(a) > 90:
+            return bad("bech32 address too long")
+        hrp, sep, data_part = low.rpartition("1")
+        if hrp not in ("bc", "tb", "bcrt") or len(data_part) < 6:
+            return bad("malformed bech32 address")
+        if any(c not in _BECH32 for c in data_part):
+            return bad("invalid bech32 character")
+        data = [_BECH32.index(c) for c in data_part]
+        const = _bech32_check(hrp, data)
+        if const is None:
+            return bad("bech32 checksum mismatch")
+        version, program = data[0], _convertbits(data[1:-6], 5, 8)
+        if program is None or not (2 <= len(program) <= 40):
+            return bad("invalid witness program length")
+        if version == 0:
+            if const != 1 or len(program) not in (20, 32):
+                return bad("invalid segwit v0 program (bech32, 20 or 32 bytes)")
+            kind = "segwit v0 (P2WPKH)" if len(program) == 20 else "segwit v0 (P2WSH)"
+        elif version == 1:
+            if const != 0x2bc830a3 or len(program) != 32:
+                return bad("invalid taproot program (bech32m, 32 bytes)")
+            kind = "taproot (P2TR)"
+        else:
+            if const != 0x2bc830a3 or version > 16:
+                return bad("invalid future witness version (bech32m required)")
+            kind = f"segwit v{version} (future)"
+        network = {"bc": "mainnet", "tb": "testnet", "bcrt": "regtest"}[hrp]
+        return {"address": a, "valid": True, "type": kind, "network": network,
+                "mainnet": network == "mainnet", "error": None, "hygiene": hygiene}
+    raw = _b58decode(a)
+    if raw is None or len(raw) != 25:
+        return bad("not a valid base58check or bech32 address")
+    payload, check = raw[:21], raw[21:]
+    if hashlib.sha256(hashlib.sha256(payload).digest()).digest()[:4] != check:
+        return bad("base58check checksum mismatch")
+    kinds = {0x00: ("legacy (P2PKH)", "mainnet"), 0x05: ("nested segwit (P2SH)", "mainnet"),
+             0x6f: ("legacy (P2PKH)", "testnet"), 0xc4: ("nested segwit (P2SH)", "testnet")}
+    if payload[0] not in kinds:
+        return bad(f"unknown base58 version byte 0x{payload[0]:02x}")
+    kind, network = kinds[payload[0]]
+    return {"address": a, "valid": True, "type": kind, "network": network,
+            "mainnet": network == "mainnet", "error": None, "hygiene": hygiene}
 
 def invoice(inv):
-    s = (inv or "").strip().lower()
-    m = re.match(r"ln(bc|tb|bcrt)(\d+)?([munp])?1", s)
-    if not m: return {"valid_prefix": False, "note": "Not a BOLT11 invoice prefix."}
-    mult = {"m": 100000, "u": 100, "n": 0.1, "p": 0.0001, None: 100000000}
-    amount = int(int(m.group(2)) * mult[m.group(3)]) if m.group(2) else None
-    return {"valid_prefix": True, "network": {"bc":"mainnet","tb":"testnet","bcrt":"regtest"}[m.group(1)],
-            "amount_sats": amount, "note": "Verify amount + destination in your own wallet before paying."}
+    """Structural BOLT11 validation: HRP, amount, bech32 checksum, length.
+
+    Does NOT verify the signature or tagged fields; a wallet must do that.
+    """
+    note = "Verify amount + destination in your own wallet before paying."
+    def bad(error, valid_prefix=False, network=None, msats=None):
+        return {"valid": False, "valid_prefix": valid_prefix, "network": network,
+                "amount_msats": msats,
+                "amount_sats": (msats // 1000 if msats is not None and msats % 1000 == 0 else None),
+                "checksum_valid": False, "signature_verified": False,
+                "error": error, "note": note}
+    if not isinstance(inv, str) or not inv.strip():
+        return bad("empty or non-string invoice")
+    s = inv.strip()
+    if s.lower().startswith("lightning:"):
+        s = s[len("lightning:"):]
+    if s != s.lower() and s != s.upper():
+        return bad("mixed-case invoice")
+    s = s.lower()
+    if len(s) > 4096:
+        return bad("invoice too long")
+    hrp, sep, data_part = s.rpartition("1")
+    m = re.fullmatch(r"ln(bcrt|tbs|bc|tb)(?:(\d+)([munp])?)?", hrp)
+    if not sep or not m:
+        return bad("not a BOLT11 invoice prefix")
+    network = {"bc": "mainnet", "tb": "testnet", "bcrt": "regtest", "tbs": "signet"}[m.group(1)]
+    msats = None
+    if m.group(2) is not None:
+        digits, mult = m.group(2), m.group(3)
+        if len(digits) > 1 and digits.startswith("0"):
+            return bad("amount has leading zero", True, network)
+        amount = int(digits)
+        if amount == 0:
+            return bad("amount is zero", True, network)
+        # Exact millisatoshi maths: 1 BTC = 100_000_000_000 msat.
+        per = {None: 100_000_000_000, "m": 100_000_000, "u": 100_000, "n": 100}
+        if mult == "p":
+            if amount % 10:
+                return bad("pico amount must end in 0 (whole millisatoshis)", True, network)
+            msats = amount // 10
+        else:
+            msats = amount * per[mult]
+        if msats > 21_000_000 * 100_000_000_000:
+            return bad("amount exceeds 21M BTC", True, network)
+    # 7-char timestamp + tagged fields + 104-char signature + 6-char checksum.
+    if len(data_part) < 117 or any(c not in _BECH32 for c in data_part):
+        return bad("invoice data too short or invalid character", True, network, msats)
+    data = [_BECH32.index(c) for c in data_part]
+    if _bech32_check(hrp, data) != 1:
+        return bad("bech32 checksum mismatch", True, network, msats)
+    return {"valid": True, "valid_prefix": True, "network": network,
+            "amount_msats": msats,
+            "amount_sats": (msats // 1000 if msats is not None and msats % 1000 == 0 else None),
+            "checksum_valid": True, "signature_verified": False,
+            "error": None, "note": note}
 
 def privacy(flags):
+    flags = _flags(flags)
     pts = {"tor":30,"own_node":25,"no_kyc":15,"cashu_fedimint":15,"address_hygiene":15}
     got = sum(w for k, w in pts.items() if flags.get(k))
     grade = "A" if got >= 85 else "B" if got >= 65 else "C" if got >= 45 else "D" if got >= 25 else "F"
@@ -231,21 +451,99 @@ CHECKLISTS = {
             "Fresh address per deposit", "Limits set before playing"],
 }
 def checklist(name="backup"):
-    return {"name": name, "items": CHECKLISTS.get(name, []),
+    if not isinstance(name, str) or name.strip().lower() not in CHECKLISTS:
+        raise ValueError(f"unknown checklist {name!r}; available: {sorted(CHECKLISTS)}")
+    key = name.strip().lower()
+    return {"name": key, "items": list(CHECKLISTS[key]),
             "available": list(CHECKLISTS)}
 
-def verify_chain(entries):
-    """Entries: [{data, prev, hash}] hash = sha256(prev+data)."""
-    prev = "0" * 64; ok = True; bad = None
-    for i, e in enumerate(entries or []):
-        expect = hashlib.sha256((prev + str(e.get("data", ""))).encode()).hexdigest()
-        if e.get("prev", prev) != prev or e.get("hash") != expect:
-            ok, bad = False, i; break
-        prev = e["hash"]
-    return {"ok": ok, "count": len(entries or []), "head": prev if ok else None,
-            "first_bad_index": bad}
+def chain_entry(data, prev=GENESIS_HASH):
+    if not isinstance(data, str):
+        raise ValueError("data must be a string")
+    if not isinstance(prev, str) or not _HEX64.match(prev):
+        raise ValueError("prev must be a 64-char hex hash")
+    prev = prev.lower()
+    return {"data": data, "prev": prev,
+            "hash": hashlib.sha256((prev + data).encode()).hexdigest()}
 
-def manifest(items):
-    blob = json.dumps(items or {}, sort_keys=True).encode()
-    return {"sha256": hashlib.sha256(blob).hexdigest(), "items": items,
-            "note": "Hash this manifest, sign it with your Nostr key, publish anywhere."}
+def build_chain(items):
+    if not isinstance(items, (list, tuple)):
+        raise ValueError("items must be a list of strings")
+    entries, prev = [], GENESIS_HASH
+    for item in items:
+        entry = chain_entry(item, prev)
+        entries.append(entry); prev = entry["hash"]
+    return entries
+
+def verify_chain(entries):
+    """Verify [{data, prev, hash}] where hash = sha256(prev + data).
+
+    Malformed or tampered chains return ok=False with first_bad_index and
+    error; they never raise and never silently pass on missing fields.
+    """
+    def fail(count, index, error, checked=0):
+        return {"ok": False, "count": count, "checked": checked, "head": None,
+                "first_bad_index": index, "error": error}
+    if not isinstance(entries, (list, tuple)):
+        return fail(0, None, "entries must be a list of {data, prev, hash} objects")
+    if len(entries) > 100_000:
+        return fail(len(entries), None, "too many entries (max 100000)")
+    prev = GENESIS_HASH
+    for i, e in enumerate(entries):
+        if not isinstance(e, dict):
+            return fail(len(entries), i, "entry is not an object", i)
+        missing = [k for k in ("data", "prev", "hash") if k not in e]
+        if missing:
+            return fail(len(entries), i, f"entry missing field(s): {', '.join(missing)}", i)
+        if not isinstance(e["data"], str) or len(e["data"]) > 100_000:
+            return fail(len(entries), i, "data must be a string (max 100000 chars)", i)
+        for field in ("prev", "hash"):
+            if not isinstance(e[field], str) or not _HEX64.match(e[field]):
+                return fail(len(entries), i, f"{field} must be a 64-char hex hash", i)
+        if e["prev"].lower() != prev:
+            return fail(len(entries), i, "prev does not match previous hash", i)
+        expect = hashlib.sha256((prev + e["data"]).encode()).hexdigest()
+        if not hmac.compare_digest(e["hash"].lower(), expect):
+            return fail(len(entries), i, "hash mismatch (data tampered or wrong hash)", i)
+        prev = expect
+    return {"ok": True, "count": len(entries), "checked": len(entries),
+            "head": prev, "first_bad_index": None, "error": None}
+
+def verify_chain_payload(payload):
+    """Route-ready wrapper for GET/POST /api/sovereign/verify-chain.
+
+    Accepts a list of entries, {"entries": [...]}, or a JSON string/bytes of
+    either. Raises ValueError on malformed JSON/shape so the server route can
+    answer 400; a well-formed but tampered chain returns ok=False (200).
+    """
+    if isinstance(payload, (bytes, bytearray)):
+        payload = payload.decode("utf-8", "strict")
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except (ValueError, UnicodeDecodeError):
+            raise ValueError("entries must be valid JSON") from None
+    if isinstance(payload, dict):
+        if "entries" not in payload:
+            raise ValueError('expected {"entries": [{data, prev, hash}, ...]}')
+        payload = payload["entries"]
+    if not isinstance(payload, (list, tuple)):
+        raise ValueError("entries must be a list of {data, prev, hash} objects")
+    return verify_chain(list(payload))
+
+def manifest(items, expected_sha256=None):
+    if not isinstance(items, dict):
+        raise ValueError("items must be a dict")
+    try:
+        blob = json.dumps(items, sort_keys=True, allow_nan=False).encode()
+    except (TypeError, ValueError):
+        raise ValueError("items must be JSON-serializable") from None
+    digest = hashlib.sha256(blob).hexdigest()
+    verified = None
+    if expected_sha256 is not None:
+        if not isinstance(expected_sha256, str) or not _HEX64.match(expected_sha256):
+            raise ValueError("expected_sha256 must be a 64-char hex hash")
+        verified = hmac.compare_digest(digest, expected_sha256.lower())
+    return {"sha256": digest, "items": items, "verified": verified,
+            "note": "Hash this manifest, sign it with your own Nostr key, publish anywhere. "
+                    "This module hashes only; it does not sign."}

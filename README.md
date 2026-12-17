@@ -48,7 +48,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 > blind-tested on holdout shoes: [docs/COUNTING-BLIND-TEST-V18.md](docs/COUNTING-BLIND-TEST-V18.md).
 > Two feature hundreds define this game:
 > **[100 self-sovereign features (v15): 79 live / 21 roadmap](#100-self-sovereign-features-v15)**
-> and **[100 Bitcoin-only features (v17): 85 live / 15 roadmap](#100-bitcoin-only-features-v17)**.
+> and **[100 Bitcoin-only features (v17): 79 live / 21 roadmap (audit-corrected)](#100-bitcoin-only-features-v17)**.
 > Real sats locked in beta; play/fake sats everywhere. Core-fix proof:
 > [docs/CORE-FIX-2026-12-16.md](docs/CORE-FIX-2026-12-16.md).
 
@@ -169,7 +169,7 @@ shifts odds at the margins, it does not see the future.
 Bitcoin — self-sovereign, completely open source for life, no
 middleman, all verified — and lock in the Bitcoin ecosystem so the
 game scales forever as Bitcoin scales. 10 categories × 10,
-**85 live / 15 roadmap**, honest count. Full list:
+**79 live / 21 roadmap (audit-corrected)**, honest count. Full list:
 [docs/FEATURES-100-BITCOIN-ONLY.md](docs/FEATURES-100-BITCOIN-ONLY.md).
 Live API: `GET /api/bitcoin17` (`/denomination /supply /scale
 /verify /no-middleman /ecosystem`).

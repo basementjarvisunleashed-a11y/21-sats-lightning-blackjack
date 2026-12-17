@@ -1,6 +1,6 @@
 import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-os.environ.setdefault("MOCK_LNBITS", "1")
+os.environ.setdefault("LNBITS_MOCK", "1")
 import server
 class Audit(unittest.TestCase):
     def test_score_shape(self):

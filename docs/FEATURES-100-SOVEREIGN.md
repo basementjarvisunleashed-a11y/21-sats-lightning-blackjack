@@ -31,7 +31,7 @@ API: `GET /api/sovereign` (filter `?category=&status=`), `/ladder /score /privac
 - [ ] **sov16_hold_invoice_escrow** Hold-invoice bet escrow with expiry refund — `roadmap` — docs/TIMELOCKS.md
 - [x] **sov17_inbound_liquidity** Inbound liquidity planner (loop/pool/peer) — `live` — /api/sovereign/channel-plan
 - [x] **sov18_channel_backup** Static channel backup (SCB) checklist — `live` — /api/sovereign/checklist
-- [x] **sov19_bolt11_parse** BOLT11 invoice amount/network parser — `live` — /api/sovereign/invoice
+- [x] **sov17_bolt11_parse** BOLT11 invoice amount/network parser — `live` — /api/sovereign/invoice
 - [ ] **sov20_bolt12_offers** BOLT12 offers for table deposits — `roadmap` — docs/FUTURE-PROOF.md
 
 ## custody

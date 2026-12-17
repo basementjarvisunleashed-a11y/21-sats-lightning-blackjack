@@ -1,5 +1,9 @@
 # Changelog
 
+## Audit correction — 2026-12-17
+- Full button/API/logic audit: UI footer/Cashier/modal/drawer fixes; rail16 odds/watcher/leaderboard corrected, honest 35 live / 65 roadmap; bitcoin17 honest 79/21; sovereign verify-chain + checksum validation; CI runs all suites. See docs/AUDIT-100-2026-12-17.md.
+
+
 ## v18.0.0-beta — 2026-12-17 (counting + prediction engine, health version 18)
 - Card counting + next-card prediction: `counting18.py` + `/api/count18/*`.
   Hi-Lo / KO (pivot, key count) / Omega II (ace side count) / Wong Halves

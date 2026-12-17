@@ -124,6 +124,31 @@ body{font-variant-numeric:tabular-nums}:focus-visible{outline:3px solid #f5c542;
 }
 .seatBtn.sel{background:radial-gradient(circle at 35% 30%,#ffe08a,#d97706);color:#2a1a00;border-color:#f5c542}
 @media(max-height:820px) and (min-width:761px){.table{height:46vh;min-height:340px}.dock{padding-bottom:84px}}
+/* Fixed-footer clearance + overlay scroll fixes. Body padding lets the
+   dock/panel bottom buttons scroll clear of the player bar; modal
+   bottom padding keeps the whole sheet above it; drawer gets dvh
+   height, contained touch scrolling and end padding so its last
+   items are reachable on iPhone. */
+html{scroll-padding-bottom:130px}
+body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.dock{padding-bottom:24px}
+.panel{scroll-margin-bottom:130px}
+.drawer{height:100dvh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.modal{padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+.sheet{max-height:100%;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media(max-width:760px){
+ body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+ /* Cashier was clipped off the right edge: the old
+    .bal:nth-of-type(2) never matched (name block is div #2), so the
+    real-sats pill stayed and pushed Cashier out of the nowrap bar. */
+ .pbin{overflow:visible;padding-bottom:calc(7px + env(safe-area-inset-bottom))}
+ .pbin .bal:last-of-type{display:none}
+ .pbin>div:nth-of-type(2){min-width:0;overflow:hidden}
+ #pname{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .pbin .act{flex:none;margin-left:auto}
+ .modal{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+ .sheet{padding:20px 16px}
+}
 </style></head><body>
 <header class="topbar"><a href="/" style="text-decoration:none"><button class="act">← Lobby</button></a>
 <div class="brand">21 Sats Lightning Blackjack · HGX Arcade</div><span class="beta">BETA · PLAY SATS</span>
@@ -188,7 +213,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';set
 function beep(f=660){if(!$('soundOn').checked)return;try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.value=.06;o.connect(g);g.connect(a.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.18);o.stop(a.currentTime+.2)}catch(e){}}
 async function ensureGuest(){if(guest||session)return;const d=await api('/api/guest','POST',{});guest=d.guest_token;localStorage.setItem('hgx_guest_token',guest)}
 function setMode(m){mode=m;$('tabSolo').className=m==='solo'?'on':'';$('tabTable').className=m==='table'?'on':'';history.replaceState(null,'',m==='solo'?'/blackjack?solo=1':'/blackjack');render()}
-function drawer(o){$('drawer').classList.toggle('open',o);$('scrim').classList.toggle('on',o)}
+function drawer(o){$('drawer').classList.toggle('open',o);$('scrim').classList.toggle('on',o);document.body.style.overflow=o?'hidden':''}
 $('focusMode').onchange=e=>{focus=e.target.checked;$('panel').classList.remove('on')};
 const CHIPS=[[21,'#2563eb'],[100,'#dc2626'],[210,'#7c3aed'],[500,'#059669'],[1000,'#111827'],[2100,'#d97706']];
 function cardHTML(c,i,badge,grey){if(!c)return'';if(c.face_down)return`<div class="card back" style="animation-delay:${i*0.14}s">21♠</div>`;
@@ -302,15 +327,15 @@ function showPanel(name){if(focus){toast('Focus Mode is on — turn it off in ME
  else if(name==='controls')p.innerHTML=`<h2>Stay in control</h2><p>Limits, reality checks and time-out live in the engine. Withdrawals/exits are never gated, even in time-out.</p>
  <button class="act" onclick="toast('Take a break — your balance and record are saved.')">TAKE A BREAK</button>`;
  else if(name==='chat')p.innerHTML=`<h2>Table chat</h2><div id="chatlog" class="muted">Quick chat buttons are under the table. Or type:</div>
- <input id="chatin" placeholder="Say something friendly"><button class="gold" onclick="sendChat()">SEND</button>`;
+ <input id="chatin" placeholder="Say something friendly" onkeydown="if(event.key==='Enter')sendChat()"><button class="gold" onclick="sendChat()">SEND</button>`;
  p.scrollIntoView({behavior:'smooth'})}
-async function faucet(){try{await api('/api/faucet','POST',{});toast('Free play sats added.');load()}catch(e){toast(e.message)}}
-async function sendChat(){const v=$('chatin').value.trim();if(!v)return;try{await api('/api/chat','POST',{text:v});$('chatin').value='';toast('Sent.')}catch(e){toast(e.message)}}
+async function faucet(){try{await ensureGuest();await api('/api/faucet','POST',{});toast('Free play sats added.');load()}catch(e){toast(e.message)}}
+async function sendChat(){const v=$('chatin').value.trim();if(!v){toast('Type a message first, then press SEND.');$('chatin').focus();return}try{await ensureGuest();await api('/api/chat','POST',{text:v});$('chatin').value='';toast('Sent.')}catch(e){toast(e.message)}}
 async function nip07(){if(!window.nostr){toast('No Nostr signer found. Install Alby or nos2x — guest play still works.');return}
  try{const c=await api('/api/nostr/challenge');const ev=await window.nostr.signEvent({kind:22242,created_at:Math.floor(Date.now()/1000),tags:[],content:c.challenge});
  const d=await api('/api/nostr/login','POST',{event:ev,guest_token:guest});session=d.session_token||d.token;if(session)localStorage.setItem('hgx_session_token',session);toast('Logged in with Nostr.');load()}catch(e){toast('Login failed: '+e.message)}}
-function closeModal(){$('modal').classList.remove('on')}
-async function openModal(kind){drawer(false);const b=$('modalBody');$('modal').classList.add('on');b.innerHTML='<h2>Loading…</h2>';
+function closeModal(){$('modal').classList.remove('on');document.body.style.overflow=''}
+async function openModal(kind){drawer(false);document.body.style.overflow='hidden';const b=$('modalBody');$('modal').classList.add('on');b.innerHTML='<h2>Loading…</h2>';
  try{
  if(kind==='missions'){const hands=S?.stats?.hands||0,wins=S?.stats?.wins||0,bj=S?.stats?.blackjacks||0;
   const rows=[['🃏','Play hands','Daily mission',Math.min(hands,10),10,'+100 XP · 210 play sats'],
@@ -360,11 +385,11 @@ async function openModal(kind){drawer(false);const b=$('modalBody');$('modal').c
   `<div class="podium">${tiers.map((t,i)=>`<div><div class="avatar" style="margin:auto">${t[0][0]}</div><b>${t[0]}</b><div>${t[1]}</div><div class="block" style="height:${34+i*12}px"></div></div>`).join('')}</div>
   <p style="text-align:center">You: <b>${vip.title||'Railbird'}</b> · ${fmt(vip.xp||0)} XP · rakeback claimable ${fmt(vip.rakeback_claimable_sats?.play||0)} play sats</p>`}
  }catch(e){b.innerHTML='<h2>Could not load</h2><p>'+e.message+'</p><button class="claim" onclick="closeModal()">CLOSE</button>'}}
-async function claimMission(){try{await api('/api/faucet','POST',{});toast('Mission reward claimed: play sats added.');closeModal();load()}catch(e){toast(e.message)}}
+async function claimMission(){try{await ensureGuest();await api('/api/faucet','POST',{});toast('Mission reward claimed: play sats added.');closeModal();load()}catch(e){toast(e.message)}}
 setMode(mode);load();setInterval(()=>{if(!busy)load()},4000);
 if(location.hash==='#cashier')setTimeout(()=>showPanel('cashier'),600);
 if(location.hash==='#controls')setTimeout(()=>showPanel('controls'),600);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){drawer(false);document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'))}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){drawer(false);closeModal()}});
 </script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 <script>
 /* Controllers (Gamepad API standard mapping): Xbox, PlayStation,

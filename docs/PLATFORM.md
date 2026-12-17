@@ -99,4 +99,4 @@ Layout (order/hidden/sizes/collapsed) persists on-device in
 `localStorage` key `hgx_lobby_widgets_v1`. Mobile stacks, iPad is a
 2-column grid, desktop a 3-column dashboard. The classic lobby sections
 remain below, labeled as optional detail. Health version stays integer
-14; registry grows by 14 `lobby_*` features (286 live).
+14; registry grows by 14 `lobby_*` features (287 live).

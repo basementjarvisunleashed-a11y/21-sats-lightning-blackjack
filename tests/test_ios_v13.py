@@ -23,7 +23,7 @@ class TestIcons(unittest.TestCase):
         for fid in ("ios_pwa_icons", "ios_install_coach", "ipad_split_table",
                     "web_push", "session_handoff", "capacitor_shell"):
             self.assertIn(fid, ids)
-        self.assertEqual(s.VERSION, 16)
+        self.assertEqual(s.VERSION, 18)
 
 
 class TestCrypto(unittest.TestCase):

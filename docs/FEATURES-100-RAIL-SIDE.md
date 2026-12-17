@@ -1,6 +1,6 @@
 # v16 — 100 Rail & Side-Bet Watcher Features
 
-**90 live / 10 roadmap, honest.** Watch and bet without a seat: rail picks, side bets with published odds/RTP, rail/side leaderboards, watcher XP/levels/badges/missions/streaks, watch parties, notifications, social proof, safety/anti-collusion. API: `/api/rail16`, `/odds`, `/leaderboard`, `/watcher`, `/party`, `/sentiment`. Real sats gated; play sats.
+**35 live / 65 roadmap, audit-corrected 2026-12-17 (was claimed 90/10).** Watch and bet without a seat: rail picks, side bets with published odds/RTP, rail/side leaderboards, watcher XP/levels/badges/missions/streaks, watch parties, notifications, social proof, safety/anti-collusion. API: `/api/rail16`, `/odds`, `/leaderboard`, `/watcher`, `/party`, `/sentiment`. Real sats gated; play sats.
 
 | ID | Category | Feature | Status |
 |---|---|---|---|

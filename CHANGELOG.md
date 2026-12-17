@@ -1,5 +1,13 @@
 # Changelog
 
+## Hourly verification — 2026-12-17 03:17 America/Toronto
+- Stack verified read-only (Tor/Core/LND/Docker up ~18h,
+  blackjack-server healthy); Pages/funnel lobby/solo/health
+  200, dealer node pass, real sats still gated.
+- CI green on head 0744f49; Pages/Release green on 3b7b276;
+  v14.0.0-beta assets published, Discussions enabled.
+- Record: docs/HOURLY-2026-12-17-0317.md.
+
 ## Hourly verification — 2026-12-17 00:17 America/Toronto
 - Stack verified read-only (Core/LND/Tor/Docker up, blackjack
   healthy); Pages/funnel/health green, real sats still gated.

@@ -8,3 +8,11 @@ __pycache__/
 *.db-wal
 *.db-shm
 nostr_table_key.json
+# Secrets — never commit (incident 2026-12-16)
+**/nostr_table_key.json
+**/*_key.json
+**/cashier.json
+*.pem
+*.key
+.env.*
+!.env.example

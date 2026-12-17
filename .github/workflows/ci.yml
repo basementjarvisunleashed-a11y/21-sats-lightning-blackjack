@@ -1,4 +1,4 @@
-# HGX Arcade CI: tests + registry count + fresh-boot smoke
+# HGX Arcade CI: all test suites + registry count + fresh-boot smoke
 name: CI
 on: [push, pull_request]
 jobs:
@@ -9,12 +9,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile check (stdlib only, no installs)
-        run: python3 -m py_compile server.py nostr.py qr.py tests/test_server.py tests/test_scenarios.py
-      - name: Integration + unit tests
-        run: python3 tests/test_server.py
-      - name: Scenario tests
-        run: python3 tests/test_scenarios.py
+      - name: Compile check (stdlib only)
+        run: python3 -m py_compile server.py nostr.py qr.py bitcoin17.py counting18.py rail16.py sovereign.py tests/*.py
+      - name: Install pytest (runs every suite in tests/)
+        run: python3 -m pip install pytest
+      - name: All test suites (12)
+        run: python3 -m pytest tests/ -v
       - name: Feature registry count >= 100 live
         run: |
           python3 - <<'PY'

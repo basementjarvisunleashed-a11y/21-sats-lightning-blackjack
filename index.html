@@ -13,9 +13,9 @@ button{font:inherit;cursor:pointer;border:0}a{color:#7cc4ff}
 .stage{max-width:1180px;margin:4px auto 0;padding:0 12px}
 .table{position:relative;height:min(58vh,560px);min-height:460px;border-radius:50%/42%;background:radial-gradient(ellipse at 50% 38%,#2b7cd3,#0a4da1 52%,#063a7d 78%,#042c61);border:22px solid #2b1a10;outline:6px solid #4a2c17;box-shadow:inset 0 0 90px #0009,inset 0 0 0 3px #ffffff22,0 30px 70px #000c;overflow:hidden}
 .table:before{content:"CLASSIC · STAGE 1";position:absolute;left:50%;top:56%;transform:translateX(-50%);font-size:clamp(22px,4vw,44px);font-weight:950;letter-spacing:.18em;color:#ffffff14;white-space:nowrap}
-.arc{position:absolute;left:50%;top:31%;transform:translateX(-50%);text-align:center;color:#bcd9ff;font-weight:700;letter-spacing:.08em;font-size:clamp(11px,1.6vw,16px);width:90%}
+.arc{position:absolute;left:50%;top:36%;transform:translateX(-50%);text-align:center;color:#bcd9ff;font-weight:700;letter-spacing:.08em;font-size:clamp(11px,1.6vw,16px);width:90%}
 .hud{position:absolute;z-index:5;background:#0b1220cc;border:1px solid #f5c54266;border-radius:12px;padding:9px 13px;font-weight:800}
-.hud small{display:block;color:#9fb3cc;font-weight:600}.hudL{left:7%;top:9%}.hudR{right:7%;top:9%;text-align:right;color:#ffd97a}
+.hud small{display:block;color:#9fb3cc;font-weight:600}.hudL{left:12%;top:12%}.hudR{right:12%;top:12%;text-align:right;color:#ffd97a}
 .dealerZone{position:absolute;left:50%;top:7%;transform:translateX(-50%);text-align:center;z-index:4}
 .dealerAva{width:64px;height:64px;margin:auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#94a3b8);border:4px solid #f5c542;display:grid;place-items:center;font-size:30px;box-shadow:0 10px 24px #0009}
 .bubble{margin:8px auto 0;background:#fff;color:#14213a;border-radius:14px;padding:9px 14px;font-weight:800;max-width:340px;box-shadow:0 10px 24px #0007;position:relative}
@@ -63,7 +63,7 @@ button{font:inherit;cursor:pointer;border:0}a{color:#7cc4ff}
 .act.hit{background:linear-gradient(#7ee787,#2ea043);color:#04150a;border-color:#14532d}
 .act.stand{background:linear-gradient(#fca5a5,#dc2626);border-color:#7f1d1d}
 .betdisp{font-size:20px;font-weight:950}.betdisp span{color:#ffd97a}
-.roundBtns{position:fixed;left:16px;bottom:150px;z-index:40;display:flex;gap:12px}
+.roundBtns{position:fixed;left:16px;bottom:118px;z-index:40;display:flex;gap:12px}
 .roundBtn{width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#475569,#1e293b);color:#fff;font-weight:900;font-size:12px;border:2px solid #94a3b8;box-shadow:0 12px 26px #000a}
 .drawer{position:fixed;left:0;top:0;bottom:0;width:min(340px,88vw);background:linear-gradient(#3b2412,#241407);z-index:60;transform:translateX(-105%);transition:transform .3s;padding:22px;box-shadow:20px 0 50px #000a}
 .drawer.open{transform:none}.drawer h2{color:#ffd97a;letter-spacing:.06em;margin-bottom:16px}
@@ -89,8 +89,15 @@ button{font:inherit;cursor:pointer;border:0}a{color:#7cc4ff}
 .avatar{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe08a,#b45309);display:grid;place-items:center;font-weight:950;color:#2a1a00;border:3px solid #f5c542}
 .bal{background:#0b1220;border-radius:999px;padding:8px 15px;font-weight:900}.muted{color:#9fb3cc}
 .toast{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);background:#111c2e;border:1px solid #f5c542;border-radius:12px;padding:13px 18px;z-index:80;display:none;max-width:92vw}
-@media(max-width:760px){.table{height:56vh;min-height:470px;border-width:13px;border-radius:46%/36%}.hud{display:none}.hudL{left:4%;top:11%}.hudR{right:4%;top:11%}.brand{display:none}.topbar{gap:8px}.seat{width:150px}.card{width:60px;height:86px;font-size:21px}.hud{font-size:13px;padding:7px 9px}.gold,.act{padding:15px 22px}}
+@media(max-width:760px){.table{height:44vh;min-height:340px;border-width:13px;border-radius:46%/36%}.hud{display:none}.hudL{left:4%;top:11%}.hudR{right:4%;top:11%}.brand{display:none}.topbar{gap:8px}.seat{width:150px}.card{width:60px;height:86px;font-size:21px}.hud{font-size:13px;padding:7px 9px}.gold,.act{padding:15px 22px}}
+@media(max-width:760px){.dock{padding-bottom:150px}.chips{gap:8px}.chip{width:56px;height:56px}.gold,.act{padding:13px 18px;font-size:16px}.roundBtns{bottom:104px}.roundBtn{width:54px;height:54px}.pbin{gap:8px;padding:7px 10px}.avatar{width:40px;height:40px}.dealerAva{width:48px;height:48px}.bubble{font-size:14px;padding:7px 10px}.quickchat button{padding:7px 12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.gold.primary{background:linear-gradient(#7ee787,#2ea043);color:#04150a;font-size:21px;padding:18px 44px;box-shadow:0 7px 0 #14532d}
+.gold.quiet{background:linear-gradient(#334155,#1e293b);color:#e8eef7;box-shadow:0 5px 0 #0b1220}
+body{font-variant-numeric:tabular-nums}:focus-visible{outline:3px solid #f5c542;outline-offset:2px}
+.sheet{background:linear-gradient(#1c2d49,#101c30)!important}.closeX{width:48px;height:48px}
+.quickchat button{min-height:48px}.seatBtn{width:auto;height:auto;padding:12px 16px;border-radius:999px;font-size:13px;font-weight:950}
+.timerbar i{background:#2ea043}
 </style></head><body>
 <header class="topbar"><a href="/" style="text-decoration:none"><button class="act">← Lobby</button></a>
 <div class="brand">21 Sats Lightning Blackjack · HGX Arcade</div><span class="beta">BETA · PLAY SATS</span>
@@ -169,7 +176,7 @@ const SEATPOS=[[16,58],[32,72],[50,78],[68,72],[84,58]];
 function seatHTML(seat,i,hero){
  const pos=hero?[50,74]:SEATPOS[i%5];
  if(!seat)return`<div class="seat" style="left:${pos[0]}%;top:${pos[1]}%"><div class="laurel">❦</div>
- <button class="seatBtn" onclick="seatClick()" aria-label="Select your seat">⌄</button>
+ <button class="seatBtn" onclick="seatClick()" aria-label="Select your seat">SIT<br>HERE</button>
  <div class="nm">Select your seat</div></div>`;
  const hands=(seat.hands||[]).map((h,hi)=>`<div class="cards" style="min-height:104px">${h.cards.map((c,ci)=>cardHTML(c,ci,ci===h.cards.length-1?totalBadge(h):'',h.total>21)).join('')}</div>`).join('');
  return`<div class="seat" style="left:${pos[0]}%;top:${pos[1]}%"><div class="laurel">❦</div>${hands}
@@ -204,11 +211,11 @@ function render(){if(!S)return;const g=currentGame();
 function renderActions(phase,g){const A=$('actions');let h='';
  const myHand=g?.seats?.find(s=>s.you)?.hands?.[g.seats.find(s=>s.you).active_hand||0];
  if(phase==='betting'||phase==='done'){
-  h+=`<button class="gold" onclick="bet=21;render()">MIN</button>
-      <button class="gold" onclick="bet=Math.min(21000,S.balances.play);render()">MAX</button>
-      <button class="gold" onclick="bet=lastBet;render()">RE-BET ${fmt(lastBet)}</button>
-      <button class="gold" onclick="clearBet()">CLEAR</button>
-      <button class="gold" ${busy?'disabled':''} onclick="placeBet()">${mode==='solo'?'BET & DEAL':'BET'}</button>`;
+  h+=`<button class="gold quiet" onclick="bet=21;render()">MIN 21</button>
+      <button class="gold quiet" onclick="bet=Math.min(21000,S.balances.play);render()">MAX</button>
+      <button class="gold quiet" onclick="bet=lastBet;render()">RE-BET ${fmt(lastBet)}</button>
+      <button class="gold quiet" onclick="clearBet()">CLEAR</button>
+      <button class="gold primary" ${busy?'disabled':''} onclick="placeBet()">${mode==='solo'?'BET & DEAL':'BET'}</button>`;
   if(mode==='table'&&S.player.seated&&phase==='betting')h+=`<button class="act hit" onclick="dealTable()">DEAL</button>`;
   if(phase==='done')h+=`<button class="act" onclick="placeBet()">REBET & DEAL AGAIN</button>`;
  }else if(phase==='insurance'){
@@ -229,9 +236,9 @@ function renderFX(phase,g){const fx=$('fx');if(phase!=='done'||!g){fx.innerHTML=
  let h='';
  if(bj&&me.net>0)h+=`<div class="celebrate"><div class="big">BLACKJACK!</div><div class="sub">+${fmt(me.net)} sats</div></div>`;
  else if(me.net>0)h+=`<div class="celebrate"><div class="big">YOU WIN</div><div class="sub">+${fmt(me.net)} sats</div></div>`;
- else if(me.net<0)h+=`<div class="celebrate"><div class="big" style="filter:grayscale(.4)">DEALER WINS</div><div class="sub">${fmt(me.net)} sats</div></div>`;
+ else if(me.net<0)h+=`<div class="celebrate"><div class="big" style="background:linear-gradient(#fecaca,#ef4444);-webkit-background-clip:text;background-clip:text">DEALER WINS</div><div class="sub">${fmt(me.net)} sats</div></div>`;
  else h+=`<div class="celebrate"><div class="big">PUSH</div><div class="sub">Bet returned</div></div>`;
- if(dealerBust)h+=`<div class="stamp">BUST</div>`;
+ if(dealerBust)h+=`<div class="stamp">DEALER BUST</div>`; if(me.hands?.some(h=>h.total>21))h+=`<div class="stamp" style="top:58%">BUST</div>`;
  if(me.net>0)h+=`<div class="coinrain">${Array.from({length:26},(_,i)=>`<i style="left:${8+i*3.4}%;animation-delay:${(i%9)*0.09}s"></i>`).join('')}</div>`;
  fx.innerHTML=h}
 function addChip(v){bet=Math.min(21000,bet+v);beep(880);render()}
@@ -245,15 +252,15 @@ async function dealTable(){await guard(async()=>{S=await api('/api/deal','POST',
 async function act(a){await guard(async()=>{beep(a==='hit'?740:440);
  S=mode==='solo'?await api('/api/solo/action','POST',{action:a}):await api('/api/action','POST',{action:a})})}
 function startBetTimer(phase){clearInterval(betTimer);const wrap=$('timerWrap');
- const active=(phase==='betting');wrap.style.display=active?'block':'none';if(!active)return;
+ const active=(phase==='betting'&&mode==='table');wrap.style.display=active?'block':'none';if(!active)return;
  if(!betDeadline||betDeadline<Date.now())betDeadline=Date.now()+BET_SECONDS*1000;
  betTimer=setInterval(()=>{const left=Math.max(0,betDeadline-Date.now());const p=left/(BET_SECONDS*1000)*100;
   $('timerFill').style.width=p+'%';const ring=$('heroRing');if(ring)ring.style.setProperty('--p',p+'%');
   if(left<=0){clearInterval(betTimer);betDeadline=0;
    if(mode==='table'&&S?.player?.seated){toast('Bet timer done — dealing now (honest auto-decision).');dealTable()}
-   else toast('Bet timer done — you sit this one out. Press BET when ready.');render()}},250)}
+   else toast('Bet timer done — you sit this one out. Press BET when ready.')}},250)}
 const QUICK=['Lucky!','Good game','Wow','Well played','Yess!','Awesome'];
-$('quick').innerHTML=QUICK.map(q=>`<button onclick="quickChat('${q}')">${q}</button>`).join('');
+$('quick').style.display=(new URLSearchParams(location.search).get('solo')==='1')?'none':'flex';$('quick').innerHTML=QUICK.map(q=>`<button onclick="quickChat('${q}')">${q}</button>`).join('');
 async function quickChat(q){try{await api('/api/chat','POST',{text:q});toast('Sent: '+q)}catch(e){toast(e.message)}}
 async function load(){try{await ensureGuest();S=await api('/api/state');render();
  const st=await api('/api/standings?window=week');const me=(st.standings||[]).find(r=>r.you);
@@ -332,4 +339,5 @@ async function claimMission(){try{await api('/api/faucet','POST',{});toast('Miss
 setMode(mode);load();setInterval(()=>{if(!busy)load()},4000);
 if(location.hash==='#cashier')setTimeout(()=>showPanel('cashier'),600);
 if(location.hash==='#controls')setTimeout(()=>showPanel('controls'),600);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){drawer(false);document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'))}});
 </script></body></html>

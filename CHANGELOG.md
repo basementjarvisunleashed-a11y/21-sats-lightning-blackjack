@@ -1,5 +1,15 @@
 # Changelog
 
+## Perfect pass (BETA) — 2026-12-16 night
+- Mobile lobby hero/PLAY first; mobile table fits, controls reachable.
+- HUD unclipped, arc clear of dealer bubble, one green primary BET & DEAL,
+  quiet MIN/MAX/RE-BET/CLEAR, SIT HERE seats, player BUST stamp, muted
+  DEALER WINS, quick chat hidden in solo, Esc closes drawer/modals.
+- Bet timer: table only (solo relaxed), no expiry loop.
+- Pages lightweight (48KB), playable fake sats, midnight check set.
+- docs/REAL-SATS-RUNBOOK.md: funding-day channel/inbound plan. Real sats
+  still gated; no funding tonight.
+
 ## Frontend rebuild (BETA) — lobby + table from scratch
 
 - Steam-style library lobby, championship mode cards, blue oval felt table; core loop first, widgets/modals behind clean navigation.

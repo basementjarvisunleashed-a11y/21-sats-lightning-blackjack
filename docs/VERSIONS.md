@@ -29,3 +29,5 @@ See [CHANGELOG.md](../CHANGELOG.md) for full release notes and
 [TRANSPARENCY.md](TRANSPARENCY.md) for the standing principles.
 
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+| v17 | Bitcoin-only 100 (85/15) | registry 317 |

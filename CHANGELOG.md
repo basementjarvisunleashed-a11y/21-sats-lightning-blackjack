@@ -344,3 +344,6 @@ First open-source release.
   scenarios.
 
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## v17.0.0-beta — Bitcoin-only update
+100 Bitcoin-only features (85 live / 15 roadmap), registry 317, /api/bitcoin17, lobby section. Only Bitcoin, self-sovereign, MIT open source for life, no middleman, all verified, scales as Bitcoin scales.

@@ -85,3 +85,6 @@ verifier. Registry 307, health version 16, real sats still gated.
 Docs: docs/FEATURES-100-SOVEREIGN.md · Play fake sats on Pages/Genesis.
 Which roadmap feature first: hold-invoice escrow, multisig treasury,
 BOLT12, or signed releases? Run your node + LND + Nostr.
+
+## v17 announcement seed
+v17.0.0-beta Bitcoin-only: 100 features 85 live / 15 roadmap, no middleman, all verified.

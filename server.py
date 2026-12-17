@@ -46,6 +46,7 @@ import nostr as nostr_lib
 import qr as qr_lib
 import sovereign as sovereign_lib
 import rail16 as rail16_lib
+import bitcoin17 as bitcoin17_lib
 
 PORT = int(os.environ.get("PORT", "2121"))
 BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")
@@ -160,7 +161,7 @@ BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
 # v15 sovereign update (2026-12-17): 100 self-sovereign features,
 # 79 live / 21 roadmap (docs/FEATURES-100-SOVEREIGN.md). Health
 # version reports 15; API contract stays 14 (additive /api/sovereign/*).
-VERSION = 16  # v16 rail/side watcher update, additive /api/rail16/*
+VERSION = 17  # v17 Bitcoin-only update, additive /api/bitcoin17/*
 API_VERSION = 14  # stable API contract version (docs/PLATFORM.md)
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
@@ -9295,6 +9296,16 @@ FEATURE_REGISTRY = [
     ("rail16_streaks", "rail-v16", "Watcher streaks", "/api/rail16"),
     ("rail16_safety", "rail-v16", "Rail responsible limits/anti-collusion", "/api/rail16"),
     ("rail16_proof", "rail-v16", "Rail proof/flex", "/api/rail16"),
+    ("btc17_100","bitcoin-v17","100 Bitcoin-only features (85 live / 15 roadmap)","/api/bitcoin17"),
+    ("btc17_denomination","bitcoin-v17","Sats-only denomination checker","/api/bitcoin17/denomination"),
+    ("btc17_supply","bitcoin-v17","Supply/halving scale clock","/api/bitcoin17/supply"),
+    ("btc17_scale","bitcoin-v17","Operator scaling planner","/api/bitcoin17/scale"),
+    ("btc17_verify","bitcoin-v17","Manifest SHA-256 verification","/api/bitcoin17/verify"),
+    ("btc17_no_middleman","bitcoin-v17","No-middleman sovereignty check","/api/bitcoin17/no-middleman"),
+    ("btc17_ecosystem","bitcoin-v17","Bitcoin ecosystem stack map","/api/bitcoin17/ecosystem"),
+    ("btc17_node","bitcoin-v17","Own Core+LND node gate","/api/bitcoin17"),
+    ("btc17_open_source","bitcoin-v17","MIT open source for life charter","/api/bitcoin17"),
+    ("btc17_futureproof","bitcoin-v17","Quantum/timelock future-proof roadmap","/api/bitcoin17"),
     # --- end v14 GUI-100 ---
     # --- v14.1 simple lobby + widgets (plain words, user-friendly) ---
     ("lobby_simple_hero", "lobby-v14.1", "Simple lobby front door: one hero, PLAY SOLO / PLAY TABLE", "lobby"),
@@ -9423,6 +9434,19 @@ class Handler(BaseHTTPRequestHandler):
                     elif sub=="party": self.send_json(rail16_lib.party(g("host","guest")))
                     elif sub=="sentiment": self.send_json(rail16_lib.sentiment(rows))
                     else: self.send_json({"error":"unknown rail16 endpoint"},404)
+                elif path == "/api/bitcoin17":
+                    q=parse_qs(urlparse(self.path).query)
+                    self.send_json(bitcoin17_lib.features(q.get("category",[None])[0],q.get("status",[None])[0]))
+                elif path.startswith("/api/bitcoin17/"):
+                    q=parse_qs(urlparse(self.path).query); g=lambda k,d="":q.get(k,[d])[0]
+                    sub=path.rsplit("/",1)[-1]
+                    if sub=="denomination": self.send_json(bitcoin17_lib.denomination(g("text")))
+                    elif sub=="supply": self.send_json(bitcoin17_lib.supply(int(g("height","980501"))))
+                    elif sub=="scale": self.send_json(bitcoin17_lib.scale_plan(int(g("players","100"))))
+                    elif sub=="verify": self.send_json(bitcoin17_lib.verify_manifest({"sample":g("text","21sats")}))
+                    elif sub=="no-middleman": self.send_json(bitcoin17_lib.no_middleman({k:g(k) in ("1","true") for k in ("own_core","own_lnd","own_keys","own_table","open_source")}))
+                    elif sub=="ecosystem": self.send_json(bitcoin17_lib.ecosystem())
+                    else: self.send_json({"error":"unknown bitcoin17 endpoint"},404)
                 elif path == "/api/features":
                     with db() as c:
                         result = features_matrix(c)

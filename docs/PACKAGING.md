@@ -26,3 +26,23 @@ ALLOW_REAL_SATS=0, data in ~/.hgx-arcade, browser opens lobby.
 Verify a package: launch it, lobby loads, PLAY SOLO, chip, BET & DEAL,
 stand, settle, REBET & DEAL. That is the core loop; anything else is
 beta surface, labelled as such.
+
+## Steam Deck + every screen
+
+One link plays anywhere (fake sats): the Pages site or Genesis Table.
+Deck (1280x800): layout fits one screen, touch works on every pill
+button, gamepad supported — D-pad/stick move focus, **A** press,
+**B** menu, **Y** BET/DEAL.
+
+Add to Steam (Desktop Mode):
+1. Download the Linux binary from Releases (or clone + `./install.sh`).
+2. Steam -> Games -> Add a Non-Steam Game -> pick `hgx-arcade`.
+3. Back in Gaming Mode it launches fullscreen-browser style; the
+   launcher opens the lobby at 127.0.0.1:2121. Or add the Genesis
+   Table URL as a shortcut and play with zero install.
+
+AppImage/Flatpak: release workflow builds the Linux binary today;
+AppImage packaging (appimagetool wrapping the same binary) and a
+Flatpak manifest are the next packaging step — not claimed until a
+build artifact exists. The ZIP binary + Add-to-Steam path above is
+the honest Deck route tonight.

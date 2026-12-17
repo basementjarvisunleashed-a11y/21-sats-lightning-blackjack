@@ -123,6 +123,7 @@ body{font-variant-numeric:tabular-nums}:focus-visible{outline:3px solid #f5c542;
  .pbin .bal:nth-of-type(2){display:none}
 }
 .seatBtn.sel{background:radial-gradient(circle at 35% 30%,#ffe08a,#d97706);color:#2a1a00;border-color:#f5c542}
+@media(max-height:820px) and (min-width:761px){.table{height:46vh;min-height:340px}.dock{padding-bottom:84px}}
 </style></head><body>
 <header class="topbar"><a href="/" style="text-decoration:none"><button class="act">← Lobby</button></a>
 <div class="brand">21 Sats Lightning Blackjack · HGX Arcade</div><span class="beta">BETA · PLAY SATS</span>
@@ -364,4 +365,26 @@ setMode(mode);load();setInterval(()=>{if(!busy)load()},4000);
 if(location.hash==='#cashier')setTimeout(()=>showPanel('cashier'),600);
 if(location.hash==='#controls')setTimeout(()=>showPanel('controls'),600);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){drawer(false);document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'))}});
-</script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script></body></html>
+</script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
+<script>
+/* Steam Deck / gamepad: D-pad + left stick move focus, A clicks,
+   B opens/closes menu, Y = BET/DEAL primary. Touch already works:
+   every control is a big pill button. */
+(function(){let last=0,prev=[];
+function btns(){return [...document.querySelectorAll('button')].filter(e=>e.offsetParent!==null&&!e.disabled)}
+function move(d){const b=btns();if(!b.length)return;let i=b.indexOf(document.activeElement);
+ i=i<0?0:(i+d+b.length)%b.length;b[i].focus();b[i].scrollIntoView({block:'nearest'})}
+function primary(){const b=btns().find(e=>/BET|DEAL|PLAY/.test(e.innerText));if(b)b.click()}
+setInterval(()=>{const g=navigator.getGamepads&&[...navigator.getGamepads()].find(Boolean);if(!g)return;
+ const now=Date.now(),p=g.buttons.map(b=>b.pressed);
+ const hit=i=>p[i]&&!prev[i];
+ if(now-last>180){
+  if(p[14]||g.axes[0]<-0.6){move(-1);last=now}
+  else if(p[15]||g.axes[0]>0.6){move(1);last=now}
+  else if(p[12]||g.axes[1]<-0.6){move(-3);last=now}
+  else if(p[13]||g.axes[1]>0.6){move(3);last=now}}
+ if(hit(0)&&document.activeElement&&document.activeElement.tagName==='BUTTON')document.activeElement.click();
+ if(hit(1)){const d=document.getElementById('drawer');if(d)drawer(!d.classList.contains('open'))}
+ if(hit(3))primary();
+ prev=p},90)})();
+</script></body></html>

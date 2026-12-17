@@ -72,3 +72,7 @@ user, fixed the iPhone table/lobby, seat selection, rebet, and
 the website embed. Play fake sats on Pages or the Genesis Table.
 Broken->fixed proof: docs/CORE-FIX-2026-12-16.md. Tell us the
 first button that fails for you — that is the next fix.
+
+
+## Seed: 100 self-sovereign features
+79 live / 21 roadmap, honest. Which roadmap feature first: hold-invoice escrow, multisig treasury, BOLT12, or signed releases? Run your node + LND + Nostr.

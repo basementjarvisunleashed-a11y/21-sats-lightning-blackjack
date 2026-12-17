@@ -44,6 +44,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 import nostr as nostr_lib
 import qr as qr_lib
+import sovereign as sovereign_lib
 
 PORT = int(os.environ.get("PORT", "2121"))
 BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")
@@ -9270,6 +9271,16 @@ FEATURE_REGISTRY = [
     ("gui14_098_plain_error_toasts", "gui-v14", "Plain-words error toasts", "arcade layer"),
     ("gui14_099_loading_coin_spinner", "gui-v14", "Coin spinner loading", "arcade layer"),
     ("gui14_100_footer_credit_plate", "gui-v14", "HGX Arcade credit plate", "arcade layer"),
+    ("sovereign_100", "sovereign", "100 self-sovereign features (79 live / 21 roadmap, honest)", "/api/sovereign + docs/FEATURES-100-SOVEREIGN.md"),
+    ("sovereign_score", "sovereign", "Personal sovereignty score + ladder", "/api/sovereign/score"),
+    ("sovereign_timelock_calc", "sovereign", "Timelock CLTV/CSV calculator", "/api/sovereign/timelock"),
+    ("sovereign_channel_plan", "sovereign", "LND channel planner reserve/min/fee", "/api/sovereign/channel-plan"),
+    ("sovereign_clock", "sovereign", "Halving + supply clock", "/api/sovereign/clock"),
+    ("sovereign_address_check", "sovereign", "Address type + hygiene checker", "/api/sovereign/address"),
+    ("sovereign_invoice_parse", "sovereign", "BOLT11 invoice parser", "/api/sovereign/invoice"),
+    ("sovereign_privacy_grade", "sovereign", "Operator privacy grade", "/api/sovereign/privacy"),
+    ("sovereign_checklists", "sovereign", "Backup/dealer/player checklists", "/api/sovereign/checklist"),
+    ("sovereign_manifest", "sovereign", "Export manifest SHA-256 hashing", "/api/sovereign/manifest"),
     # --- end v14 GUI-100 ---
     # --- v14.1 simple lobby + widgets (plain words, user-friendly) ---
     ("lobby_simple_hero", "lobby-v14.1", "Simple lobby front door: one hero, PLAY SOLO / PLAY TABLE", "lobby"),
@@ -9389,6 +9400,34 @@ class Handler(BaseHTTPRequestHandler):
                         result = features_matrix(c)
                         c.commit()
                     self.send_json(result)
+                elif path == "/api/sovereign":
+                    self.send_json(sovereign_lib.features(
+                        parse_qs(urlparse(self.path).query).get("category",[None])[0],
+                        parse_qs(urlparse(self.path).query).get("status",[None])[0]))
+                elif path.startswith("/api/sovereign/"):
+                    q = parse_qs(urlparse(self.path).query)
+                    g = lambda k,d="": q.get(k,[d])[0]
+                    flags = {k: g(k) in ("1","true","yes") for k in
+                             ("own_core","own_lnd","own_nostr_keys","own_relay",
+                              "watchtower","fedimint_guardian","btcpay","tor",
+                              "backups","own_node","no_kyc","cashu_fedimint",
+                              "address_hygiene")}
+                    sub = path.rsplit("/",1)[-1]
+                    if sub == "ladder": self.send_json(sovereign_lib.ladder())
+                    elif sub == "score": self.send_json(sovereign_lib.score(flags))
+                    elif sub == "privacy": self.send_json(sovereign_lib.privacy(flags))
+                    elif sub == "timelock": self.send_json(sovereign_lib.timelock(
+                        g("blocks") or None, g("days") or None, g("height") or None))
+                    elif sub == "channel-plan": self.send_json(sovereign_lib.channel_plan(
+                        int(g("capacity","150000")), float(g("fee_sat_vb","2"))))
+                    elif sub == "fees": self.send_json(sovereign_lib.fees(int(g("vbytes","170"))))
+                    elif sub == "clock": self.send_json(sovereign_lib.clock(int(g("height","980501"))))
+                    elif sub == "address": self.send_json(sovereign_lib.address(g("address")))
+                    elif sub == "invoice": self.send_json(sovereign_lib.invoice(g("invoice")))
+                    elif sub == "checklist": self.send_json(sovereign_lib.checklist(g("name","backup")))
+                    elif sub == "manifest": self.send_json(sovereign_lib.manifest(
+                        {"table":"genesis","version":VERSION}))
+                    else: self.send_json({"error":"unknown sovereign endpoint"}, 404)
                 elif path == "/api/games":
                     with db() as c:
                         result = games_catalog(c)

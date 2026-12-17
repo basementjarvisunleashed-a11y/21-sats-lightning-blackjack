@@ -94,6 +94,15 @@ body{font-variant-numeric:tabular-nums}:focus-visible{outline:3px solid #f5c542;
 <div class="subtabs"><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">GitHub — start here</a>
 <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions">Discussions</a>
 <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/DESIGN.md">Design standard</a>
+<section id="sovereign100" style="margin:18px;padding:16px;border:1px solid #f7931a55;border-radius:16px">
+<h2>100 Self-Sovereign Features</h2>
+<p>Run your node. Run your LND. Own your Nostr keys. <b id="sovCount">79 live / 21 roadmap</b> — honest, never fake-live.</p>
+<p id="sovLadder">Ladder: Guest → Verifier → Player → Node runner → Dealer → Guardian → Builder</p>
+<button id="sovScoreBtn" style="min-height:48px;padding:10px 18px;border-radius:999px">Check my sovereignty score</button>
+<span id="sovScoreOut"></span>
+<p><a href="/api/sovereign">All 100 (API)</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/FEATURES-100-SOVEREIGN.md">All 100 (docs)</a></p>
+<script>document.getElementById('sovScoreBtn').onclick=async()=>{const r=await fetch('/api/sovereign/score?own_nostr_keys=1&tor=1');const d=await r.json();document.getElementById('sovScoreOut').textContent=' Score '+d.score+'/100 · '+d.rung+' · next: '+(d.next?d.next.name+' — '+d.next.how:'max');};</script>
+</section>
 <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/RESPONSIBLE-PLAY.md">Gambling help &amp; limits</a><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/BUG-BOUNTY.md">Bug bounty</a><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/CODE_OF_CONDUCT.md">Code of conduct</a><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/FUTURE-PROOF.md">Future-proof</a><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/DONATIONS.md">Donate to development</a><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/SOCIAL-CAPITAL.md">Reputation &amp; badges</a><a href="/api/proof">Verify fairness proof</a><a href="/api/nostr">Nostr status</a><a href="/api/games">Games catalog API</a></div>
 <div class="modes">
 <article class="mode blue"><h2>CLASSIC ♠</h2><div class="lim">MIN/MAX 21–21,000 sats · play sats</div>

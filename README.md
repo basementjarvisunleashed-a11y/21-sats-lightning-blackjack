@@ -59,6 +59,23 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 ## Contents
 
 - [Play now](#play-now)
+
+
+## Project status & every GitHub menu (updated 2026-12-17)
+
+No blank tabs, no ignored menus — start anywhere:
+
+- **Code** (this page) — README front door; deep reference in [`docs/`](docs/), art in [`assets/`](assets/)
+- **[Issues](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues)** — seed work #11–#15, each with acceptance criteria and a dated status comment
+- **[Pull requests](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pulls)** — Dependabot + docs PRs reviewed for CI, diff, and risk before merging; risky majors are held on their PR with the reason and the unblock path
+- **[Discussions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions)** — Announcements, Q&A, Ideas, Show and tell
+- **[Actions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/actions)** — CI, CodeQL, Pages, and Release workflows
+- **[Projects](https://github.com/users/basementjarvisunleashed-a11y/projects/2)** — Roadmap & Release Board (Todo / In Progress / Done, kept honest)
+- **[Wiki](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki)** — guided tour: Getting Started, Counting, Heatmap, Responsible Play, FAQ, Glossary
+- **[Security](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/security)** — private vulnerability reporting, Dependabot, CodeQL, secret scanning (see [`SECURITY.md`](SECURITY.md))
+- **[Releases](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases)** — versioned downloads
+
+**Latest maintenance (2026-12-17):** Dependabot #16–#21 reviewed end to end — CI-exercised / Node-24-only majors merged with CI re-verified on `main`; untested risky majors held with reasons. Seed issues #11–#15 worked/commented and the project board updated. Full summary is posted in Discussions.
 - [Run it yourself (60 seconds)](#run-it-yourself-60-seconds)
 - [100 self-sovereign features (v15)](#100-self-sovereign-features-v15)
 - [100 Bitcoin-only features (v17)](#100-bitcoin-only-features-v17)

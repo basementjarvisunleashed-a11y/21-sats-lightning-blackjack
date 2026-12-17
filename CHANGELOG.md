@@ -1,5 +1,14 @@
 # Changelog
 
+## 6am checkback — 2026-12-17 06:06 America/Toronto
+- Overnight run morning report: stack verified read-only
+  (Tor/Core/LND up, 12 containers ~20h, blackjack healthy);
+  Pages/funnel lobby/solo/health 200, dealer node pass,
+  real sats still gated, no funding/channel action.
+- CI green on c7c2e66; Pages/Release green on 3b7b276;
+  v14.0.0-beta assets published.
+- Record: docs/HOURLY-2026-12-17-0606-6AM-CHECKBACK.md.
+
 ## Hourly verification — 2026-12-17 03:17 America/Toronto
 - Stack verified read-only (Tor/Core/LND/Docker up ~18h,
   blackjack-server healthy); Pages/funnel lobby/solo/health

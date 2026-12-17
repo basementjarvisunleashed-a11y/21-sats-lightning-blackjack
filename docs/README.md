@@ -48,3 +48,12 @@ HGX Arcade · HGX Engineering · Jarvis ·
 @basementjarvisu · basementjarvisunleashed@gmail.com
 
 - [COUNTING-PREDICTION-V18.md](COUNTING-PREDICTION-V18.md) — v18 counting + prediction engine (exact composition math)
+
+## Frontend, preview, local stack (2026-12-17)
+
+| Doc | What |
+|---|---|
+| [FRONTEND-OVERHAUL.md](FRONTEND-OVERHAUL.md) | Frontend fork/fix readiness: surfaces, API contracts, design system, good-first issues, recognition/bounty honesty |
+| [LOCAL-STACK.md](LOCAL-STACK.md) | Local stack note: Git, website, all versions v1-v18, Windows/Apple/Linux/extension release assets verified |
+| [GITHUB-CHECKLIST.md](GITHUB-CHECKLIST.md) | Every GitHub tab/menu accounted for; social preview + og:image verified |
+| [VERSIONS.md](VERSIONS.md) | Every version v1-v18, commit + zip; tagged releases and asset matrix |

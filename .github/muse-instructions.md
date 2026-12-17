@@ -1,0 +1,19 @@
+# Copilot / agent instructions - 21 Sats Lightning Blackjack
+
+HGX Arcade. Bitcoin-only, provably fair, counting + prediction + heatmap, Nostr, self-host node/LND.
+
+## Non-negotiables
+- Fake sats by default; real sats GATED. Never open real-sats paths, never add custody, never handle seeds/nsec/macaroons.
+- Honest status: roadmap is not live. Feature promotion requires code + tests + registry docs + /api/features + Wiki together.
+- No dark patterns. Limits, cool-off, self-exclusion, exits never blocked. Responsible-play wording preserved.
+- No secrets in code, issues, PRs, logs, or screenshots. Original art only (assets/), no copied casino art, no user screenshots without consent.
+- No blank tabs/sections: empty, loading, error, and help states ship with every surface.
+
+## Engineering
+- Python stdlib / zero-dependency server; Docker path must keep working. Read README, docs/ARCHITECTURE.md, docs/TESTING.md first.
+- Counting math (counting18.py): seven systems, EV/Kelly/deviations - show shoe state in tests, blind-test before claiming numbers.
+- Accessibility: colour + number (never colour alone), keyboard, screen-reader labels, contrast on blue felt.
+- Small focused PRs, test evidence, responsible-play impact, rollback notes. CODEOWNERS review for engine/security paths.
+
+## Links
+Wiki, docs/README.md, docs/GITHUB-CHECKLIST.md, Discussions - link them, do not duplicate stale claims.

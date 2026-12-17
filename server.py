@@ -156,7 +156,10 @@ SOURCE_URL = os.environ.get(
 # BLOCK_TIP_HEIGHT / BLOCK_TIP_HASH env override = test hook / offline pin.
 BLOCK_TIP_URL = os.environ.get("BLOCK_TIP_URL", "https://mempool.space/api").rstrip("/")
 BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
-VERSION = 14
+# v15 sovereign update (2026-12-17): 100 self-sovereign features,
+# 79 live / 21 roadmap (docs/FEATURES-100-SOVEREIGN.md). Health
+# version reports 15; API contract stays 14 (additive /api/sovereign/*).
+VERSION = 15
 API_VERSION = 14  # stable API contract version (docs/PLATFORM.md)
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):

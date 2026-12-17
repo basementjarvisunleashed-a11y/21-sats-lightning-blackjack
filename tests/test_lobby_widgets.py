@@ -3,7 +3,7 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import server  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -67,7 +67,7 @@ class LobbyWidgets(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertGreaterEqual(len(ids), 286)
         self.assertIn("lobby_widget_grid", ids)
-        self.assertEqual(server.VERSION, 14)  # 14.1 keeps int health version
+        self.assertEqual(server.VERSION, 15)  # v15 sovereign health version
 
 
 if __name__ == "__main__":

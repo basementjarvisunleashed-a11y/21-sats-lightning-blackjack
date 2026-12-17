@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """v12 NOSTR tests: NIP-44, entities, builders, DM wrap, signers, server API."""
 import base64, json, os, sys, tempfile, time, unittest
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import nostr as n
 
 A, B = "11" * 32, "22" * 32
@@ -133,14 +133,14 @@ class TestServerV12(unittest.TestCase):
         cls.s = server
         server.init_db()
     def test_version_and_registry(self):
-        self.assertEqual(self.s.VERSION, 14)
+        self.assertEqual(self.s.VERSION, 15)
         self.assertGreaterEqual(len(self.s.FEATURE_REGISTRY), 140)
         ids = [f[0] for f in self.s.FEATURE_REGISTRY]
         self.assertEqual(len(ids), len(set(ids)))
     def test_compliance_matrix(self):
         with self.s.db() as c:
             data = self.s.nostr_compliance(c)
-        self.assertEqual(data["version"], 14)
+        self.assertEqual(data["version"], 15)
         self.assertIn("nip46-bunker", data["signers"])
         self.assertTrue(any(x["nip"] == 44 for x in data["nips"]))
         self.assertIn("zaps", data["honest_gates"])

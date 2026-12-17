@@ -17,22 +17,25 @@ the dealer's own laptop / local setup, next to their own Bitcoin Core
 + LND. Bitcoin only, sats only, MIT, transparent website + git, every
 version accessible.
 
-![status](https://img.shields.io/badge/status-v14%2090s-arcade-brightgreen)
+![status](https://img.shields.io/badge/status-v15%20sovereign-beta-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
 ![features](https://img.shields.io/badge/features-297%20live-f7931a)
 
-> **Status 2026-12-16 night:** v14 BETA core-fix live on Genesis Table,
-> GitHub and Pages. What was broken, what was fixed, and the proof:
+> **Status 2026-12-17: v15.0.0-beta sovereign update live** on Genesis
+> Table, GitHub and Pages. **100 self-sovereign features: 79 live /
+> 21 roadmap** ([docs/FEATURES-100-SOVEREIGN.md](docs/FEATURES-100-SOVEREIGN.md)),
+> registry 297, health version 15. Real sats locked in beta;
+> play/fake sats everywhere. Core-fix proof:
 > [docs/CORE-FIX-2026-12-16.md](docs/CORE-FIX-2026-12-16.md).
-> Real sats locked in beta; play/fake sats everywhere.
 
 ## Contents
 
 - [Play now](#play-now)
 - [Run it yourself (60 seconds)](#run-it-yourself-60-seconds)
+- [v15: sovereign update](#v15-sovereign-update)
 - [v14: 90s arcade × modern app](#v14-90s-arcade--modern-app)
 - [The platform (v11)](#the-platform-v11)
 - [Discussions](#discussions)
@@ -86,6 +89,33 @@ six side bets with published RTP, rail betting, tips + Wall of Fame,
 history waitlist, flex posts to X/Nostr, comments, standings, and
 SHA-256 proof for decks, hands and payments, every round named after
 its block height.
+
+## v15: sovereign update
+
+<!-- v15: every claim below maps to code or a labelled roadmap item. -->
+
+100 self-sovereign features across 10 categories × 10 — node,
+Lightning, custody, Nostr, proof, privacy, self-host, community,
+safety, future-proof — **79 live / 21 roadmap**, honest count in
+[docs/FEATURES-100-SOVEREIGN.md](docs/FEATURES-100-SOVEREIGN.md).
+
+### Live in v15
+- **Sovereignty score + ladder:** Guest → Verifier → Player → Node
+  runner → Dealer → Guardian → Builder (`GET /api/sovereign/score`)
+- **Planners:** timelock CLTV/CSV calculator, LND channel planner
+  (reserve + minimum + fee), fee scenarios
+- **Parsers/checks:** BOLT11 invoice parser, address-type checker,
+  privacy grade, halving/supply clock
+- **Operator kit:** backup/dealer/player checklists, export-manifest
+  SHA-256, hash-chain verifier; lobby score section
+
+### Roadmap in v15 (labelled, not live)
+Hold-invoice escrow, multisig treasury, BOLT12, PSBT/hardware signer,
+DLC, reproducible/signed releases, CoinJoin/silent payments,
+Miniscript/Ark/RGB/BitVM/covenants, gitleaks CI, pruned/satellite/mesh.
+
+Registry 297 (`GET /api/features`), health version 15, API contract
+14 (additive). Real sats remain gated until LND funding + proof cycle.
 
 ## v14: 90s arcade × modern app
 
@@ -211,7 +241,7 @@ honest gates, local/world).
     (claims pay only while the pool covers them — no fake money).
 
 Registry then: 172 live features. Current registry: **297 live features**
-(`GET /api/features`), health version **14** (v14.1 lobby).
+(`GET /api/features`), health version **15** (v15 sovereign; v14.1 lobby carried).
 
 ## Money rails
 
@@ -297,7 +327,7 @@ Open source (MIT) in every format — full matrix and honest gates in
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Support](SUPPORT.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
-Every version v1–v13 stays accessible by commit/zip — see
+Every version v1–v15 stays accessible by commit/zip — see
 [docs/VERSIONS.md](docs/VERSIONS.md). History is append-only.
 
 ## License

@@ -25,7 +25,7 @@ Start at the [README hub](../README.md), then:
 | [DEPLOY.md](DEPLOY.md) | Host your own table: Docker, VPS+Caddy, Tor onion, funnel |
 | [TESTING.md](TESTING.md) | Test report: suites, coverage, fresh-clone verification |
 | [TRANSPARENCY.md](TRANSPARENCY.md) | Open-source, Bitcoin-only, version-access principles |
-| [VERSIONS.md](VERSIONS.md) | Every version v1-v14.1, commit + zip |
+| [VERSIONS.md](VERSIONS.md) | Every version v1-v15, commit + zip |
 | [AUDIT.md](AUDIT.md) | Audit notes |
 | [REAL-SATS-RUNBOOK.md](REAL-SATS-RUNBOOK.md) | Real-sats operator runbook (beta: real sats locked) |
 | [FUTURE-PROOF.md](FUTURE-PROOF.md) | Bitcoin tools/utilities survey, honest status per tool |

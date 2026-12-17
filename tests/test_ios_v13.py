@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """v13 iPhone/iPad tests: icons, splash, AES-GCM, VAPID, handoff, push."""
 import json, os, sys, tempfile, unittest
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp())
 os.environ.setdefault("LNBITS_MOCK", "1")
 import server as s
@@ -23,7 +23,7 @@ class TestIcons(unittest.TestCase):
         for fid in ("ios_pwa_icons", "ios_install_coach", "ipad_split_table",
                     "web_push", "session_handoff", "capacitor_shell"):
             self.assertIn(fid, ids)
-        self.assertEqual(s.VERSION, 14)
+        self.assertEqual(s.VERSION, 15)
 
 
 class TestCrypto(unittest.TestCase):

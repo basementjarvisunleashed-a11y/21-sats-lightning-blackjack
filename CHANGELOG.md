@@ -1,6 +1,7 @@
 # Changelog
 
-## 100 self-sovereign features — 2026-12-17
+## v15.0.0-beta — 2026-12-17 (sovereign update, health version 15)
+<!-- v15 release notes: 79 live / 21 roadmap, no fake-live claims. -->
 - 100 features across node/Lightning/custody/Nostr/proof/privacy/
   self-host/community/safety/future: **79 live / 21 roadmap**, honest.
 - New `sovereign.py` + `/api/sovereign/*`: score, ladder, timelock,

@@ -74,5 +74,14 @@ Broken->fixed proof: docs/CORE-FIX-2026-12-16.md. Tell us the
 first button that fails for you — that is the next fix.
 
 
-## Seed: 100 self-sovereign features
-79 live / 21 roadmap, honest. Which roadmap feature first: hold-invoice escrow, multisig treasury, BOLT12, or signed releases? Run your node + LND + Nostr.
+## Seed post 5 — Announcements: "v15 sovereign update is live"
+
+<!-- v15 announcement seed: post verbatim to Discussions Announcements. -->
+
+21 Sats v15.0.0-beta: 100 self-sovereign features, **79 live / 21
+roadmap** — sovereignty score + ladder, timelock/channel planners,
+BOLT11/address/privacy checks, operator checklists, hash-chain
+verifier. Registry 297, health version 15, real sats still gated.
+Docs: docs/FEATURES-100-SOVEREIGN.md · Play fake sats on Pages/Genesis.
+Which roadmap feature first: hold-invoice escrow, multisig treasury,
+BOLT12, or signed releases? Run your node + LND + Nostr.

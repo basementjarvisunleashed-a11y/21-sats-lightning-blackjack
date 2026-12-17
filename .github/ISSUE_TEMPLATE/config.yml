@@ -1,0 +1,17 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discussions - questions, ideas, show and tell
+    url: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions
+    about: Ask questions and debate design in public; bugs belong in Issues.
+  - name: Wiki - guided tour
+    url: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki
+    about: Getting Started, Counting, Heatmap, Sovereign/Bitcoin-Only/Rail-Side, Self-Host, FAQ.
+  - name: Security - report privately
+    url: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/security
+    about: Never post vulnerabilities, seeds, nsec, or macaroons publicly. See SECURITY.md.
+  - name: Responsible Play help
+    url: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Responsible-Play
+    about: Limits, cool-off, self-exclusion, and help lines. Exits are never blocked.
+  - name: Play free on GitHub Pages
+    url: https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/
+    about: Fake-sats demo. Real sats are gated; see the Real Sats Runbook wiki page.

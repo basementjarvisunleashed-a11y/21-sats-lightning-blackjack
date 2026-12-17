@@ -9317,6 +9317,9 @@ FEATURE_REGISTRY = [
     ("count18_kelly","counting-v18","Kelly bet ramp from true count (assumptions stated)","/api/count18/ramp"),
     ("count18_calibration","counting-v18","Brier/log-loss prediction calibration scoring","/api/count18/calibrate"),
     ("count18_training","counting-v18","Counting training drills + shoe-tracking tape","/api/count18/train"),
+    ("count18_heatmap","counting-v18","Live heat map: next-card rank x suit + stand-EV total x upcard grids","/api/count18/heatmap"),
+    ("count18_live_outcomes","counting-v18","Live % chance of every outcome/action/next card/dealer bust/BJ/side/rail","/api/count18/heatmap"),
+    ("count18_live_ui","counting-v18","Real-time heatmap UI auto-refreshing in lobby for viewers/guests/players/bettors","lobby#count18"),
     # --- end v14 GUI-100 ---
     # --- v14.1 simple lobby + widgets (plain words, user-friendly) ---
     ("lobby_simple_hero", "lobby-v14.1", "Simple lobby front door: one hero, PLAY SOLO / PLAY TABLE", "lobby"),
@@ -9478,6 +9481,9 @@ class Handler(BaseHTTPRequestHandler):
                         elif sub=="calibrate": self.send_json(counting18_lib.self_calibration(int(g("seed","21")),decks,int(g("draws","200"))))
                         elif sub=="train": self.send_json(counting18_lib.train(int(g("seed","21")),decks,int(g("cards","12"))))
                         elif sub=="tape": self.send_json(counting18_lib.shoe_history(seen,decks))
+                        elif sub=="heatmap": self.send_json(counting18_lib.heatmap(seen,decks,hand,up))
+                        elif sub=="segments": self.send_json(counting18_lib.segment_analysis(seen,decks,int(g("segment","26"))))
+                        elif sub=="ace-sequence": self.send_json(counting18_lib.ace_sequence(g("keys"),int(g("since","0")),decks,int(g("seen_aces","0"))))
                         else: self.send_json({"error":"unknown count18 endpoint"},404)
                     except (ValueError,TypeError) as e:
                         self.send_json({"error":str(e)},400)

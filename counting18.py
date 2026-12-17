@@ -36,6 +36,15 @@ SYSTEMS = {
     "omega2": {"name": "Omega II", "balanced": True, "tags": {
         "2": 1, "3": 1, "4": 2, "5": 2, "6": 2, "7": 1, "8": 0, "9": -1,
         "10": -2, "J": -2, "Q": -2, "K": -2, "A": 0}},
+    "hiopt2": {"name": "Hi-Opt II", "balanced": True, "tags": {
+        "2": 1, "3": 1, "4": 2, "5": 2, "6": 1, "7": 1, "8": 0, "9": 0,
+        "10": -2, "J": -2, "Q": -2, "K": -2, "A": 0}},
+    "zen": {"name": "Zen Count", "balanced": True, "tags": {
+        "2": 1, "3": 1, "4": 2, "5": 2, "6": 2, "7": 1, "8": 0, "9": 0,
+        "10": -2, "J": -2, "Q": -2, "K": -2, "A": -1}},
+    "mentor": {"name": "Mentor", "balanced": True, "tags": {
+        "2": 1, "3": 2, "4": 2, "5": 2, "6": 2, "7": 1, "8": 0, "9": -1,
+        "10": -2, "J": -2, "Q": -2, "K": -2, "A": -1}},
     "wong": {"name": "Wong Halves", "balanced": True, "tags": {
         "2": 0.5, "3": 1, "4": 1, "5": 1.5, "6": 1, "7": 0.5, "8": 0,
         "9": -0.5, "10": -1, "J": -1, "Q": -1, "K": -1, "A": -1}},
@@ -69,6 +78,20 @@ FAB_FOUR = [
     ("15", "9", 2, "surrender", "hit"),
     ("15", "A", 1, "surrender", "hit"),
 ]
+
+
+# Published efficiency: betting correlation / playing efficiency /
+# insurance correlation (Griffin effect-of-removal; Schlesinger,
+# Wong, QFIT tables - see docs/COUNTING-PREDICTION-V18.md sources).
+EFFICIENCY = {
+    "hilo": {"bc": 0.97, "pe": 0.51, "ic": 0.76, "level": 1},
+    "ko": {"bc": 0.98, "pe": 0.55, "ic": 0.78, "level": 1},
+    "omega2": {"bc": 0.92, "pe": 0.67, "ic": 0.85, "level": 2},
+    "hiopt2": {"bc": 0.91, "pe": 0.67, "ic": 0.91, "level": 2},
+    "zen": {"bc": 0.96, "pe": 0.63, "ic": 0.85, "level": 2},
+    "mentor": {"bc": 0.97, "pe": 0.62, "ic": 0.80, "level": 2},
+    "wong": {"bc": 0.99, "pe": 0.56, "ic": 0.72, "level": 3},
+}
 
 
 def parse_card(text):
@@ -128,6 +151,7 @@ def counts(seen, decks=6):
     for key, sysdef in SYSTEMS.items():
         rc = sum(sysdef["tags"][r] for r, _ in cards)
         entry = {"name": sysdef["name"], "balanced": sysdef["balanced"],
+                 "efficiency": EFFICIENCY.get(key),
                  "running_count": rc,
                  "true_count": round(rc / decks_left, 3)}
         if key == "ko":
@@ -626,7 +650,9 @@ def analyze(seen, decks=6, hand=None, dealer_up=None, bankroll_sats=210000):
 def features():
     return {"version": 18, "engine": "counting18",
             "systems": [SYSTEMS[k]["name"] for k in
-                        ("hilo", "ko", "omega2", "wong")],
+                        ("hilo", "ko", "omega2", "hiopt2", "zen",
+                         "mentor", "wong")],
+            "efficiency": EFFICIENCY,
             "capabilities": [
                 "running + true count (4 systems)", "KO pivot/key count",
                 "Omega II ace side count", "deck penetration",
@@ -640,3 +666,156 @@ def features():
                 "training drills", "shoe-tracking count tape"],
             "honest_note": "Best possible means exact math over what "
                            "remains - not certainty about what falls."}
+
+
+def heatmap(seen, decks=6, hand=None, dealer_up=None):
+    """Live heat map + every-outcome probabilities, one call.
+
+    Grids: (1) next-card rank x suit exact cell probabilities;
+    (2) player hard total (12-21) x dealer upcard (2-A) stand EV,
+    from the exact dealer distribution for each upcard over the
+    remaining composition; (3) hit-bust probability per total.
+    Outcomes: dealer finals, blackjack, insurance, side/rail-relevant
+    probabilities, and action EVs when a hand is given.
+    """
+    rem = remaining(seen, decks)
+    total_left = rem["cards_left"]
+    if total_left == 0:
+        raise ValueError("shoe exhausted")
+    pred = predict_next(seen, decks)
+    # rank x suit cells (suit-unknown seen cards spread by remaining suits)
+    cells = {}
+    for r in RANKS:
+        row = {}
+        for s in SUITS:
+            known = rem["cell_left"][(r, s)]
+            row[s] = round(known / total_left, 6)
+        cells[r] = row
+    vc = _value_counts(rem)
+    counts_t = tuple(vc[v] for v in range(2, 12))
+    ups = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "A"]
+    stand_grid, dealer_by_up = {}, {}
+    for up in ups:
+        dist, p_bj = dealer_distribution_from_counts(counts_t, up)
+        dealer_by_up[up] = {
+            "bust": round(dist[5], 6), "blackjack": round(p_bj, 6),
+            "distribution": {str(17 + j): round(dist[j], 6)
+                             for j in range(5)}}
+        for p_total in range(12, 22):
+            evv = -p_bj + dist[5]
+            for j, dt in enumerate(range(17, 22)):
+                if p_total > dt:
+                    evv += dist[j]
+                elif p_total < dt:
+                    evv -= dist[j]
+            stand_grid.setdefault(str(p_total), {})[up] = round(evv, 4)
+    hit_bust = {}
+    for p_total in range(12, 22):
+        bust = sum(n for i, n in enumerate(counts_t)
+                   if p_total + (i + 2) > 21 and (i + 2) != 11)
+        hit_bust[str(p_total)] = round(bust / total_left, 6)
+    c = counts(seen, decks)
+    out = {
+        "version": 18, "live": True,
+        "shoe": c["shoe"],
+        "counts": {k: {"running": c[k]["running_count"],
+                       "true": c[k]["true_count"]}
+                   for k in ("hilo", "ko", "omega2", "wong")},
+        "next_card": {"by_rank": pred["by_rank"], "by_suit": pred["by_suit"],
+                      "by_class": pred["by_class"],
+                      "rank_suit_cells": cells,
+                      "best_guess_rank": pred["best_guess_rank"],
+                      "best_guess_class": pred["best_guess_class"]},
+        "stand_ev_heatmap": {"player_totals": list(range(12, 22)),
+                             "dealer_ups": ups, "ev": stand_grid,
+                             "note": "Stand EV per unit; dealer dist exact "
+                                     "over remaining composition per upcard"},
+        "hit_bust_probability": hit_bust,
+        "dealer_by_upcard": dealer_by_up,
+        "outcomes": {
+            "p_next_ten": pred["p_ten"], "p_next_ace": pred["p_ace"],
+            "p_blackjack_next_two": pred["p_blackjack_next_two"],
+            "p_next_low_2_6": pred["by_class"]["low_2_6"],
+            "insurance": insurance(seen, decks),
+            "rail_side": {
+                "p_dealer_bust_vs_6": dealer_by_up["6"]["bust"],
+                "p_dealer_bust_vs_10": dealer_by_up["10"]["bust"],
+                "p_dealer_blackjack_vs_ace": dealer_by_up["A"]["blackjack"],
+                "p_ten_density": pred["p_ten"],
+                "note": "Rail/side pricing inputs; published odds in "
+                        "/api/rail16/odds"},
+        },
+        "bet_ramp": bet_ramp(c["hilo"]["true_count"]),
+        "honest_note": "Every % is exact over the remaining composition "
+                       "of seen cards. Unseen cards are unknown - that "
+                       "is the game.",
+    }
+    if hand and dealer_up:
+        out["hand"] = ev(seen, decks, hand, dealer_up)
+        out["dealer"] = dealer_distribution(seen, decks, dealer_up)
+        out["deviation_advice"] = deviations(
+            c["hilo"]["true_count"], hand, dealer_up)["for_hand"]
+    return out
+
+
+def segment_analysis(seen, decks=6, segment_cards=26):
+    """Shuffle-tracking slug model: count richness per shoe segment.
+
+    Splits seen cards (in deal order) into segments and reports each
+    segment's Hi-Lo richness. A rich slug only matters if the shuffle
+    preserves geography - riffles dilute a slug roughly 2x per pass,
+    two riffles is the practical ceiling, and modern two-pass shuffles
+    plus continuous shufflers kill it. Model, not a promise.
+    """
+    cards = parse_seen(seen)
+    seg = max(4, int(segment_cards))
+    rows = []
+    for i in range(0, len(cards), seg):
+        chunk = cards[i:i + seg]
+        rc = sum(SYSTEMS["hilo"]["tags"][r] for r, _ in chunk)
+        tens = sum(1 for r, _ in chunk if r in TEN_RANKS)
+        aces = sum(1 for r, _ in chunk if r == "A")
+        rows.append({"segment": len(rows) + 1, "cards": len(chunk),
+                     "hilo_sum": rc,
+                     "richness_per_deck": round(rc / (len(chunk) / 52), 2),
+                     "ten_density": round(tens / len(chunk), 4),
+                     "aces": aces})
+    richest = max(rows, key=lambda r: r["richness_per_deck"]) if rows else None
+    return {"decks": decks, "segment_cards": seg, "segments": rows,
+            "richest_segment": richest,
+            "riffle_dilution": "Each riffle roughly doubles slug length "
+                               "and halves density; 2 riffles practical "
+                               "ceiling; strips/CSM destroy the map.",
+            "honest_note": "Slug value exists only under weak shuffles. "
+                           "Easy to fool yourself - verify with the "
+                           "calibration scorer."}
+
+
+def ace_sequence(key_cards, cards_since_keys=0, decks=6,
+                 seen_aces=0, gap_model=(0, 3)):
+    """Ace-sequencing model: key cards seen, ace expected soon after.
+
+    Literature: knowing your first card is an ace is worth ~50% edge,
+    but key->ace adjacency survives only weak (one-riffle) shuffles,
+    with 0-3 foreign cards between key and ace on average, and at
+    least one published ace-prediction book's math was shown faulty
+    (Snyder). This returns the honest base rate plus the modelled
+    window probability - never a guarantee.
+    """
+    keys = parse_seen(key_cards)
+    aces_left = max(0, 4 * decks - int(seen_aces))
+    # base rate: ace in next card from a fresh-ish shoe
+    base = aces_left / (52 * decks)
+    lo, hi = gap_model
+    window = max(0, hi - lo + 1)
+    since = int(cards_since_keys)
+    in_window = lo <= since <= hi
+    return {"key_cards": [r + (s or "") for r, s in keys],
+            "cards_since_keys": since, "aces_left": aces_left,
+            "base_rate_p_ace_next": round(base, 6),
+            "model_window_cards": [lo, hi], "in_window": in_window,
+            "edge_if_ace_first_card": "~50% (literature) IF the ace "
+                                      "actually lands first",
+            "honest_note": "Adjacency survives only weak shuffles; "
+                           "modern shuffles/CSMs break sequences. "
+                           "Verify any sequence claim by calibration."}

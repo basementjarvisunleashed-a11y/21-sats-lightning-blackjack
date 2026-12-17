@@ -17,15 +17,31 @@ the dealer's own laptop / local setup, next to their own Bitcoin Core
 + LND. Bitcoin only, sats only, MIT, transparent website + git, every
 version accessible.
 
+## 🔥 The prediction engine — the reason this game exists
+
+**HGX Engineering math, inside HGX Arcade.** A live card-counting +
+prediction model runs at all times: a real-time **heat map** showing the
+% chance of everything about to happen — next card by rank/suit/class,
+dealer bust, blackjack, insurance, stand/hit/double EV for every total
+against every upcard, side-bet and rail-bet probabilities. Four counting
+systems (Hi-Lo, KO, Omega II, Hi-Opt II, Zen, Mentor, Wong Halves), exact remaining-composition
+math, Illustrious 18 deviations, Kelly sizing, calibration scoring.
+Viewers, guests, players and bettors always know the odds — exact odds,
+honestly labelled, never fake certainty. This is the foundation of the
+entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.md)
+· live API `/api/count18/heatmap` · lobby heat map auto-refreshes every
+5 seconds.
+
+
 ![status](https://img.shields.io/badge/status-v18%20counting--prediction-beta-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
-![features](https://img.shields.io/badge/features-327%20live-f7931a)
+![features](https://img.shields.io/badge/features-330%20live-f7931a)
 
 > **Status 2026-12-17: v18 counting + prediction engine live** on
-> Genesis Table, GitHub and Pages — health version 18, registry 327.
+> Genesis Table, GitHub and Pages — health version 18, registry 330.
 > Hi-Lo/KO/Omega II/Wong Halves, exact next-card odds, exact dealer
 > distribution + EV, Illustrious 18, Kelly ramp, calibration scoring:
 > [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.md).
@@ -133,9 +149,9 @@ BitVM/covenants, pruned/satellite/mesh paths, gitleaks CI.
 
 ## v18: counting + prediction engine
 
-Actively guess the next card — with exact math, not magic. Four counting
-systems (Hi-Lo, KO with pivot/key count, Omega II with ace side count,
-Wong Halves), running + true count, penetration, exact remaining
+Actively guess the next card — with exact math, not magic. Seven counting
+systems (Hi-Lo, KO with pivot/key count, Omega II + Hi-Opt II with ace
+side counts, Zen, Mentor, Wong Halves) with published BC/PE/IC, running + true count, penetration, exact remaining
 composition, exact next-card rank/suit/class probabilities, exact dealer
 final-total distribution and stand/hit/double EV by recursion over the
 remaining shoe, exact insurance EV, Illustrious 18 + Fab Four deviation
@@ -176,7 +192,7 @@ silent payments, Miniscript, covenant vaults, BitVM,
 satellite/mesh, post-quantum migration triggers, prediction-market
 scale.
 
-Registry 327 (`GET /api/features`), health version 18. Real sats
+Registry 330 (`GET /api/features`), health version 18. Real sats
 remain gated until LND funding + proof cycle; play/fake sats now.
 
 ## v14: 90s arcade × modern app
@@ -302,7 +318,7 @@ honest gates, local/world).
     timer, dealer-funded promo pool with a hash-chained public ledger
     (claims pay only while the pool covers them — no fake money).
 
-Registry then: 172 live features. Current registry: **327 live features**
+Registry then: 172 live features. Current registry: **330 live features**
 (`GET /api/features`), health version **18** (v18 counting/prediction; v15 sovereign + v16 rail + v17 Bitcoin-only carried).
 
 ## Money rails

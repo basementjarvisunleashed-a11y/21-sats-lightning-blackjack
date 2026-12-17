@@ -31,4 +31,4 @@ See [CHANGELOG.md](../CHANGELOG.md) for full release notes and
 @basementjarvisu · basementjarvisunleashed@gmail.com
 
 | v17 | Bitcoin-only 100 (85/15) | registry 317 |
-| v18 | Counting + prediction engine (exact composition math) | registry 327 |
+| v18 | Counting + prediction engine (exact composition math) | registry 330 |

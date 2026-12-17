@@ -8,9 +8,14 @@
   stand/hit/double EV by composition recursion, exact insurance EV,
   Illustrious 18 + Fab Four indices, Kelly bet ramp, Brier/log-loss
   calibration, training drills, shoe-tracking tape. Lobby shoe tracker.
-  Registry 317 -> 327. Docs: COUNTING-PREDICTION-V18.md.
+  Registry 317 -> 330 (engine 10 + live heatmap/outcomes/UI 3). Docs: COUNTING-PREDICTION-V18.md.
 - Honest math, no magic: exact odds, calibration-scored, best single-rank
   guess usually under 10%. Real sats gated.
+- Live heat map (`/api/count18/heatmap` + lobby UI, 5s auto-refresh):
+  next-card rank x suit grid, stand-EV total x upcard grid, % chance of
+  every outcome/action/dealer bust/blackjack/insurance/side/rail for
+  viewers, guests, players and bettors in real time. Prediction engine
+  is the hero of README + website: the reason the game exists.
 
 ## Main page: the two hundreds explained — 2026-12-17
 - README front page now prominently explains both feature hundreds

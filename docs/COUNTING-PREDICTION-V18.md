@@ -58,6 +58,17 @@ drill for every student) with quiz + answers: running/true/KO counts,
 P(next ten), most likely rank. The lobby has a live shoe tracker: type
 seen cards, press **Count + predict**.
 
+## Live heat map — % chance of everything, always
+
+`GET /api/count18/heatmap?seen=...&hand=10,6&dealer=10` returns, in one
+call (~35 ms): next-card rank x suit probability cells, stand-EV heat
+grid (player totals 12-21 x dealer upcards 2-A), hit-bust probability
+per total, dealer distribution per upcard, and every outcome that
+matters to viewers/guests/players/rail bettors: P(next ten/ace/low),
+P(blackjack next two), dealer bust vs 6/10, insurance verdict, action
+EVs, deviation advice, Kelly bet. The lobby renders it as a live heat
+map auto-refreshing every 5 seconds from the shoe tracker.
+
 ## API
 
 ```
@@ -76,6 +87,68 @@ GET /api/count18/tape?seen=...
 ```
 
 Seen cards use rank+suit (`As`, `10h`, `Kd`); suit is optional.
-Health version 18, registry 327. Real sats stay gated in beta.
+Health version 18, registry 330. Real sats stay gated in beta.
 
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Chronological evolution: from desk calculators to exact composition
+
+| Era | Milestone | What it added | Limit it hit |
+|---|---|---|---|
+| 1956 | Baldwin, Cantey, Maisel, McDermott — "The Optimum Strategy in Blackjack" (Four Horsemen of Aberdeen) | First mathematically correct basic strategy, desk calculators | Fresh-deck aggregate; no memory of dealt cards |
+| 1962 | Edward Thorp, *Beat the Dealer* (IBM 704) | Ten-Count: composition changes expectation; counting is born | Ten-count hard to run at table speed |
+| 1963/1966 | Harvey Dubner Hi-Lo, in Thorp's revised edition; Julian Braun's computer work | +1/0/−1 point count a human can actually keep | One number compresses the whole shoe |
+| 1971 | Lawrence Revere, *Playing Blackjack as a Business* | Player-friendly charts, Revere Point Count | Still linear tags |
+| 1975 | Stanford Wong, *Professional Blackjack* | Wong Halves (BC 0.99), full index tables, back-counting ("Wonging") | Fractional tags, hard for humans |
+| 1979 | Peter Griffin, *The Theory of Blackjack* | Effect-of-removal; BC/PE/IC machinery to grade any count | Analytic, not a table system |
+| 1980s | Hi-Opt I/II (Humble/Cooper), Omega II (Carlson), Zen + Red Seven (Snyder) | Level-2 tags, ace side counts, PE up to 0.67 | Complexity vs tiny gain in shoe games |
+| 1994 | Arnold Snyder, *The Blackjack Shuffle Tracker's Cookbook*; George C, *Shuffle Tracking for Beginners* (1996) | Slug/segment tracking mathematics | Weak shuffles only; two-pass/CSM kill it |
+| 1997 | Don Schlesinger, *Blackjack Attack* | Illustrious 18 + Fab Four (80–85% of index EV), SCORE | Indices are Hi-Lo approximations |
+| 1998 | Fuchs & Vancura, KO | Unbalanced count, no true-count division | PE only ~0.55 |
+| 2004 | David McDowell, *Blackjack Ace Prediction* | Ace sequencing popularised | Snyder showed parts of its math faulty |
+| Modern | Computer perfect/composition-dependent strategy | Exact remaining-composition recursion: dealer dist, action EV, next-card odds — no tag compression at all | Needs a computer; unseen cards still unknown |
+| **v18 here** | **HGX counting + prediction engine** | 7 systems with BC/PE/IC, exact composition EV/heatmap, indices, Kelly, calibration scoring, slug + ace-sequence models with honest limits, live UI | Same honest limit: odds, never certainty |
+
+## Systems compared (published BC / PE / IC)
+
+| System | Level | BC | PE | IC | Best for |
+|---|---|---|---|---|---|
+| Hi-Lo | 1 | 0.97 | 0.51 | 0.76 | All games, learnable |
+| KO | 1 unbalanced | 0.98 | 0.55 | 0.78 | Shoe, no division |
+| Omega II | 2 | 0.92 | 0.67 | 0.85 | Playing decisions + ace side count |
+| Hi-Opt II | 2 | 0.91 | 0.67 | 0.91 | Insurance + playing, ace side count |
+| Zen | 2 | 0.96 | 0.63 | 0.85 | Balanced all-round |
+| Mentor | 2 | 0.97 | 0.62 | 0.80 | Balanced all-round |
+| Wong Halves | 3 | 0.99 | 0.56 | 0.72 | Betting accuracy ceiling |
+| Exact composition (v18) | computer | — | — | — | No compression: the shoe itself is the count |
+
+BC = betting correlation, PE = playing efficiency, IC = insurance
+correlation (Griffin effect-of-removal). Shoe-game edge comes mostly
+from bet variation, so BC dominates; PE matters more in 1–2 deck games.
+The BC gap Hi-Lo→Wong Halves is 0.02 — real, small, and exactly why a
+computer should just use the exact composition instead of better tags.
+
+## Shuffle tracking + ace sequencing (modelled, honest)
+
+`/api/count18/segments` reports slug richness per segment;
+`/api/count18/ace-sequence` models key-card windows. Literature limits:
+each riffle roughly doubles slug length and halves density (two riffles
+practical ceiling), modern two-pass shuffles and continuous shufflers
+destroy the map, sequencing adjacency survives only weak shuffles, and
+it is easy to fool yourself into an edge that is not there. Knowing an
+ace comes first is worth ~50% — if it actually lands first.
+
+## Sources
+
+- Systems/efficiencies: https://www.qfit.com/card-counting.htm ·
+  https://www.blackjackinfo.com/card-counting-efficiency-calculator/ ·
+  https://casinogamessimulator.com/blackjack/card-counting/
+- Illustrious 18 / Fab Four (Schlesinger, via Wizard of Odds):
+  https://wizardofodds.com/games/blackjack/card-counting/high-low/ ·
+  https://www.twentyonetrainer.com/illustrious-18
+- Composition-dependent exact EV: https://www.oddsofblackjack.com/research/methodology ·
+  https://www.ryanhmckenna.com/2023/06/deriving-perfect-strategy-for-blackjack.html
+- Shuffle tracking / ace sequencing: https://en.wikipedia.org/wiki/Shuffle_track ·
+  https://www.lasvegasadvisor.com/gambling-with-an-edge/shuffle-tracking-ace-sequencing/
+- History: https://payoutcompass.com/games/blackjack/history/ ·
+  https://blackjackhana.com/resources/history-of-card-counting/

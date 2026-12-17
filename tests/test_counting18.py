@@ -98,3 +98,15 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print(name, "ok")
+
+
+def test_heatmap_live():
+    h = c.heatmap("2s,3h,4d,5c,6s,10s,6h,10d", 6, ("10", "6"), "10")
+    assert h["live"] is True
+    cells = h["next_card"]["rank_suit_cells"]
+    assert abs(sum(sum(r.values()) for r in cells.values()) - 1) < 1e-4
+    grid = h["stand_ev_heatmap"]["ev"]
+    assert grid["20"]["6"] > 0.6 and grid["16"]["10"] < -0.5
+    assert 0.6 < h["hit_bust_probability"]["16"] < 0.65
+    assert h["outcomes"]["rail_side"]["p_dealer_bust_vs_6"] > 0.4
+    assert h["hand"]["best_action"] in ("hit", "stand", "double")

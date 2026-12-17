@@ -23,7 +23,7 @@ Wiki: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjac
 ## Pull requests
 - [x] PR template present; CODEOWNERS review paths; auto-merge, suggest-update, delete-head-branch enabled
 - [x] Dependabot PRs opened after enabling (review/merge in PR tab - do not leave stale)
-- [ ] Branch protection/ruleset: review before enforcing (solo maintainer - avoid locking self out)
+- [ ] Branch ruleset 'Protect main - no deletion, no force push' drafted (Active, default branch) but NOT created: GitHub sudo Confirm access (phone/email code) blocked it 2026-12-17; owner to confirm access in Settings > Rules and click Create
 
 ## Agents
 - [x] Copilot coding agent configured: approval required for first-time contributors, automations on, validation tools on, automation scope restricted to its resource
@@ -42,7 +42,7 @@ Wiki: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjac
 - [x] Seed issues on board via automation; set Status=Todo (board columns can lag - refresh)
 
 ## Wiki
-- [x] Enabled; 13 pages: Home, Getting Started, Counting Prediction Engine, Heatmap, Sovereign 100, Bitcoin Only 100, Rail Side, Self Host Node LND Nostr, Real Sats Runbook, Releases, FAQ, Responsible Play, Contributing
+- [x] Enabled; 14 pages: Home, Getting Started, Why Self Sovereign (Onramp custody: Cubellis, The Repricing, Dec 2026), Counting Prediction Engine, Heatmap, Sovereign 100, Bitcoin Only 100, Rail Side, Self Host Node LND Nostr, Real Sats Runbook, Releases, FAQ, Responsible Play, Contributing
 - [x] Custom _Sidebar + _Footer; banner on Home; README/docs/discussions/Pages linked on every page
 
 ## Security and quality

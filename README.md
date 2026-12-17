@@ -24,6 +24,11 @@ version accessible.
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
 ![features](https://img.shields.io/badge/features-287%20live-f7931a)
 
+> **Status 2026-12-16 night:** v14 BETA core-fix live on Genesis Table,
+> GitHub and Pages. What was broken, what was fixed, and the proof:
+> [docs/CORE-FIX-2026-12-16.md](docs/CORE-FIX-2026-12-16.md).
+> Real sats locked in beta; play/fake sats everywhere.
+
 ## Contents
 
 - [Play now](#play-now)

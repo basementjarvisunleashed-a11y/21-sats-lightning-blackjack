@@ -1,5 +1,17 @@
 # Changelog
 
+## Core fix (BETA) — 2026-12-16 night, commit 5d9a791
+- No new features. User-tested core loop only: iPhone table/lobby layout
+  fixed (chips one row, BET & DEAL on first screen, no overlaps),
+  SIT HERE seat selection works, one REBET & DEAL that actually deals,
+  plain-words status, insurance decline action name fixed, dark menu
+  drawer with close, favicon 404 gone.
+- Website: insert-coin overlay removed; Pages embeds the live Genesis
+  solo table with fake sats (offline fallback kept). Server CSP
+  frame-ancestors allows Pages only.
+- Proof + broken->fixed table: docs/CORE-FIX-2026-12-16.md.
+  Zero JS errors desktop+iPhone; CI + Pages green. Real sats locked.
+
 ## Perfect pass (BETA) — 2026-12-16 night
 - Mobile lobby hero/PLAY first; mobile table fits, controls reachable.
 - HUD unclipped, arc clear of dealer bubble, one green primary BET & DEAL,

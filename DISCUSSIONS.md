@@ -65,3 +65,11 @@ Tailscale Funnel + Tor. Yours can run anywhere Bitcoin runs.
 
 HGX Arcade · HGX Engineering · Jarvis ·
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed post — Announcements (2026-12-16 night)
+
+**Core fix is live (v14 BETA).** No new features — we tested as a
+user, fixed the iPhone table/lobby, seat selection, rebet, and
+the website embed. Play fake sats on Pages or the Genesis Table.
+Broken->fixed proof: docs/CORE-FIX-2026-12-16.md. Tell us the
+first button that fails for you — that is the next fix.

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>21 Sats Blackjack — BETA</title><meta name="theme-color" content="#062a5e">
+<title>21 Sats Blackjack — BETA</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2746%27 fill=%27%23f5c542%27/%3E%3Ctext x=%2750%27 y=%2766%27 font-size=%2744%27 font-weight=%27900%27 text-anchor=%27middle%27%3E21%3C/text%3E%3C/svg%3E"><meta name="theme-color" content="#062a5e">
 <style>
 *{box-sizing:border-box;margin:0}body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1000px 560px at 50% -10%,#1d3a5f,#081120 65%);color:#eef4fc;min-height:100vh;overflow-x:hidden}
 button{font:inherit;cursor:pointer;border:0}a{color:#7cc4ff}
@@ -11,7 +11,7 @@ button{font:inherit;cursor:pointer;border:0}a{color:#7cc4ff}
 .modeTabs button{padding:10px 20px;border-radius:999px;background:transparent;color:#c7d5ea;font-weight:900}
 .modeTabs button.on{background:linear-gradient(#ffd97a,#d97706);color:#2a1a00}
 .stage{max-width:1180px;margin:4px auto 0;padding:0 12px}
-.table{position:relative;height:min(58vh,560px);min-height:460px;border-radius:50%/42%;background:radial-gradient(ellipse at 50% 38%,#2b7cd3,#0a4da1 52%,#063a7d 78%,#042c61);border:22px solid #2b1a10;outline:6px solid #4a2c17;box-shadow:inset 0 0 90px #0009,inset 0 0 0 3px #ffffff22,0 30px 70px #000c;overflow:hidden}
+.table{position:relative;height:min(50vh,520px);min-height:400px;border-radius:50%/42%;background:radial-gradient(ellipse at 50% 38%,#2b7cd3,#0a4da1 52%,#063a7d 78%,#042c61);border:22px solid #2b1a10;outline:6px solid #4a2c17;box-shadow:inset 0 0 90px #0009,inset 0 0 0 3px #ffffff22,0 30px 70px #000c;overflow:hidden}
 .table:before{content:"CLASSIC · STAGE 1";position:absolute;left:50%;top:56%;transform:translateX(-50%);font-size:clamp(22px,4vw,44px);font-weight:950;letter-spacing:.18em;color:#ffffff14;white-space:nowrap}
 .arc{position:absolute;left:50%;top:36%;transform:translateX(-50%);text-align:center;color:#bcd9ff;font-weight:700;letter-spacing:.08em;font-size:clamp(11px,1.6vw,16px);width:90%}
 .hud{position:absolute;z-index:5;background:#0b1220cc;border:1px solid #f5c54266;border-radius:12px;padding:9px 13px;font-weight:800}
@@ -48,7 +48,7 @@ button{font:inherit;cursor:pointer;border:0}a{color:#7cc4ff}
 .coinrain{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:7}
 .coinrain i{position:absolute;top:-40px;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe08a,#d97706);border:3px dashed #fff8;animation:rain 1.6s ease-in both}
 @keyframes rain{to{transform:translateY(560px) rotate(540deg);opacity:.15}}
-.dock{max-width:1180px;margin:8px auto 0;padding:0 12px 110px;text-align:center}
+.dock{max-width:1180px;margin:6px auto 0;padding:0 12px 96px;text-align:center}
 .msg{font-size:19px;font-weight:800;min-height:28px}
 .timerbar{height:10px;background:#0d1728;border-radius:99px;overflow:hidden;margin:10px auto;max-width:640px}
 .timerbar i{display:block;height:100%;background:linear-gradient(90deg,#2ea043,#f5c542,#ef4444);transition:width .25s linear}
@@ -63,11 +63,11 @@ button{font:inherit;cursor:pointer;border:0}a{color:#7cc4ff}
 .act.hit{background:linear-gradient(#7ee787,#2ea043);color:#04150a;border-color:#14532d}
 .act.stand{background:linear-gradient(#fca5a5,#dc2626);border-color:#7f1d1d}
 .betdisp{font-size:20px;font-weight:950}.betdisp span{color:#ffd97a}
-.roundBtns{position:fixed;left:16px;bottom:118px;z-index:40;display:flex;gap:12px}
+.roundBtns{position:fixed;left:16px;bottom:96px;z-index:40;display:flex;gap:12px}
 .roundBtn{width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#475569,#1e293b);color:#fff;font-weight:900;font-size:12px;border:2px solid #94a3b8;box-shadow:0 12px 26px #000a}
-.drawer{position:fixed;left:0;top:0;bottom:0;width:min(340px,88vw);background:linear-gradient(#3b2412,#241407);z-index:60;transform:translateX(-105%);transition:transform .3s;padding:22px;box-shadow:20px 0 50px #000a}
+.drawer{position:fixed;left:0;top:0;bottom:0;width:min(340px,88vw);background:linear-gradient(#1c2d49,#0d1728);overflow-y:auto;z-index:60;transform:translateX(-105%);transition:transform .3s;padding:22px;box-shadow:20px 0 50px #000a}
 .drawer.open{transform:none}.drawer h2{color:#ffd97a;letter-spacing:.06em;margin-bottom:16px}
-.drawer button{display:block;width:100%;margin:10px 0;padding:16px;border-radius:999px;background:#4a2c17;color:#ffe9b0;font-weight:950;font-size:17px;text-align:left}
+.drawer button{display:block;width:100%;margin:10px 0;padding:16px;border-radius:999px;background:#243b5e;color:#e8eef7;font-weight:950;font-size:17px;text-align:left}
 .drawer button.goldb{background:linear-gradient(#ffd97a,#d97706);color:#2a1a00}
 .scrim{position:fixed;inset:0;background:#000a;z-index:55;display:none}.scrim.on{display:block}
 .modal{position:fixed;inset:0;z-index:70;display:none;place-items:center;background:#000b;padding:16px}.modal.on{display:grid}
@@ -98,6 +98,31 @@ body{font-variant-numeric:tabular-nums}:focus-visible{outline:3px solid #f5c542;
 .sheet{background:linear-gradient(#1c2d49,#101c30)!important}.closeX{width:48px;height:48px}
 .quickchat button{min-height:48px}.seatBtn{width:auto;height:auto;padding:12px 16px;border-radius:999px;font-size:13px;font-weight:950}
 .timerbar i{background:#2ea043}
+
+@media(max-width:760px){
+ .topbar{padding:8px 10px;gap:8px}.topbar .act{padding:10px 14px;font-size:15px}
+ .modeTabs button{padding:9px 16px}
+ .stage{padding:0 6px}.table{height:40vh;min-height:310px;border-width:11px}
+ .arc{top:34%;font-size:10px;width:96%}
+ .dealerAva{width:44px;height:44px;font-size:22px}.bubble{max-width:240px;font-size:14px;padding:7px 10px}
+ .cards{min-height:78px;margin-top:6px}.card{width:52px;height:74px;font-size:19px;margin-left:-12px}.card small{font-size:18px}
+ .seat{width:124px}.seat .laurel{font-size:26px}.ava{width:46px;height:46px}.ava.hero{width:56px;height:56px}
+ .seat .nm{font-size:14px}.seat .bal2{font-size:13px}
+ .celebrate{top:30%}.celebrate .big{font-size:38px}.stamp{font-size:30px}
+ .dock{padding:0 8px 92px}.msg{font-size:16px;min-height:24px}
+ .chips{flex-wrap:nowrap;gap:6px;margin:8px 0}.chip{width:52px;height:52px;font-size:13px;border-width:5px;flex:none}
+ .actions{gap:8px}.gold,.act{padding:13px 16px;font-size:15px;min-height:50px}
+ .gold.primary{font-size:18px;padding:15px 26px}
+ .roundBtns{left:8px;bottom:86px;gap:8px}.roundBtn{width:50px;height:50px;font-size:10px}
+ .pbin{flex-wrap:nowrap;gap:8px;padding:7px 10px;overflow:hidden}
+ .avatar{width:38px;height:38px;flex:none}.bal{padding:7px 11px;font-size:14px;white-space:nowrap}
+ #precord{display:none}.pbin .act{padding:10px 14px}
+ .toast{bottom:150px}
+ .arc{display:none}
+ .seat{transform:translate(-50%,-14%)}
+ .pbin .bal:nth-of-type(2){display:none}
+}
+.seatBtn.sel{background:radial-gradient(circle at 35% 30%,#ffe08a,#d97706);color:#2a1a00;border-color:#f5c542}
 </style></head><body>
 <header class="topbar"><a href="/" style="text-decoration:none"><button class="act">← Lobby</button></a>
 <div class="brand">21 Sats Lightning Blackjack · HGX Arcade</div><span class="beta">BETA · PLAY SATS</span>
@@ -122,7 +147,7 @@ body{font-variant-numeric:tabular-nums}:focus-visible{outline:3px solid #f5c542;
 <div class="roundBtns"><button class="roundBtn" onclick="drawer(true)">☰<br>MENU</button>
 <button class="roundBtn" onclick="showPanel('chat')">💬<br>CHAT</button></div>
 <div class="scrim" id="scrim" onclick="drawer(false)"></div>
-<aside class="drawer" id="drawer"><h2>MENU</h2>
+<aside class="drawer" id="drawer"><button class="closeX" onclick="drawer(false)" aria-label="Close menu">✕</button><h2>MENU</h2>
 <button class="goldb" onclick="location.href='/'">LOBBY — Games lobby</button>
 <button onclick="setMode('solo');drawer(false)">SOLO vs DEALER</button>
 <button onclick="setMode('table');drawer(false)">NEW TABLE / SEATS — Private table, invite-only or anyone</button>
@@ -154,7 +179,7 @@ body{font-variant-numeric:tabular-nums}:focus-visible{outline:3px solid #f5c542;
 const $=id=>document.getElementById(id),fmt=n=>Number(n||0).toLocaleString();
 let guest=localStorage.getItem('hgx_guest_token'),session=localStorage.getItem('hgx_session_token');
 let mode=new URLSearchParams(location.search).get('solo')?'solo':'table';
-let S=null,bet=210,lastBet=210,busy=false,betDeadline=0,betTimer=null,focus=false;
+let S=null,bet=210,lastBet=210,busy=false,betDeadline=0,betTimer=null,focus=false,selectedSeat=-1;
 const BET_SECONDS=30;
 function headers(){const h={'Content-Type':'application/json'};if(guest)h['X-Guest-Token']=guest;if(session)h['X-Session-Token']=session;return h}
 async function api(p,m='GET',b){const r=await fetch(p,{method:m,headers:headers(),body:b?JSON.stringify(b):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('Request failed '+r.status));return d}
@@ -176,14 +201,14 @@ const SEATPOS=[[16,58],[32,72],[50,78],[68,72],[84,58]];
 function seatHTML(seat,i,hero){
  const pos=hero?[50,74]:SEATPOS[i%5];
  if(!seat)return`<div class="seat" style="left:${pos[0]}%;top:${pos[1]}%"><div class="laurel">❦</div>
- <button class="seatBtn" onclick="seatClick()" aria-label="Select your seat">SIT<br>HERE</button>
+ <button class="seatBtn ${selectedSeat===i?'sel':''}" onclick="seatClick(${i})" aria-label="Select your seat">${selectedSeat===i?'YOUR<br>SEAT':'SIT<br>HERE'}</button>
  <div class="nm">Select your seat</div></div>`;
  const hands=(seat.hands||[]).map((h,hi)=>`<div class="cards" style="min-height:104px">${h.cards.map((c,ci)=>cardHTML(c,ci,ci===h.cards.length-1?totalBadge(h):'',h.total>21)).join('')}</div>`).join('');
  return`<div class="seat" style="left:${pos[0]}%;top:${pos[1]}%"><div class="laurel">❦</div>${hands}
  <div class="betchips">${seat.bet?chipStack(seat.bet):''}</div>
  <div class="who"><div class="ava ${hero?'hero':''}">${hero?'<span class="ring" id="heroRing"></span>':''}${(seat.player||'G')[0].toUpperCase()}</div>
  <div><span class="rank">${seat.rank?seat.rank+'th · ':''}</span><span class="nm">${seat.you?'You':seat.player}</span></div>
- <div class="bal2">${seat.bet?fmt(seat.bet)+' sats':''} ${seat.net?((seat.net>0?'+':'')+fmt(seat.net)):''}</div>
+ <div class="bal2">${seat.bet?'Bet '+fmt(seat.bet)+' sats':''} ${seat.net?((seat.net>0?'+':'')+fmt(seat.net)):''}</div>
  ${seat.done?'<div class="muted">Ready</div>':''}</div></div>`}
 function currentGame(){return mode==='solo'?(S?.solo||null):S}
 function render(){if(!S)return;const g=currentGame();
@@ -203,7 +228,7 @@ function render(){if(!S)return;const g=currentGame();
  else if(phase==='done'){bubble='Hand settled.';msg=g.message||'Rebet or change your bet.'}
  else if(mode==='table'&&!S.player.seated){bubble='Select your seat to play.';msg='Pick a seat spot, set your bet, press BET. Or spectate this hand.'}
  else{msg=mode==='solo'?'Set your bet with chips, then press BET.':'Set your bet, press BET, then DEAL when ready.'}
- $('bubble').textContent=bubble;$('msg').textContent=msg;
+ $('bubble').textContent=bubble;$('msg').textContent=(msg||'').split(S.player.label).join('You').split(S.player.display_name||'\0').join('You');
  renderActions(phase,g);renderFX(phase,g);startBetTimer(phase);
  $('betDisp').innerHTML=(phase==='betting'||phase==='done')?`Your bet: <span>${fmt(bet)} sats</span> · play sats · BETA`:'';
  $('chips').innerHTML=(phase==='betting'||phase==='done')?CHIPS.map(c=>`<button class="chip" style="background:radial-gradient(circle at 35% 30%,${c[1]}cc,${c[1]})" onclick="addChip(${c[0]})">${fmt(c[0])}</button>`).join(''):'';
@@ -213,11 +238,10 @@ function renderActions(phase,g){const A=$('actions');let h='';
  if(phase==='betting'||phase==='done'){
   h+=`<button class="gold quiet" onclick="bet=21;render()">MIN 21</button>
       <button class="gold quiet" onclick="bet=Math.min(21000,S.balances.play);render()">MAX</button>
-      <button class="gold quiet" onclick="bet=lastBet;render()">RE-BET ${fmt(lastBet)}</button>
+      <button class="gold quiet" onclick="bet=lastBet;render()">LAST BET ${fmt(lastBet)}</button>
       <button class="gold quiet" onclick="clearBet()">CLEAR</button>
-      <button class="gold primary" ${busy?'disabled':''} onclick="placeBet()">${mode==='solo'?'BET & DEAL':'BET'}</button>`;
+      <button class="gold primary" ${busy?'disabled':''} onclick="${phase==='done'?'bet=lastBet;':''}placeBet()">${phase==='done'?'REBET & DEAL':(mode==='solo'?'BET & DEAL':'BET')}</button>`;
   if(mode==='table'&&S.player.seated&&phase==='betting')h+=`<button class="act hit" onclick="dealTable()">DEAL</button>`;
-  if(phase==='done')h+=`<button class="act" onclick="placeBet()">REBET & DEAL AGAIN</button>`;
  }else if(phase==='insurance'){
   h=`<button class="act hit" onclick="act('insurance')">TAKE INSURANCE</button><button class="act stand" onclick="act('no_insurance')">NO INSURANCE</button>`;
  }else if(phase==='player'){
@@ -243,7 +267,7 @@ function renderFX(phase,g){const fx=$('fx');if(phase!=='done'||!g){fx.innerHTML=
  fx.innerHTML=h}
 function addChip(v){bet=Math.min(21000,bet+v);beep(880);render()}
 function clearBet(){bet=21;render()}
-function seatClick(){if(mode!=='table')return;toast('Seat selected — set your bet below, then press BET.');window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})}
+function seatClick(i){if(mode!=='table')return;selectedSeat=i;render();toast('Seat '+(i+1)+' selected — set your bet with chips, then press BET.');document.getElementById('actions').scrollIntoView({behavior:'smooth',block:'center'})}
 async function guard(fn){if(busy)return;busy=true;render();try{await fn()}catch(e){toast(e.message)}busy=false;await load()}
 async function placeBet(){await guard(async()=>{lastBet=bet;localStorage.setItem('hgx_last_played','Today');
  if(mode==='solo'){S=await api('/api/solo/deal','POST',{bet,currency:'play'});beep(520)}
@@ -263,7 +287,7 @@ const QUICK=['Lucky!','Good game','Wow','Well played','Yess!','Awesome'];
 $('quick').style.display=(new URLSearchParams(location.search).get('solo')==='1')?'none':'flex';$('quick').innerHTML=QUICK.map(q=>`<button onclick="quickChat('${q}')">${q}</button>`).join('');
 async function quickChat(q){try{await api('/api/chat','POST',{text:q});toast('Sent: '+q)}catch(e){toast(e.message)}}
 async function load(){try{await ensureGuest();S=await api('/api/state');render();
- try{const ch=await api('/api/chat');const el=document.getElementById('chatlog');if(el)el.textContent=(ch.chat||[]).slice(-8).map(m=>(m.name||'player')+': '+m.text).join('\n')}catch(e){} const st=await api('/api/standings?window=week');const me=(st.standings||[]).find(r=>r.you);
+ const st=await api('/api/standings?window=week');const me=(st.standings||[]).find(r=>r.you);
  $('hudL').innerHTML=`Weekly sats won: ${me?fmt(Math.max(0,me.net)):0}<small>${me?'rank #'+me.rank:'play a hand to rank'} · ends Sunday</small>`;
 }catch(e){$('msg').textContent='Could not reach the table computer. Nothing is lost — try again.';$('actions').innerHTML='<button class="gold" onclick="load()">TRY AGAIN</button>'}}
 function showPanel(name){if(focus){toast('Focus Mode is on — turn it off in MENU to open panels.');return}

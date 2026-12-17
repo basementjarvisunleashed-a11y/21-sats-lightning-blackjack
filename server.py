@@ -9313,13 +9313,16 @@ class Handler(BaseHTTPRequestHandler):
         # Security + request-id + rate-limit headers on every response.
         self.send_header("X-Request-Id", getattr(self, "_request_id", "-"))
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.send_header("Referrer-Policy", "no-referrer")
+        # frame-ancestors: own origin + the GitHub Pages website may embed
+        # the playable fake-sats table; nobody else.
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; img-src 'self' data:; "
                          "style-src 'self' 'unsafe-inline'; "
                          "script-src 'self' 'unsafe-inline'; "
-                         "connect-src 'self' ws: wss:")
+                         "connect-src 'self' ws: wss:; "
+                         "frame-ancestors 'self' "
+                         "https://basementjarvisunleashed-a11y.github.io")
         self.send_header("X-RateLimit-Limit", "600")
         self.send_header("X-RateLimit-Window", "60")
         super().end_headers()

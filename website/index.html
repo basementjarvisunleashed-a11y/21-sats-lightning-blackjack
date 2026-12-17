@@ -246,7 +246,8 @@ footer b{color:var(--text)}
  </div>
 <section id="play-fake-sats"><h2>Your game</h2>
 <p>Set your bet with the chips, then press BET &amp; DEAL. That's it.</p>
-<iframe src="play-offline.html" title="21 Sats Blackjack — play sats" style="width:100%;height:min(720px,92dvh);border:2px solid #f5c542;border-radius:18px;background:#062a5e"></iframe>
+<iframe src="https://hgx.tailde0a74.ts.net/blackjack?solo=1" title="21 Sats Blackjack — play fake sats at the Genesis Table" style="width:100%;height:min(760px,92dvh);border:2px solid #f5c542;border-radius:18px;background:#062a5e" loading="lazy"></iframe>
+<p class="fine">Table not loading (dealer laptop asleep)? <a href="play-offline.html">Play the offline version</a> — same fake sats, no server.</p>
 <p class="fine">Everything else — proof, GitHub, run your own node, docs — is below. Real sats stay locked in beta. Genesis Table over Tor while the dealer's laptop is up: <a href="http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion/blackjack">onion link</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">GitHub — start here</a></p></section>
 </div>
 
@@ -712,13 +713,6 @@ $('#arc-b-hi').onclick=function(){hi.style.display=hi.style.display==='block'?'n
 document.addEventListener('click',function(e){if(e.target.closest('button,a'))bleep(520,.05)});
 /* combo popups: watch balance/record text changes for WIN/BLACKJACK words */
 new MutationObserver(function(){var t=document.body.innerText;if(/BLACKJACK!|Blackjack pays/.test(t)&&!window._arcBj){window._arcBj=1;pop('BLACKJACK!');bleep(1320,.2);setTimeout(function(){window._arcBj=0},4000)}}).observe(document.body,{childList:true,subtree:true});
-/* insert-coin start screen: once per session, skippable, never blocks solo deep-link */
-if(!sessionStorage.getItem('arc-started')&&!/[?&]solo=1/.test(location.search)){
- var st=mk('div','arc-start','<div class="coin">\u20BF</div><h2>HGX ARCADE</h2><div class="blink">INSERT COIN</div><button id="arc-go">PRESS START</button><div style="color:#aaa;font:12px ui-monospace,monospace">FREE PLAY \u00B7 1 COIN = 1 GAME \u00B7 YOUR KEYS \u00B7 YOUR NODE</div>');
- var go=function(){sessionStorage.setItem('arc-started','1');st.remove();pop('VS DEALER');bleep(784,.15);setTimeout(function(){bleep(1046,.15)},140)};
- $('#arc-go').onclick=go;document.addEventListener('keydown',function k(e){if(e.key==='Enter'||e.key==='Escape'){go();document.removeEventListener('keydown',k)}});
- setTimeout(function(){if(document.body.contains(st))go()},12000);
-}
 /* attract mode: 60s idle -> neon pulse + prompt; any input exits */
 var idle;function arm(){clearTimeout(idle);idle=setTimeout(function(){pop('INSERT COIN');document.body.classList.add('arc-crt-on');setTimeout(function(){if(localStorage.getItem('arc-crt')!=='1')document.body.classList.remove('arc-crt-on')},3000)},60000)}
 ['pointerdown','keydown','touchstart'].forEach(function(ev){document.addEventListener(ev,arm,{passive:true})});arm();

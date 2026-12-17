@@ -1,5 +1,14 @@
 # Changelog
 
+## Future-proof docs — 2026-12-16 night
+- Bitcoin tools/utilities survey, timelock design (CLTV/CSV/HTLC/
+  vaults), honest quantum roadmap (not quantum-proof), bug bounty
+  in sats, responsible-play help + self-exclusion, community
+  outreach/safe-growth, safe-conduct expansion.
+- In-game links from lobby + table to help/bounty/conduct/docs.
+- Docs: FUTURE-PROOF, TIMELOCKS, QUANTUM, BUG-BOUNTY,
+  RESPONSIBLE-PLAY, COMMUNITY. Real sats still locked.
+
 ## Core fix (BETA) — 2026-12-16 night, commit 5d9a791
 - No new features. User-tested core loop only: iPhone table/lobby layout
   fixed (chips one row, BET & DEAL on first screen, no overlaps),

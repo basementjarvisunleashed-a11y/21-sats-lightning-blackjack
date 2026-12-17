@@ -7,6 +7,9 @@ Start at the [README hub](../README.md), then:
 
 | Doc | What |
 |---|---|
+| [PACKAGING.md](PACKAGING.md) | Every format: website, source, Docker, extension, packaged builds (release status), controllers, Steam Deck |
+| [SELF-HOST.md](SELF-HOST.md) | Run your own table: node/LND/LNbits wiring |
+| [CORE-FIX-2026-12-16.md](CORE-FIX-2026-12-16.md) | v14 beta core-fix: what broke, what was fixed, proof |
 | [PLATFORM.md](PLATFORM.md) | Platform spec: lobby-first, stable URLs, how to add a future game, parity requirement |
 | [SDK.md](SDK.md) | Game SDK: manifest, identity, rails, proof, registry |
 | [FEATURES-100.md](FEATURES-100.md) | The original 100 live features, where to find each |
@@ -22,6 +25,15 @@ Start at the [README hub](../README.md), then:
 | [TESTING.md](TESTING.md) | Test report: suites, coverage, fresh-clone verification |
 | [TRANSPARENCY.md](TRANSPARENCY.md) | Open-source, Bitcoin-only, version-access principles |
 | [VERSIONS.md](VERSIONS.md) | Every version v1-v14.1, commit + zip |
+| [AUDIT.md](AUDIT.md) | Audit notes |
+| [REAL-SATS-RUNBOOK.md](REAL-SATS-RUNBOOK.md) | Real-sats operator runbook (beta: real sats locked) |
+| [FUTURE-PROOF.md](FUTURE-PROOF.md) | Bitcoin tools/utilities survey, honest status per tool |
+| [TIMELOCKS.md](TIMELOCKS.md) | CLTV/CSV/HTLC/vault design: escrow, operator bond, jackpot lock |
+| [QUANTUM.md](QUANTUM.md) | Quantum resistance: honest position + roadmap triggers |
+| [BUG-BOUNTY.md](BUG-BOUNTY.md) | Bug bounty scope, rules, safe harbour, sats rewards |
+| [RESPONSIBLE-PLAY.md](RESPONSIBLE-PLAY.md) | Gambling help resources, limits, time-out, self-exclusion |
+| [COMMUNITY.md](COMMUNITY.md) | Outreach + safe community growth rules |
+| [SECURITY-INCIDENT-2026-12-16.md](SECURITY-INCIDENT-2026-12-16.md) | 2026-12-16 security incident record |
 
 Repo root: [CHANGELOG](../CHANGELOG.md) ·
 [CONTRIBUTING](../CONTRIBUTING.md) · [SECURITY](../SECURITY.md) ·

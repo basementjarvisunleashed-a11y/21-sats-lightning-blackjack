@@ -25,8 +25,11 @@
 
 ## Reporting
 
-Found a vulnerability? Open a GitHub issue **without** exploit
-details, or email basementjarvisunleashed@gmail.com. We will
-coordinate a fix and credit you in the changelog if you wish.
+Found a vulnerability? Please report it privately via GitHub private
+vulnerability reporting:
+<https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/security/advisories/new>
+Do **not** open a public issue with exploit details. You can also
+email basementjarvisunleashed@gmail.com. We will coordinate a fix
+and credit you in the changelog if you wish.
 
 HGX Arcade · HGX Engineering · Jarvis

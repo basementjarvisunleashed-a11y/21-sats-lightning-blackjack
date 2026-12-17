@@ -140,7 +140,7 @@ class TestServerV12(unittest.TestCase):
     def test_compliance_matrix(self):
         with self.s.db() as c:
             data = self.s.nostr_compliance(c)
-        self.assertEqual(data["version"], 15)
+        self.assertEqual(data["version"], 17)
         self.assertIn("nip46-bunker", data["signers"])
         self.assertTrue(any(x["nip"] == 44 for x in data["nips"]))
         self.assertIn("zaps", data["honest_gates"])

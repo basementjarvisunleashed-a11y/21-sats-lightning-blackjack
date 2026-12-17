@@ -11,7 +11,7 @@ services:
     environment:
       # Shared secret for your private game. Empty = open table (local use).
       TABLE_ACCESS_CODE: "${TABLE_ACCESS_CODE:-}"
-      ALLOW_REAL_SATS: "${ALLOW_REAL_SATS:-1}"
+      ALLOW_REAL_SATS: "${ALLOW_REAL_SATS:-0}"
       # Your LNbits. host.docker.internal = LNbits on the same machine.
       LNBITS_URL: "${LNBITS_URL:-http://host.docker.internal:5000}"
       # Relays to publish settled hands to, e.g. wss://relay.damus.io

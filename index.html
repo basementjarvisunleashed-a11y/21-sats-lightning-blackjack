@@ -219,7 +219,7 @@ function renderActions(phase,g){const A=$('actions');let h='';
   if(mode==='table'&&S.player.seated&&phase==='betting')h+=`<button class="act hit" onclick="dealTable()">DEAL</button>`;
   if(phase==='done')h+=`<button class="act" onclick="placeBet()">REBET & DEAL AGAIN</button>`;
  }else if(phase==='insurance'){
-  h=`<button class="act hit" onclick="act('insurance')">TAKE INSURANCE</button><button class="act stand" onclick="act('decline_insurance')">NO INSURANCE</button>`;
+  h=`<button class="act hit" onclick="act('insurance')">TAKE INSURANCE</button><button class="act stand" onclick="act('no_insurance')">NO INSURANCE</button>`;
  }else if(phase==='player'){
   const canDouble=myHand&&myHand.cards.length===2,canSplit=myHand&&myHand.cards.length===2&&myHand.cards[0].rank===myHand.cards[1].rank;
   h=`<button class="act" ${canDouble?'':'disabled'} onclick="act('double')">DOUBLE</button>
@@ -263,7 +263,7 @@ const QUICK=['Lucky!','Good game','Wow','Well played','Yess!','Awesome'];
 $('quick').style.display=(new URLSearchParams(location.search).get('solo')==='1')?'none':'flex';$('quick').innerHTML=QUICK.map(q=>`<button onclick="quickChat('${q}')">${q}</button>`).join('');
 async function quickChat(q){try{await api('/api/chat','POST',{text:q});toast('Sent: '+q)}catch(e){toast(e.message)}}
 async function load(){try{await ensureGuest();S=await api('/api/state');render();
- const st=await api('/api/standings?window=week');const me=(st.standings||[]).find(r=>r.you);
+ try{const ch=await api('/api/chat');const el=document.getElementById('chatlog');if(el)el.textContent=(ch.chat||[]).slice(-8).map(m=>(m.name||'player')+': '+m.text).join('\n')}catch(e){} const st=await api('/api/standings?window=week');const me=(st.standings||[]).find(r=>r.you);
  $('hudL').innerHTML=`Weekly sats won: ${me?fmt(Math.max(0,me.net)):0}<small>${me?'rank #'+me.rank:'play a hand to rank'} · ends Sunday</small>`;
 }catch(e){$('msg').textContent='Could not reach the table computer. Nothing is lost — try again.';$('actions').innerHTML='<button class="gold" onclick="load()">TRY AGAIN</button>'}}
 function showPanel(name){if(focus){toast('Focus Mode is on — turn it off in MENU to open panels.');return}

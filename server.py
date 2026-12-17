@@ -50,7 +50,7 @@ BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")
 # Optional shared secret for private online games. When set, every API
 # call (except /api/health) must send it as the X-Table-Code header.
 TABLE_ACCESS_CODE = os.environ.get("TABLE_ACCESS_CODE", "")
-ALLOW_REAL_SATS = os.environ.get("ALLOW_REAL_SATS", "1") == "1"
+ALLOW_REAL_SATS = os.environ.get("ALLOW_REAL_SATS", "0") == "1"
 # v8: per-game access. TABLE_ACCESS_MODE=anyone (default) or invite.
 # The dealer switches mode for the next round via POST /api/dealer/access,
 # authorized by DEALER_TOKEN (X-Dealer-Token header); with no token set,

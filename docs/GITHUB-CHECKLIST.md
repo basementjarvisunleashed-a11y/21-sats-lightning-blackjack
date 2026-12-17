@@ -59,6 +59,18 @@ Wiki: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjac
 - [x] Features: Issues, Projects, Wiki, Discussions, Sponsorships UI on; description/website/topics set; Pages live (Actions, HTTPS enforced)
 - [x] PR settings above; commit sign-off/LFS archives/push limit intentionally off (no LFS, solo flow)
 - [ ] Social preview: export `assets/social-preview.svg` to PNG 1280x640 and upload in Settings > Social preview (GitHub requires raster upload; SVG source is committed)
+
+## Update 2026-12-17 (supersedes unchecked items above)
+
+- [x] Social preview: PNG (1280x640) uploaded in Settings > Social preview and verified displayed there; Pages-hosted copy `website/21-sats-social-preview.png` verified live.
+- [x] Website `og:image`/`twitter:image`: Pages PNG, `summary_large_image`, type/width/height; root `index.html` aligned to same PNG; Pages site loads.
+- [x] Discussions: pinned #22 updated with banner art; pinned #30 call for frontend contributors with social preview art.
+- [x] README/Wiki menus: top menu, Project status menu, contributor call; Wiki Home/sidebar/footer + new Frontend Overhaul page (14 content pages).
+- [x] Labels: 27 total, adding `frontend`, `backend`, `design-system`, `api-contract`; good-first issues #26-#29 labelled `frontend` + `good first issue` + `help wanted`.
+- [x] Frontend overhaul readiness: [FRONTEND-OVERHAUL.md](FRONTEND-OVERHAUL.md) + CONTRIBUTING paths; recognition/bounty honesty (frontend issues no bounty promised; bug-bounty treasury not yet funded).
+- [x] Backend Bitcoin roadmap continues: #14, #13; real sats gated.
+- [x] Local stack / versions / platforms: [LOCAL-STACK.md](LOCAL-STACK.md); 7 tagged releases, 9 assets each (Windows/Apple macOS/Linux/extension/source), SHA-256 listed, binaries unsigned; v1-v9 and v11-v13 commit/zip only.
+- [ ] Still open from above: branch ruleset creation (owner sudo confirmation), security items in #15, real-sats funding/proof cycle.
 - [ ] Sponsorships: no sponsor info provided - intentionally unconfigured until owner supplies it
 - [ ] Template repository: intentionally OFF (this is a product, not a template)
 - [ ] Release immutability: intentionally OFF until v18.1 assets freeze, then re-evaluate

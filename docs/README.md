@@ -33,6 +33,9 @@ Start at the [README hub](../README.md), then:
 | [BUG-BOUNTY.md](BUG-BOUNTY.md) | Bug bounty scope, rules, safe harbour, sats rewards |
 | [RESPONSIBLE-PLAY.md](RESPONSIBLE-PLAY.md) | Gambling help resources, limits, time-out, self-exclusion |
 | [COMMUNITY.md](COMMUNITY.md) | Outreach + safe community growth rules |
+| [DONATIONS.md](DONATIONS.md) | Donations to development only, transparency policy, no personal enrichment |
+| [BRAND.md](BRAND.md) | Brand kit: HGX Arcade / 21 Sats names, look, usage |
+| [SOCIAL-CAPITAL.md](SOCIAL-CAPITAL.md) | Reputation, badges, sponsor/contributor recognition |
 | [SECURITY-INCIDENT-2026-12-16.md](SECURITY-INCIDENT-2026-12-16.md) | 2026-12-16 security incident record |
 
 Repo root: [CHANGELOG](../CHANGELOG.md) ·

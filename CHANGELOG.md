@@ -1,5 +1,10 @@
 # Changelog
 
+## Social capital, brand, donations — 2026-12-16 night
+- Donations to development only (never HgX personally), transparent
+  treasury policy, no address until multisig ready. Brand kit,
+  social-capital/reputation/badge mechanics, in-game links.
+
 ## Future-proof docs — 2026-12-16 night
 - Bitcoin tools/utilities survey, timelock design (CLTV/CSV/HTLC/
   vaults), honest quantum roadmap (not quantum-proof), bug bounty

@@ -4,9 +4,9 @@ name: Release
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to create (for example v10.0.0)
+        description: Release tag to create (for example v18.0.0)
         required: true
-        default: v10.0.0
+        default: v18.0.0
         type: string
   push:
     tags:
@@ -119,6 +119,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          name: Release ${{ env.RELEASE_TAG }}
+          name: Release ${{ env.RELEASE_TAG }} final
           generate_release_notes: true
+          prerelease: false
           files: artifacts/**/*

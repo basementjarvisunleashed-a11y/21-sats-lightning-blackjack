@@ -451,4 +451,42 @@ setInterval(()=>{const g=navigator.getGamepads&&[...navigator.getGamepads()].fin
  if(hit(4)){bet=Math.max(21,bet-21);render()}
  if(hit(5)){bet=Math.min(21000,bet+21);render()}
  prev=p},90)})();
-</script></body></html>
+</script>
+<section id="spectator19" aria-labelledby="spec19Title" style="margin:18px;padding:16px;border:2px solid #2ecc71;border-radius:16px;background:#071a12;color:#fff;overflow-x:auto">
+<style>#spectator19 button{min-height:48px;padding:10px 16px;border-radius:999px;cursor:pointer}#spectator19 button:focus-visible,#spectator19 select:focus-visible{outline:3px solid #f5c542;outline-offset:2px}@media (prefers-reduced-motion:reduce){#spectator19 *{transition:none!important;animation:none!important}}</style>
+<h2 id="spec19Title">👀 Spectator Rail v19 — delayed, hole-card hidden</h2>
+<p><b>84 live / 16 roadmap</b> spectator features. <span id="spec19Delay">30s delay</span> · guests welcome · no pressure, exits open · play sats fake, real sats gated.</p>
+<p id="spec19Status" role="status" aria-live="polite">Loading delayed rail…</p>
+<div id="spec19View" aria-live="polite"></div>
+<p><button type="button" id="spec19Refresh">Refresh delayed view</button> <button type="button" id="spec19Pause" aria-pressed="false">Pause refresh</button>
+<label>Replay <select id="spec19ReplaySel" aria-label="Recent settled hand replay"><option value="">Loading replays…</option></select></label>
+<button type="button" id="spec19Prev">◀ Prev step</button> <button type="button" id="spec19Next">Next step ▶</button> <button type="button" id="spec19Copy">Copy share card</button></p>
+<p id="spec19Step" aria-live="polite"></p>
+<p>Rail etiquette: do not signal seated players; respect the delay. <a href="/api/spectator19">All 100 (API)</a> · <a href="/api/spectator19/audit">Redaction audit</a> · <a href="/api/proof/verify-chain">Verify proof chain</a> · <a href="/blackjack">Join table</a> · <a href="/blackjack?solo=1">Play solo</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/RESPONSIBLE-PLAY.md">Limits + help</a></p>
+<script>
+(function(){const $=id=>document.getElementById(id);let paused=false,steps=[],step=0,share='';
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chip=(label,total,colour)=>'<span style="display:inline-block;margin:4px;padding:8px 12px;border-radius:999px;background:'+colour+';color:#000"><b>'+esc(label)+'</b> total '+esc(total)+'</span>';
+async function refresh(){try{const d=await(await fetch('/api/spectator19/view')).json();
+$('spec19Delay').textContent=d.delay_seconds+'s delay';
+if(!d.ready){$('spec19Status').textContent=d.narration+(d.seconds_remaining!=null?' Ready in '+d.seconds_remaining+'s.':'');$('spec19View').innerHTML='';return;}
+const s=d.snapshot;$('spec19Status').textContent='Delayed snapshot age '+d.snapshot_age_seconds+'s'+(d.stale?' — STALE':'')+'. '+d.narration;
+let h=chip('Dealer '+(s.dealer[0]?s.dealer[0].label:'no card'),s.dealer_total,'#f5c542');
+h+=s.seats.map(x=>chip('Seat '+x.seat+' '+x.label+' · '+x.bet_sats+' '+x.currency+' sats',x.hands.map(y=>y.total).join('/'),'#2ecc71')).join('');
+h+='<p>Phase <b>'+esc(s.phase)+'</b> · seats '+s.seats_taken+'/'+s.max_seats+' · spectators '+s.spectators+' · rail aggregate '+esc(s.rail_aggregate.map(a=>'seat '+a.seat+' '+a.pick+' ×'+a.count+' ('+a.amount_sats+' sats)').join(', ')||'none')+'</p>';
+$('spec19View').innerHTML=h;}catch(e){$('spec19Status').textContent='Delayed rail unavailable: '+e.message;}}
+async function replays(){try{const d=await(await fetch('/api/spectator19/replays?limit=20')).json();
+$('spec19ReplaySel').innerHTML=d.replays.length?d.replays.map(r=>'<option value="'+r.hand_id+'">#'+r.hand_id+' '+esc(r.round_slug||'')+' · '+r.net_sats+' '+esc(r.currency)+' sats</option>').join(''):'<option value="">No settled replays yet</option>';
+if(d.replays.length)loadReplay(d.replays[0].hand_id);}catch(e){}}
+async function loadReplay(id){if(!id)return;const d=await(await fetch('/api/spectator19/replay?hand_id='+encodeURIComponent(id))).json();
+steps=d.steps||[];step=0;share=(d.share_card||{}).text||'';showStep();}
+function showStep(){const s=steps[step];$('spec19Step').textContent=s?('Step '+(step+1)+'/'+steps.length+': '+s.narration):'No replay steps.';}
+$('spec19Refresh').onclick=refresh;
+$('spec19Pause').onclick=()=>{paused=!paused;$('spec19Pause').textContent=paused?'Resume refresh':'Pause refresh';$('spec19Pause').setAttribute('aria-pressed',paused);};
+$('spec19ReplaySel').onchange=e=>loadReplay(e.target.value);
+$('spec19Prev').onclick=()=>{step=Math.max(0,step-1);showStep();};
+$('spec19Next').onclick=()=>{step=Math.min(steps.length-1,step+1);showStep();};
+$('spec19Copy').onclick=async()=>{try{await navigator.clipboard.writeText(share);$('spec19Step').textContent='Share card copied: '+share;}catch(e){$('spec19Step').textContent=share;}};
+refresh();replays();setInterval(()=>{if(!paused)refresh();},5000);})();
+</script></section>
+</body></html>

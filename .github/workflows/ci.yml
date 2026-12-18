@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile check (stdlib only)
-        run: python3 -m py_compile server.py nostr.py qr.py bitcoin17.py counting18.py rail16.py sovereign.py tests/*.py
+        run: python3 -m py_compile server.py nostr.py qr.py bitcoin17.py counting18.py rail16.py sovereign.py spectator19.py tests/*.py
       - name: Install pytest (runs every suite in tests/)
         run: python3 -m pip install pytest
       - name: All test suites (12)
@@ -57,7 +57,7 @@ jobs:
             sleep 2
           done
           cat /tmp/health.json
-          grep -Eq '"version": ?18' /tmp/health.json
+          grep -Eq '"version": ?19' /tmp/health.json
           curl -sf http://127.0.0.1:2121/ | grep -q "HGX Arcade"
           docker exec 21-sats-smoke python3 --version
           echo "docker smoke: OK"

@@ -1,5 +1,17 @@
 # Changelog
 
+## v19.0.0 — 2026-12-18 (spectator rail, Issue #13)
+- 100 spectator features: **84 live / 16 roadmap, honest**.
+  `spectator19.py` + `/api/spectator19/*` (view/replays/replay/
+  etiquette/audit): delayed (30s default, 15s floor) hole-card-hidden
+  spectator snapshots, whitelist anti-collusion redaction, aggregate
+  rail, settled hand replay reconstruction with recomputed proof hash
+  and sats-only share card, rail etiquette (no pressure, exits open).
+- Lobby + table spectator panels: aria-live narration, colour+number,
+  keyboard step controls, pause/refresh, copy share card.
+- Registry 330 -> 340, health version 19. Docs:
+  docs/FEATURES-100-SPECTATOR.md. Play sats fake; real sats gated.
+
 ## v18.1 blind-test re-run — 2026-12-18 (Issue #12)
 - Larger holdout: 400 shoes / 58,500 predictions (1/2/6 decks to 75%
   penetration), seven systems vs independent tag table (0 mismatches),

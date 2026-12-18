@@ -40,10 +40,10 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
-![features](https://img.shields.io/badge/features-330%20live-f7931a)
+![features](https://img.shields.io/badge/features-340%20live-f7931a)
 
 > **Status 2026-12-17: v18.0.0 final — counting + prediction engine live** on
-> Genesis Table, GitHub and Pages — health version 18, registry 330.
+> Genesis Table, GitHub and Pages — health version 19, registry 340.
 > Hi-Lo/KO/Omega II/Wong Halves, exact next-card odds, exact dealer
 > distribution + EV, Illustrious 18, Kelly ramp, calibration scoring:
 > [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.md),
@@ -57,9 +57,25 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 >
 > d).
 
+## v19 Spectator Rail — delayed view, anti-collusion, replay
+
+**100 spectator features: 84 live / 16 roadmap, honest** (Issue #13).
+Watch on a **30-second delay** (15s operator floor) with the hole card
+hidden: whitelist redaction means no shoe order, balances, tokens, or
+raw pubkeys ever reach the rail, and rail bets show aggregate-only.
+Settled hands **replay** step by step — upcard, hidden hole, seat
+hands, dealer reveal, settlement — with the proof hash recomputed and
+a sats-only share card. Rail etiquette: no pressure, exits open, do
+not signal seated players. Guests spectate; invite-only tables hide
+the rail; a signer only proves replay ownership. Lobby + table panels
+with aria-live narration, colour+number totals, keyboard controls.
+API `/api/spectator19/*` · docs
+[FEATURES-100-SPECTATOR.md](docs/FEATURES-100-SPECTATOR.md).
+Play sats fake; real sats gated.
+
 ## Call for frontend contributors - help fix the front end
 
-**Fork it, fix one surface, open a PR.** The table, lobby and Pages site are vanilla HTML/CSS/JS with no build step, and the overhaul is sliced into mentored slices (first four completed in-house 2026-12-18, see [frontend fixes](docs/FRONTEND-FIXES-2026-12-18.md)): [#26 design tokens](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/26), [#27 aria-live + focus](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/27), [#28 heat-map narrow screens](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/28), [#29 lobby empty/loading/error states](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/29). Start with [docs/FRONTEND-OVERHAUL.md](docs/FRONTEND-OVERHAUL.md) (architecture, API contracts, design system) and [CONTRIBUTING](CONTRIBUTING.md); ask in [Discussions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions) before a large change.  **Recognition, honestly:** merged contributors are credited by name/handle in the PR, release notes and a Discussions shout-out, and get a real review with mentoring on the slice. **Bounty, honestly:** there is currently **no cash or sats bounty fund and no payment is promised** for these issues - please do not start work expecting one. If the operator ever funds a bounty, the amount, currency and acceptance terms will be written on that issue *before* work begins. Play sats only; real sats stay gated (see below). Backend Bitcoin/Lightning/Nostr roadmap work continues in parallel ([#13](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/13), [#14](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/14)).
+**Fork it, fix one surface, open a PR.** The table, lobby and Pages site are vanilla HTML/CSS/JS with no build step, and the overhaul is sliced into mentored slices (first four completed in-house 2026-12-18, see [frontend fixes](docs/FRONTEND-FIXES-2026-12-18.md)): [#26 design tokens](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/26), [#27 aria-live + focus](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/27), [#28 heat-map narrow screens](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/28), [#29 lobby empty/loading/error states](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/29). Start with [docs/FRONTEND-OVERHAUL.md](docs/FRONTEND-OVERHAUL.md) (architecture, API contracts, design system) and [CONTRIBUTING](CONTRIBUTING.md); ask in [Discussions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions) before a large change.  **Recognition, honestly:** merged contributors are credited by name/handle in the PR, release notes and a Discussions shout-out, and get a real review with mentoring on the slice. **Bounty, honestly:** there is currently **no cash or sats bounty fund and no payment is promised** for these issues - please do not start work expecting one. If the operator ever funds a bounty, the amount, currency and acceptance terms will be written on that issue *before* work begins. Play sats only; real sats stay gated (see below). Backend Bitcoin/Lightning/Nostr roadmap work continues in parallel ([#14](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/14)); v19 spectator rail ([#13](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/13)) shipped 2026-12-18.
 
 ## Contents
 
@@ -224,7 +240,7 @@ silent payments, Miniscript, covenant vaults, BitVM,
 satellite/mesh, post-quantum migration triggers, prediction-market
 scale.
 
-Registry 330 (`GET /api/features`), health version 18. Real sats
+Registry 340 (`GET /api/features`), health version 19. Real sats
 remain gated until LND funding + proof cycle; play/fake sats now.
 
 ## v14: 90s arcade × modern app
@@ -350,7 +366,7 @@ honest gates, local/world).
     timer, dealer-funded promo pool with a hash-chained public ledger
     (claims pay only while the pool covers them — no fake money).
 
-Registry then: 172 live features. Current registry: **330 live features**
+Registry then: 172 live features. Current registry: **340 live features**
 (`GET /api/features`), health version **18** (v18 counting/prediction; v15 sovereign + v16 rail + v17 Bitcoin-only carried).
 
 ## Money rails

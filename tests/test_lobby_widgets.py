@@ -67,7 +67,7 @@ class LobbyWidgets(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertGreaterEqual(len(ids), 286)
         self.assertIn("lobby_widget_grid", ids)
-        self.assertEqual(server.VERSION, 18)  # v18 counting health version
+        self.assertEqual(server.VERSION, 19)  # v19 spectator health version
 
 
 if __name__ == "__main__":

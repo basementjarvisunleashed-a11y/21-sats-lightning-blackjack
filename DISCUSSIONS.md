@@ -55,6 +55,18 @@ Post your table: lobby screenshot, hi-score, node setup, onion/funnel
 address if public. Genesis Table runs on a laptop in Toronto over
 Tailscale Funnel + Tor. Yours can run anywhere Bitcoin runs.
 
+## Seed post — Announcements: "v19 spectator rail is live (Issue #13)"
+
+👀 **v19 Spectator Rail: 100 spectator features, 84 live / 16 roadmap.**
+Watch on a 30-second delay with the hole card hidden — anti-collusion
+by construction (no shoe order, balances, or identities leak; rail
+bets aggregate-only). Settled hands replay step by step with the proof
+hash recomputed, plus a sats-only share card. Rail etiquette: no
+pressure, exits open, do not signal seated players. Guests spectate;
+a Nostr signer only proves replay ownership. Docs:
+docs/FEATURES-100-SPECTATOR.md · API `/api/spectator19`.
+Play sats fake; real sats gated. Your keys. Your node. Your table.
+
 ## House rules
 
 - No seeds, private keys, macaroons, xpubs, or passwords — ever, anywhere.

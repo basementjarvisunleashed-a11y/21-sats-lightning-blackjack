@@ -47,7 +47,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 > Hi-Lo/KO/Omega II/Wong Halves, exact next-card odds, exact dealer
 > distribution + EV, Illustrious 18, Kelly ramp, calibration scoring:
 > [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.md),
-> blind-tested on holdout shoes: [docs/COUNTING-BLIND-TEST-V18.md](docs/COUNTING-BLIND-TEST-V18.md).
+> blind-tested on holdout shoes: [docs/COUNTING-BLIND-TEST-V18.1.md](docs/COUNTING-BLIND-TEST-V18.1.md) (58,500 predictions, Issue #12).
 > Two feature hundreds define this game:
 > **[100 self-sovereign features (v15): 79 live / 21 roadmap](#100-self-sovereign-features-v15)**
 > and **[100 Bitcoin-only features (v17): 79 live / 21 roadmap (audit-corrected)](#100-bitcoin-only-features-v17)**.

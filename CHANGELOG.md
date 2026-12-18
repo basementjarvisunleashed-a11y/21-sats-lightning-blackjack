@@ -1,5 +1,15 @@
 # Changelog
 
+## v18.1 blind-test re-run — 2026-12-18 (Issue #12)
+- Larger holdout: 400 shoes / 58,500 predictions (1/2/6 decks to 75%
+  penetration), seven systems vs independent tag table (0 mismatches),
+  heatmap rank x suit cells, EV/Kelly hand simulation (83,420 hands).
+- Exact P(ten) Brier 0.212406 vs base 0.213365; reliability within
+  half a point in the big buckets. Kelly edge model NOT validated
+  under no-split rules — reported straight, stays labelled assumption.
+- Harness `tools/blind_test_v18_1.py`, raw JSON + doc:
+  docs/COUNTING-BLIND-TEST-V18.1.md. Lobby heatmap cell contrast raised.
+
 ## v18.0.0 — 2026-12-17 (final release, no longer beta)
 - Professional ship pass over the whole product: beta labels removed
   from all current surfaces (UI, lobby, website, README, docs,

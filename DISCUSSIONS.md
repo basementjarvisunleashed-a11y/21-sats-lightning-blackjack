@@ -126,3 +126,17 @@ ship now; real sats stay gated until the operator funds LND and passes
 the proof cycle — honest gate, exits never blocked. Downloads:
 Windows/macOS/Linux/extension/Docker on the v18.0.0 release.
 Docs: docs/RELEASE-V18.0.0.md · docs/COUNTING-PREDICTION-V18.md.
+
+## Seed post: v18.1 blind-test re-run (Issue #12)
+Title: v18.1 blind test — 58,500 holdout predictions, seven systems, honest EV/Kelly
+Body: The counting/prediction engine was re-tested blind on 400 unseen
+shoes (1/2/6 decks, 75% penetration). Exact P(ten) Brier 0.212406 vs
+base-rate 0.213365, reliability within half a point, all seven systems
+match an independent tag table at every state (Hi-Opt II best of the
+counts, none beats exact composition). Heatmap cells beat base log
+loss. Straight talk: the Kelly edge model was NOT validated by the
+83,420-hand no-split simulation — ramp/Kelly improved ROI vs flat but
+absolute profit stayed negative, so the model stays labelled an
+assumption. Full protocol, tables and raw JSON:
+docs/COUNTING-BLIND-TEST-V18.1.md · reproduce:
+python3 tools/blind_test_v18_1.py

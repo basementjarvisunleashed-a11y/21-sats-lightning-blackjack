@@ -214,9 +214,9 @@ const chip=(l,v)=>'<span style="padding:8px 12px;border-radius:999px;background:
 const pc=x=>(x*100).toFixed(1)+'%';
 document.getElementById('heatOutcomes').innerHTML=chip('Next ten',pc(d.outcomes.p_next_ten))+chip('Next ace',pc(d.outcomes.p_next_ace))+chip('Blackjack next 2',pc(d.outcomes.p_blackjack_next_two))+chip('Dealer bust vs 6',pc(d.outcomes.rail_side.p_dealer_bust_vs_6))+chip('Dealer bust vs 10',pc(d.outcomes.rail_side.p_dealer_bust_vs_10))+chip('Insurance',d.outcomes.insurance.take?'TAKE':'decline')+chip('16 vs 10 best',d.hand.best_action)+chip('Hit bust 16',pc(d.hit_bust_probability['16']));
 const ranks=Object.entries(d.next_card.by_rank);const mx=Math.max(...ranks.map(r=>r[1]));
-document.getElementById('heatRanks').innerHTML=ranks.map(([r,p])=>'<span title="'+r+'" style="padding:8px;border-radius:10px;min-width:52px;text-align:center;background:rgba(247,147,26,'+(0.15+0.85*p/mx)+');color:#000"><b>'+r+'</b><br>'+pc(p)+'</span>').join('');
+document.getElementById('heatRanks').innerHTML=ranks.map(([r,p])=>'<span title="'+r+'" style="padding:8px;border-radius:10px;min-width:52px;text-align:center;background:rgba(247,147,26,'+(0.55+0.45*p/mx)+');color:#000"><b>'+r+'</b><br>'+pc(p)+'</span>').join('');
 const ups=d.stand_ev_heatmap.dealer_ups;let g='<table style="border-collapse:collapse;font-size:12px"><tr><th></th>'+ups.map(u=>'<th style="padding:4px">'+u+'</th>').join('')+'</tr>';
-for(const t of d.stand_ev_heatmap.player_totals){g+='<tr><th style="padding:4px">'+t+'</th>'+ups.map(u=>{const v=d.stand_ev_heatmap.ev[t][u];const col=v>=0?'rgba(46,204,113,'+Math.min(0.9,0.2+v)+')':'rgba(231,76,60,'+Math.min(0.9,0.2-v)+')';return '<td style="padding:4px;background:'+col+';color:#000;text-align:center">'+v.toFixed(2)+'</td>';}).join('')+'</tr>';}
+for(const t of d.stand_ev_heatmap.player_totals){g+='<tr><th style="padding:4px">'+t+'</th>'+ups.map(u=>{const v=d.stand_ev_heatmap.ev[t][u];const col=v>=0?'rgba(46,204,113,'+Math.min(0.95,0.55+v)+')':'rgba(231,76,60,'+Math.min(0.95,0.55-v)+')';return '<td style="padding:4px;background:'+col+';color:#000;text-align:center">'+v.toFixed(2)+'</td>';}).join('')+'</tr>';}
 document.getElementById('heatGrid').innerHTML=g+'</table>';}catch(e){}}
 heatRefresh();setInterval(heatRefresh,5000);
 </script>

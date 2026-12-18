@@ -11,6 +11,7 @@
   keyboard step controls, pause/refresh, copy share card.
 - Registry 330 -> 340, health version 19. Docs:
   docs/FEATURES-100-SPECTATOR.md. Play sats fake; real sats gated.
+  
 
 ## v18.1 blind-test re-run — 2026-12-18 (Issue #12)
 - Larger holdout: 400 shoes / 58,500 predictions (1/2/6 decks to 75%
@@ -428,3 +429,5 @@ First open-source release.
 - Lobby semantic design tokens (exact values), hosted-table loading/empty/error/retry states, and narrow-screen heat-map scrolling with sticky headers and preserved scroll.
 - Table screen-reader announcements, visible focus, focus handoff across renders, keyboard action order, and reduced-motion support.
 - Lobby sections moved back inside `<body>`; no API, game-logic, or money-format change. Proof: [docs/FRONTEND-FIXES-2026-12-18.md](docs/FRONTEND-FIXES-2026-12-18.md).
+- Release v19.0.0-beta (prerelease); Discussion #39; Wiki Spectator Rail; ci.yml health 19 + spectator19 compile; every menu accounted.
+

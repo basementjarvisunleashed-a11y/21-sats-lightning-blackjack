@@ -62,6 +62,8 @@ Watch on a 30-second delay with the hole card hidden — anti-collusion
 by construction (no shoe order, balances, or identities leak; rail
 bets aggregate-only). Settled hands replay step by step with the proof
 hash recomputed, plus a sats-only share card. Rail etiquette: no
+
+
 pressure, exits open, do not signal seated players. Guests spectate;
 a Nostr signer only proves replay ownership. Docs:
 docs/FEATURES-100-SPECTATOR.md · API `/api/spectator19`.
@@ -156,3 +158,8 @@ python3 tools/blind_test_v18_1.py
 ## Frontend fixes announcement (2026-12-18)
 
 Issues #11 and #26–#29 are fixed: lobby design tokens, table aria-live/focus/keyboard order, heat-map narrow-screen scrolling, lobby table loading/empty/error states, and valid lobby document structure. No API change; real sats remain gated. Full proof and honest limits: `docs/FRONTEND-FIXES-2026-12-18.md`.
+
+
+## v19 announcement (2026-12-18) — live
+
+[Discussion #39](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/39) — v19 Spectator Rail shipped (PR #38, release v19.0.0-beta). Categories verified: Announcements / Q&A / Ideas / Show and tell / General. Wiki: [Spectator Rail](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Spectator-Rail).

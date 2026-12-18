@@ -48,6 +48,7 @@ HGX Arcade · HGX Engineering · Jarvis ·
 @basementjarvisu · basementjarvisunleashed@gmail.com
 
 - [COUNTING-PREDICTION-V18.md](COUNTING-PREDICTION-V18.md) — v18 counting + prediction engine (exact composition math)
+- [COUNTING-BLIND-TEST-V18.1.md](COUNTING-BLIND-TEST-V18.1.md) — v18.1 blind-test re-run: 58,500 holdout predictions, seven systems, heatmap cells, EV/Kelly honest calibration (Issue #12)
 
 ## Frontend, preview, local stack (2026-12-17)
 

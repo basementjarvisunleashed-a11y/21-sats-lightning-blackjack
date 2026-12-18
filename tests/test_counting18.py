@@ -110,3 +110,19 @@ def test_heatmap_live():
     assert 0.6 < h["hit_bust_probability"]["16"] < 0.65
     assert h["outcomes"]["rail_side"]["p_dealer_bust_vs_6"] > 0.4
     assert h["hand"]["best_action"] in ("hit", "stand", "double")
+
+
+def test_blind_harness_independent_tags():
+    # Issue #12: harness tag table is a second transcription; it must
+    # agree with the engine for every system over a full deck.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "blind", os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), "tools", "blind_test_v18_1.py"))
+    blind = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(blind)
+    for key in blind.SYSTEM_KEYS:
+        assert blind.INDEPENDENT_TAGS[key] == c.SYSTEMS[key]["tags"], key
+    rows = [(0.3, 1), (0.3, 0), (0.5, 1)]
+    s = blind.score_binary(rows)
+    assert s["n"] == 3 and 0 < s["brier"] < s["base_brier"] + 1

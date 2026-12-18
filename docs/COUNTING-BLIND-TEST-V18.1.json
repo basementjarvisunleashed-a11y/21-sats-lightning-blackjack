@@ -1,0 +1,308 @@
+{
+ "test": "v18.1 blind-test re-run (Issue #12)",
+ "protocol": {
+  "fit_seeds": "5000-5059 (6 decks, not scored)",
+  "holdout_seeds": "6d 10000-10199, 2d 11000-11099, 1d 12000-12099",
+  "hand_sim_seeds": "20000-21999 (6 decks, 2000 shoes)",
+  "penetration": "deal to 75%; scored by 0-25/25-50/50-75% buckets",
+  "quick": false
+ },
+ "system_fit_maps": {
+  "hilo": {
+   "a": 0.30701,
+   "b_per_tc": 0.00736
+  },
+  "ko": {
+   "a": 0.2979,
+   "b_per_tc": 0.00283
+  },
+  "omega2": {
+   "a": 0.30633,
+   "b_per_tc": 0.0056
+  },
+  "hiopt2": {
+   "a": 0.3064,
+   "b_per_tc": 0.0057
+  },
+  "zen": {
+   "a": 0.30676,
+   "b_per_tc": 0.00523
+  },
+  "mentor": {
+   "a": 0.30694,
+   "b_per_tc": 0.00497
+  },
+  "wong": {
+   "a": 0.30728,
+   "b_per_tc": 0.00783
+  }
+ },
+ "holdout": {
+  "predictions": 58500,
+  "shoes": 400,
+  "exact_p_ten": {
+   "n": 58500,
+   "base_rate": 0.3086,
+   "brier": 0.212406,
+   "base_brier": 0.213365,
+   "log_loss": 0.6157
+  },
+  "exact_p_ten_reliability": [
+   {
+    "bucket": "0.0-0.1",
+    "n": 6,
+    "mean_predicted": 0.0731,
+    "observed": 0.0
+   },
+   {
+    "bucket": "0.1-0.2",
+    "n": 262,
+    "mean_predicted": 0.1707,
+    "observed": 0.1527
+   },
+   {
+    "bucket": "0.2-0.3",
+    "n": 20157,
+    "mean_predicted": 0.2797,
+    "observed": 0.2841
+   },
+   {
+    "bucket": "0.3-0.4",
+    "n": 38272,
+    "mean_predicted": 0.3205,
+    "observed": 0.3205
+   },
+   {
+    "bucket": "0.4-0.5",
+    "n": 475,
+    "mean_predicted": 0.4209,
+    "observed": 0.4463
+   },
+   {
+    "bucket": "0.5-0.6",
+    "n": 29,
+    "mean_predicted": 0.5213,
+    "observed": 0.3793
+   },
+   {
+    "bucket": "0.6-0.7",
+    "n": 4,
+    "mean_predicted": 0.6208,
+    "observed": 0.75
+   }
+  ],
+  "exact_p_ace": {
+   "n": 58500,
+   "base_rate": 0.07754,
+   "brier": 0.071212,
+   "base_brier": 0.071526,
+   "log_loss": 0.270299
+  },
+  "exact_p_low_2_6": {
+   "n": 58500,
+   "base_rate": 0.38304,
+   "brier": 0.235193,
+   "base_brier": 0.236321,
+   "log_loss": 0.66314
+  },
+  "exact_p_ten_by_penetration": {
+   "0-25%": {
+    "n": 19500,
+    "base_rate": 0.31138,
+    "brier": 0.214413,
+    "base_brier": 0.214424,
+    "log_loss": 0.62019
+   },
+   "25-50%": {
+    "n": 19500,
+    "base_rate": 0.30744,
+    "brier": 0.212185,
+    "base_brier": 0.212919,
+    "log_loss": 0.615262
+   },
+   "50-75%": {
+    "n": 19500,
+    "base_rate": 0.30697,
+    "brier": 0.21062,
+    "base_brier": 0.212741,
+    "log_loss": 0.611648
+   }
+  },
+  "exact_p_ten_by_decks": {
+   "1": {
+    "n": 3900,
+    "base_rate": 0.30949,
+    "brier": 0.210325,
+    "base_brier": 0.213705,
+    "log_loss": 0.61043
+   },
+   "2": {
+    "n": 7800,
+    "base_rate": 0.30962,
+    "brier": 0.211828,
+    "base_brier": 0.213754,
+    "log_loss": 0.614193
+   },
+   "6": {
+    "n": 46800,
+    "base_rate": 0.30835,
+    "brier": 0.212676,
+    "base_brier": 0.213272,
+    "log_loss": 0.61639
+   }
+  },
+  "shoes_exact_beats_base": "312/400",
+  "systems_fitted_p_ten": {
+   "hilo": {
+    "n": 58500,
+    "base_rate": 0.3086,
+    "brier": 0.212861,
+    "base_brier": 0.213365,
+    "log_loss": 0.616773
+   },
+   "ko": {
+    "n": 58500,
+    "base_rate": 0.3086,
+    "brier": 0.213089,
+    "base_brier": 0.213365,
+    "log_loss": 0.617332
+   },
+   "omega2": {
+    "n": 58500,
+    "base_rate": 0.3086,
+    "brier": 0.212685,
+    "base_brier": 0.213365,
+    "log_loss": 0.616379
+   },
+   "hiopt2": {
+    "n": 58500,
+    "base_rate": 0.3086,
+    "brier": 0.212567,
+    "base_brier": 0.213365,
+    "log_loss": 0.616085
+   },
+   "zen": {
+    "n": 58500,
+    "base_rate": 0.3086,
+    "brier": 0.212707,
+    "base_brier": 0.213365,
+    "log_loss": 0.616417
+   },
+   "mentor": {
+    "n": 58500,
+    "base_rate": 0.3086,
+    "brier": 0.212769,
+    "base_brier": 0.213365,
+    "log_loss": 0.616561
+   },
+   "wong": {
+    "n": 58500,
+    "base_rate": 0.3086,
+    "brier": 0.212866,
+    "base_brier": 0.213365,
+    "log_loss": 0.616788
+   }
+  },
+  "rank_multiclass": {
+   "brier": 0.918912,
+   "base_brier": 0.923077,
+   "log_loss": 2.535761,
+   "base_log_loss": 2.564949
+  },
+  "heatmap_rank_suit_cells": {
+   "brier": 0.976533,
+   "log_loss": 3.816656,
+   "base_log_loss": 3.951244
+  },
+  "seven_system_tag_mismatches": 0
+ },
+ "heatmap_grid_checks": [
+  {
+   "penetration_cards_seen": 78,
+   "stand_ev_monotonic_in_player_total_vs_6": true,
+   "stand_20_vs_6_ev": 0.7005,
+   "stand_16_vs_10_ev": -0.5704,
+   "rank_suit_cells_sum": 1.000012,
+   "dealer_bust_vs_6": 0.41847,
+   "dealer_bust_vs_10": 0.214797,
+   "hit_bust_16": 0.611111
+  },
+  {
+   "penetration_cards_seen": 156,
+   "stand_ev_monotonic_in_player_total_vs_6": true,
+   "stand_20_vs_6_ev": 0.6991,
+   "stand_16_vs_10_ev": -0.5607,
+   "rank_suit_cells_sum": 1.000006,
+   "dealer_bust_vs_6": 0.414391,
+   "dealer_bust_vs_10": 0.219667,
+   "hit_bust_16": 0.608974
+  },
+  {
+   "penetration_cards_seen": 234,
+   "stand_ev_monotonic_in_player_total_vs_6": true,
+   "stand_20_vs_6_ev": 0.7127,
+   "stand_16_vs_10_ev": -0.5426,
+   "rank_suit_cells_sum": 1.000011,
+   "dealer_bust_vs_6": 0.41086,
+   "dealer_bust_vs_10": 0.228695,
+   "hit_bust_16": 0.602564
+  }
+ ],
+ "ev_kelly_simulation": {
+  "hands": 83420,
+  "shoes": 2000,
+  "rules": "6-deck S17, BJ 3:2, double any first two, NO splits/surrender/insurance (labelled simplification)",
+  "strategies": {
+   "flat_1u": {
+    "profit_units": -1648.0,
+    "wagered_units": 91230.0,
+    "roi_per_unit_wagered": -0.01806,
+    "shoe_bootstrap_95ci_profit_units": [
+     -2269.5,
+     -1024.0
+    ]
+   },
+   "ramp": {
+    "profit_units": -2045.5,
+    "wagered_units": 168763.0,
+    "roi_per_unit_wagered": -0.01212,
+    "shoe_bootstrap_95ci_profit_units": [
+     -3886.0,
+     -200.0
+    ]
+   },
+   "half_kelly_capped_12u": {
+    "profit_units": -1839.14,
+    "wagered_units": 144185.78,
+    "roi_per_unit_wagered": -0.01276,
+    "shoe_bootstrap_95ci_profit_units": [
+     -3398.51,
+     -401.36
+    ]
+   }
+  },
+  "realised_edge_by_hilo_tc": {
+   "TC<0": {
+    "hands": 38861,
+    "edge_per_hand": -0.02697
+   },
+   "TC 0-1": {
+    "hands": 23012,
+    "edge_per_hand": -0.0158
+   },
+   "TC 1-2": {
+    "hands": 9732,
+    "edge_per_hand": -0.02163
+   },
+   "TC 2-3": {
+    "hands": 5450,
+    "edge_per_hand": 0.00688
+   },
+   "TC>=3": {
+    "hands": 6365,
+    "edge_per_hand": -0.00998
+   }
+  }
+ },
+ "honest_note": "Exact composition probabilities are mathematically calibrated by construction; the test measures how small the usable signal is. Counting-system maps are lossy compressions of the exact composition. Kelly edge model is an assumption; realised edge by TC bucket is reported with variance, not spun."
+}

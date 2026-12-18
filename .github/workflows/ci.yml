@@ -1,14 +1,24 @@
 # HGX Arcade CI: all test suites + registry count + fresh-boot smoke
+# Python matrix (3.12 + 3.15) and Docker smoke prove the interpreter used by
+# the Dockerfile (see PR #18) before that bump merges; the Docker job builds
+# whatever base image the Dockerfile currently pins and checks /api/health.
 name: CI
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   tests:
+    name: tests (python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.15"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Compile check (stdlib only)
         run: python3 -m py_compile server.py nostr.py qr.py bitcoin17.py counting18.py rail16.py sovereign.py tests/*.py
       - name: Install pytest (runs every suite in tests/)
@@ -32,3 +42,28 @@ jobs:
           curl -sf http://127.0.0.1:2199/api/games | grep -q '"blackjack"'
           curl -sf http://127.0.0.1:2199/api/features | grep -q '"registry_count": [0-9]'
           echo "boot smoke: OK"
+  docker-smoke:
+    name: docker smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image from the pinned Dockerfile base
+        run: docker build --tag 21-sats-lightning-blackjack:smoke .
+      - name: Run container and check health endpoint
+        run: |
+          docker run --detach --name 21-sats-smoke --publish 2121:2121 21-sats-lightning-blackjack:smoke
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:2121/api/health -o /tmp/health.json; then break; fi
+            sleep 2
+          done
+          cat /tmp/health.json
+          grep -Eq '"version": ?18' /tmp/health.json
+          curl -sf http://127.0.0.1:2121/ | grep -q "HGX Arcade"
+          docker exec 21-sats-smoke python3 --version
+          echo "docker smoke: OK"
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs 21-sats-smoke || true
+      - name: Clean up container
+        if: always()
+        run: docker rm --force 21-sats-smoke || true

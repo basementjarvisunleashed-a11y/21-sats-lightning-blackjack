@@ -64,6 +64,21 @@ Wiki: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjac
 
 - [x] Social preview: PNG (1280x640) uploaded in Settings > Social preview and verified displayed there; Pages-hosted copy `website/21-sats-social-preview.png` verified live.
 - [x] Website `og:image`/`twitter:image`: Pages PNG, `summary_large_image`, type/width/height; root `index.html` aligned to same PNG; Pages site loads.
+
+
+## Update 2026-12-18 — v19 every-menu audit
+
+- [x] CI: `ci.yml` health 18→19 + `spectator19.py` compile (commit `f91e593`); PR #38 merged (`1a100ce`), 14/14 checks, issue #13 closed
+- [x] About: juicier graphical v19 description, 20 topics, Pages website, Releases/Packages/Deployments on home page
+- [x] README: graphical badge nav (Play/Spectator Wiki/Discussions/Board/Wiki/CI), v19 status, HGX Arcade/Engineering structure
+- [x] Discussions: #39 v19 announcement pinned (global + Announcements), labels, final verification comment
+- [x] Wiki: 16 pages incl. Spectator Rail; Home/Sidebar/Footer v19
+- [x] Board: project 2 README/description/status update; #38/#13 Done, #14/#40 Todo
+- [x] Pages: V19.0 hero, Spectator/Wiki/Discussions/Board nav, 340 registry, docs cards, HGX footer, offline table verified
+- [x] Release: v19.0.0-beta prerelease (v18.0.0 latest final); package published
+- [x] Profile: HGX Engineering divisions (Arcade/Jarvis Estate separate/Academy/Research), profile README + Mermaid, pinned separate, star lists separate
+- [ ] Security: 9 pre-existing CodeQL alerts tracked in #40 — not dismissed; real sats gated
+- [ ] Genesis live table: operator server must pull v19 (embedded table still v18/offline until then)
 - [x] Discussions: pinned #22 updated with banner art; pinned #30 call for frontend contributors with social preview art.
 - [x] README/Wiki menus: top menu, Project status menu, contributor call; Wiki Home/sidebar/footer + new Frontend Overhaul page (14 content pages).
 - [x] Labels: 27 total, adding `frontend`, `backend`, `design-system`, `api-contract`; good-first issues #26-#29 labelled `frontend` + `good first issue` + `help wanted`.

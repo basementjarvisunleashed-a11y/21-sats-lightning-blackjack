@@ -91,3 +91,10 @@ Backend PRs use the `backend` label (plus `lightning`, `nostr`, `self-host`, `pr
 - Presentation audit: [#11](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/11).
 - Guides: [Wiki](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki), including Frontend Overhaul.
 - Security: never a public issue; see [SECURITY.md](../SECURITY.md).
+
+## Completed first slices (2026-12-18)
+
+#26 design tokens, #27 aria-live/focus, #28 heat-map narrow scrolling, and
+#29 lobby table states were completed in-house. See
+[FRONTEND-FIXES-2026-12-18.md](FRONTEND-FIXES-2026-12-18.md). Larger
+overhaul slices still start as Discussions/issues before code.

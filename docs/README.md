@@ -58,3 +58,5 @@ HGX Arcade · HGX Engineering · Jarvis ·
 | [LOCAL-STACK.md](LOCAL-STACK.md) | Local stack note: Git, website, all versions v1-v18, Windows/Apple/Linux/extension release assets verified |
 | [GITHUB-CHECKLIST.md](GITHUB-CHECKLIST.md) | Every GitHub tab/menu accounted for; social preview + og:image verified |
 | [VERSIONS.md](VERSIONS.md) | Every version v1-v18, commit + zip; tagged releases and asset matrix |
+
+| [FRONTEND-FIXES-2026-12-18.md](FRONTEND-FIXES-2026-12-18.md) | #11/#26–#29 proof: tokens, accessibility, heat-map scrolling, lobby states |

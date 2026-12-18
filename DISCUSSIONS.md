@@ -140,3 +140,7 @@ absolute profit stayed negative, so the model stays labelled an
 assumption. Full protocol, tables and raw JSON:
 docs/COUNTING-BLIND-TEST-V18.1.md · reproduce:
 python3 tools/blind_test_v18_1.py
+
+## Frontend fixes announcement (2026-12-18)
+
+Issues #11 and #26–#29 are fixed: lobby design tokens, table aria-live/focus/keyboard order, heat-map narrow-screen scrolling, lobby table loading/empty/error states, and valid lobby document structure. No API change; real sats remain gated. Full proof and honest limits: `docs/FRONTEND-FIXES-2026-12-18.md`.

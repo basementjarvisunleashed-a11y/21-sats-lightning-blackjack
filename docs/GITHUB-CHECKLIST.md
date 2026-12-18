@@ -81,3 +81,5 @@ Wiki: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjac
 
 ## Releases
 - [x] v18.0.0 latest; release notes in docs/; Wiki Releases page links tags/changelog/upgrade path
+
+- [x] Frontend issues #26–#29 and presentation #11 fixed 2026-12-18; proof in [FRONTEND-FIXES-2026-12-18.md](FRONTEND-FIXES-2026-12-18.md).

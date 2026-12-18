@@ -88,7 +88,7 @@ def test_calibration_and_training():
 def test_analyze_one_call():
     seen = [r + s for r in "23456" for s in "shdc"] + ["10s", "6h", "10d"]
     out = c.analyze(seen, 6, ("10", "6"), "10")
-    assert out["version"] == 18
+    assert out["version"] == 19
     assert out["counts"]["hilo"]["true_count"] > 3
     assert "ev" in out and "dealer" in out and "bet_ramp" in out
 

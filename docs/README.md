@@ -60,3 +60,4 @@ HGX Arcade · HGX Engineering · Jarvis ·
 | [VERSIONS.md](VERSIONS.md) | Every version v1-v18, commit + zip; tagged releases and asset matrix |
 
 | [FRONTEND-FIXES-2026-12-18.md](FRONTEND-FIXES-2026-12-18.md) | #11/#26–#29 proof: tokens, accessibility, heat-map scrolling, lobby states |
+| [FEATURES-100-SPECTATOR.md](FEATURES-100-SPECTATOR.md) | v19 spectator rail: 100 features, 84 live / 16 roadmap, delayed view + replay (Issue #13) |

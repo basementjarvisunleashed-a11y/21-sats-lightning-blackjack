@@ -48,6 +48,7 @@ import sovereign as sovereign_lib
 import rail16 as rail16_lib
 import bitcoin17 as bitcoin17_lib
 import counting18 as counting18_lib
+import spectator19 as spectator19_lib
 
 PORT = int(os.environ.get("PORT", "2121"))
 BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")
@@ -162,8 +163,8 @@ BLOCK_TIP_TIMEOUT = float(os.environ.get("BLOCK_TIP_TIMEOUT", "3"))
 # v15 sovereign update (2026-12-17): 100 self-sovereign features,
 # 79 live / 21 roadmap (docs/FEATURES-100-SOVEREIGN.md). Health
 # version reports 15; API contract stays 14 (additive /api/sovereign/*).
-VERSION = 18  # v18.0.0 final: counting + prediction engine, /api/count18/*
-RELEASE_VERSION = "18.0.0"  # final release, no longer beta; real sats still gated by ALLOW_REAL_SATS + dealer node-check
+VERSION = 19  # v19: spectator rail delayed view + replay, /api/spectator19/* (counting engine v18 retained)
+RELEASE_VERSION = "19.0.0"  # spectator rail; real sats still gated by ALLOW_REAL_SATS + dealer node-check
 API_VERSION = 14  # stable API contract version (docs/PLATFORM.md)
 X_HANDLE = os.environ.get("X_HANDLE", "@basementjarvisu")
 if X_HANDLE and not X_HANDLE.startswith("@"):
@@ -1043,6 +1044,10 @@ GAME = {
     "proof_published_round": 0,
 }
 SHOE = Shoe()
+# v19 spectator rail: redacted snapshots released after a delay.
+SPECTATOR_DELAY_SECONDS = spectator19_lib.clamp_delay(
+    os.environ.get("SPECTATOR_DELAY_SECONDS", spectator19_lib.DELAY_DEFAULT))
+SPECTATOR_BUFFER = spectator19_lib.SnapshotBuffer(SPECTATOR_DELAY_SECONDS)
 
 
 def save_game(c):
@@ -1289,7 +1294,7 @@ def public_state(c, player=GUEST):
     if (_fedi["session"] or {}).get("federation_id"):
         _fedimint["linked_federation_id"] = _fedi["session"]["federation_id"]
         _fedimint["linked_invite_code"] = _fedi["session"]["invite_code"]
-    return {
+    state = {
         "version": VERSION, "release": RELEASE_VERSION, "beta": False,
         "game": game_view(),
         "round_id": GAME.get("round_id", 0),
@@ -1383,7 +1388,15 @@ def public_state(c, player=GUEST):
         "wall": wall_of_fame(c, player, recent_limit=5),
         "tips": {"min_tip": MIN_TIP, "max_tip": MAX_TIP,
                  "note": "Tip a seated player; top tippers make the Wall of Fame."},
+        "spectator19": {"delay_seconds": SPECTATOR_DELAY_SECONDS,
+                        "view": "/api/spectator19/view",
+                        "replays": "/api/spectator19/replays",
+                        "note": "Delayed, hole-card-hidden spectator rail; "
+                                "settled replay with proof."},
     }
+    if GAME.get("mode") != "solo":
+        SPECTATOR_BUFFER.capture(state)
+    return state
 
 
 # ---- v7 PROOF: public, no login - table, dealer, players, guests, viewers
@@ -8407,6 +8420,58 @@ def stats_replay(c, hand_id):
                       "verify_chain": "/api/proof/verify-chain"}}
 
 
+# ---- v19 spectator rail -----------------------------------------------------
+def spectator19_view(c, player=GUEST):
+    """Delayed redacted snapshot. Guests spectate; invite-only tables
+    stay hidden from non-invited viewers (state/proof remain public
+    elsewhere, but the rail honours the private-table parity rule)."""
+    if access_mode(c) == "invite" and not has_invite_rights(c, player):
+        return {"ready": False, "private_table": True,
+                "delay_seconds": SPECTATOR_DELAY_SECONDS,
+                "seconds_remaining": None, "snapshot": None,
+                "narration": "Private table: spectator rail hidden. "
+                             "Redeem an invite to watch."}
+    SPECTATOR_BUFFER.capture(public_state(c, player))
+    out = SPECTATOR_BUFFER.view()
+    out["private_table"] = False
+    out["etiquette"] = spectator19_lib.ETIQUETTE
+    return out
+
+
+def spectator19_replays(c, limit=20):
+    limit = max(1, min(50, int(limit)))
+    rows = c.execute("SELECT * FROM hands ORDER BY id DESC LIMIT ?",
+                     (limit,)).fetchall()
+    return {"replays": [{"hand_id": r["id"], "player": r["player_label"],
+                         "round_slug": r["round_slug"],
+                         "block_height": r["block_height"],
+                         "net_sats": r["net"], "currency": r["currency"],
+                         "at": iso_ts(r["ts"])} for r in rows],
+            "note": "Settled hands only."}
+
+
+def spectator19_replay(c, hand_id, player=GUEST):
+    base = stats_replay(c, hand_id)
+    row = c.execute("SELECT player FROM hands WHERE id=?",
+                    (int(hand_id),)).fetchone()
+    timeline = spectator19_lib.replay_timeline(
+        base["hand"], base["replay"], base["proof"],
+        caller_is_owner=bool(row and row["player"] == player
+                             and player != GUEST))
+    return {"hand": base["hand"], "proof": base["proof"], **timeline}
+
+
+def spectator19_audit(c, player=GUEST):
+    view = spectator19_view(c, player)
+    snap = view.get("snapshot")
+    if not snap:
+        # Audit the redaction of the current state without releasing it.
+        snap = spectator19_lib.redact_state(public_state(c, player))
+    return {"delay_seconds": SPECTATOR_DELAY_SECONDS,
+            "ready": view.get("ready", False),
+            **spectator19_lib.audit_snapshot(snap)}
+
+
 # ---- solo autoplay ------------------------------------------------------------
 _AUTOPLAY = {}  # player -> status dict (also mirrored to kv)
 
@@ -9338,6 +9403,18 @@ FEATURE_REGISTRY = [
     ("lobby_widget_thumb_targets", "lobby-v14.1", "Big thumb targets on every lobby control", "lobby"),
     ("lobby_widget_responsive", "lobby-v14.1", "Mobile stack, iPad 2-col, desktop 3-col dashboard", "lobby"),
 ]
+FEATURE_REGISTRY += [
+    ("spec19_100", "spectator-v19", "100 spectator features (84 live / 16 roadmap, honest)", "/api/spectator19"),
+    ("spec19_delayed_view", "spectator-v19", "Delayed hole-card-hidden spectator snapshot", "/api/spectator19/view"),
+    ("spec19_anti_collusion", "spectator-v19", "Anti-collusion redaction + aggregate rail", "/api/spectator19/audit"),
+    ("spec19_replay", "spectator-v19", "Settled hand replay timeline + proof", "/api/spectator19/replay"),
+    ("spec19_replays", "spectator-v19", "Recent settled replay list", "/api/spectator19/replays"),
+    ("spec19_share_card", "spectator-v19", "Sats-only replay share card", "/api/spectator19/replay"),
+    ("spec19_etiquette", "spectator-v19", "Rail etiquette prompts, exits open", "/api/spectator19/etiquette"),
+    ("spec19_accessibility", "spectator-v19", "Narration, colour+number, keyboard rail", "lobby#spectator19"),
+    ("spec19_lobby_preview", "spectator-v19", "Lobby spectator preview", "lobby#spectator19"),
+    ("spec19_table_rail", "spectator-v19", "Table spectator rail panel", "table#spectator19"),
+]
 FEATURE_REGISTRY.append(("quality_audit_score","platform","Operator Quality Audit + Health + Uptime Score","/api/audit"))
 assert len(FEATURE_REGISTRY) >= 100, len(FEATURE_REGISTRY)
 assert len({f[0] for f in FEATURE_REGISTRY}) == len(FEATURE_REGISTRY)
@@ -9486,6 +9563,23 @@ class Handler(BaseHTTPRequestHandler):
                         elif sub=="segments": self.send_json(counting18_lib.segment_analysis(seen,decks,int(g("segment","26"))))
                         elif sub=="ace-sequence": self.send_json(counting18_lib.ace_sequence(g("keys"),int(g("since","0")),decks,int(g("seen_aces","0"))))
                         else: self.send_json({"error":"unknown count18 endpoint"},404)
+                    except (ValueError,TypeError) as e:
+                        self.send_json({"error":str(e)},400)
+                elif path == "/api/spectator19":
+                    q=parse_qs(urlparse(self.path).query)
+                    self.send_json(spectator19_lib.features(q.get("category",[None])[0],q.get("status",[None])[0]))
+                elif path.startswith("/api/spectator19/"):
+                    q=parse_qs(urlparse(self.path).query); g=lambda k,d="":q.get(k,[d])[0]
+                    sub=path.rsplit("/",1)[-1]
+                    try:
+                        with db() as c:
+                            me=current_player(self,c)
+                            if sub=="view": self.send_json(spectator19_view(c,me))
+                            elif sub=="replays": self.send_json(spectator19_replays(c,int(g("limit","20"))))
+                            elif sub=="replay": self.send_json(spectator19_replay(c,g("hand_id"),me))
+                            elif sub=="etiquette": self.send_json({"etiquette":spectator19_lib.ETIQUETTE})
+                            elif sub=="audit": self.send_json(spectator19_audit(c,me))
+                            else: self.send_json({"error":"unknown spectator19 endpoint"},404)
                     except (ValueError,TypeError) as e:
                         self.send_json({"error":str(e)},400)
                 elif path == "/api/features":

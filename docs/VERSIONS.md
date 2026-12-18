@@ -6,6 +6,7 @@ rewritten. Download any version as a zip, or check it out by commit.
 
 | Version | What landed | Commit | Download |
 |---|---|---|---|
+| v19.0.0 | Spectator rail: 100 spectator features (84 live / 16 roadmap), delayed hole-hidden view, anti-collusion redaction, settled replay + proof (340 registry, Issue #13); real sats gated | this commit | — |
 | v18.0.0 | **Final release (no longer beta):** counting + prediction engine, live heat map, full ship audit (330 registry); real sats gated until operator proof cycle | this commit | [release](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v18.0.0) |
 | v18.0.0-beta | Counting + prediction engine beta (330 registry) | [`4447d74`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/4447d74) | [release](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v18.0.0-beta) |
 | v17.0.0-beta | Bitcoin-only 100 (79 live / 21 roadmap audit-corrected, 317 registry) | [`472d756`](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/commit/472d756) | [release](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v17.0.0-beta) |

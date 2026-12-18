@@ -2,26 +2,33 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>HGX Arcade — Lobby v18.0</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2746%27 fill=%27%23f5c542%27/%3E%3Ctext x=%2750%27 y=%2766%27 font-size=%2744%27 font-weight=%27900%27 text-anchor=%27middle%27%3E21%3C/text%3E%3C/svg%3E"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="HGX Arcade"><meta name="theme-color" content="#0b1220">
-<style>
-*{box-sizing:border-box;margin:0}body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 600px at 70% -10%,#1d3a5f,#0b1220 60%);color:#e8eef7;min-height:100vh}
-a{color:#7cc4ff}button{font:inherit;cursor:pointer;border:0}.wrap{max-width:1280px;margin:auto;padding:0 16px 120px}
+<style>/* Design tokens (#26): semantic names, exact former values.
+   --ink page text; --ink-soft secondary; --muted tertiary; --gold brand;
+   --gold-deep gold shadow; --felt hero felt; --felt-deep page base;
+   --panel card surface; --panel-deep inset surface; --line borders;
+   --link links; --accent active nav; --danger badge/error; --bitcoin orange;
+   --radius-sm/md/lg corners; --space-sm/md/lg rhythm; --shadow-card lift. */
+:root{--ink:#e8eef7;--ink-soft:#c7d5ea;--muted:#93a9c6;--gold:#f5c542;--gold-deep:#7c4a03;--felt:#0a2a5e;--felt-deep:#0b1220;--panel:#1a2a44;--panel-deep:#0d1728;--line:#334a6b;--link:#7cc4ff;--accent:#2ea6ff;--danger:#b91c1c;--bitcoin:#f7931a;--radius-sm:9px;--radius-md:14px;--radius-lg:18px;--space-sm:8px;--space-md:16px;--space-lg:24px;--shadow-card:0 10px 30px #0006}
+
+*{box-sizing:border-box;margin:0}body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 600px at 70% -10%,#1d3a5f,var(--felt-deep) 60%);color:var(--ink);min-height:100vh}
+a{color:var(--link)}button{font:inherit;cursor:pointer;border:0}.wrap{max-width:1280px;margin:auto;padding:0 16px 120px}
 .top{position:sticky;top:0;z-index:30;background:linear-gradient(#16263f,#101c30);border-bottom:1px solid #000;box-shadow:0 4px 18px #0008}
 .topin{max-width:1280px;margin:auto;display:flex;align-items:center;gap:20px;padding:12px 16px}
-.brand{font-weight:900;letter-spacing:.06em;color:#f5c542}.brand small{color:#9fb3cc}
-.verbadge{background:#b91c1c;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:800;letter-spacing:.12em}
-nav{display:flex;gap:20px;font-weight:800;letter-spacing:.08em}nav a{color:#c7d5ea;text-decoration:none;padding:6px 2px}nav a.on{color:#fff;border-bottom:3px solid #2ea6ff}
-.ident{margin-left:auto;text-align:right;font-size:14px;color:#c7d5ea}.ident b{color:#fff}
+.brand{font-weight:900;letter-spacing:.06em;color:var(--gold)}.brand small{color:#9fb3cc}
+.verbadge{background:var(--danger);color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:800;letter-spacing:.12em}
+nav{display:flex;gap:20px;font-weight:800;letter-spacing:.08em}nav a{color:var(--ink-soft);text-decoration:none;padding:6px 2px}nav a.on{color:#fff;border-bottom:3px solid var(--accent)}
+.ident{margin-left:auto;text-align:right;font-size:14px;color:var(--ink-soft)}.ident b{color:#fff}
 .layout{display:grid;grid-template-columns:250px 1fr;gap:18px;margin-top:18px}
-.side{background:linear-gradient(#1a2a44,#131f33);border-radius:14px;padding:14px;height:fit-content;box-shadow:inset 0 1px #ffffff14,0 10px 30px #0006}
+.side{background:linear-gradient(var(--panel),#131f33);border-radius:14px;padding:14px;height:fit-content;box-shadow:inset 0 1px #ffffff14,0 10px 30px #0006}
 .side h3{font-size:12px;letter-spacing:.14em;color:#8fa6c4;margin:14px 4px 8px}
-.side input{width:100%;padding:11px;border-radius:9px;border:1px solid #334a6b;background:#0d1728;color:#fff}
+.side input{width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:var(--panel-deep);color:#fff}
 .game{display:flex;gap:10px;align-items:center;flex:1;text-align:left;background:transparent;color:#dbe7f7;padding:10px;border-radius:9px}
 .game:hover{background:#ffffff10}.game.on{background:linear-gradient(90deg,#2a4a7a,#1d3557);color:#fff}
 .game .ic{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#ffe08a,#b8860b);color:#231a00;font-weight:900;flex:none}
-.game small{display:block;color:#93a9c6}.star{background:none;color:#f5c542;font-size:18px;padding:8px}
-.hero{position:relative;overflow:hidden;border-radius:18px;min-height:330px;background:radial-gradient(700px 340px at 75% 20%,#2b6cb0,#0a2a5e 55%,#061a3d);box-shadow:inset 0 0 0 1px #ffffff22,0 18px 44px #0009;padding:34px}
+.game small{display:block;color:var(--muted)}.star{background:none;color:var(--gold);font-size:18px;padding:8px}
+.hero{position:relative;overflow:hidden;border-radius:18px;min-height:330px;background:radial-gradient(700px 340px at 75% 20%,#2b6cb0,var(--felt) 55%,#061a3d);box-shadow:inset 0 0 0 1px #ffffff22,0 18px 44px #0009;padding:34px}
 .hero h1{position:relative;font-size:clamp(38px,6vw,68px);line-height:.95;font-weight:950;text-shadow:0 4px 0 #0006}
-.goldtxt{background:linear-gradient(#fff3b0,#f5c542 55%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.goldtxt{background:linear-gradient(#fff3b0,var(--gold) 55%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p{position:relative;max-width:540px;color:#d7e6fa;margin:14px 0;font-size:18px}
 .cards-art{position:absolute;right:36px;top:44px}
 .pc{position:absolute;width:118px;height:166px;background:linear-gradient(145deg,#fff,#e8edf5);border-radius:12px;box-shadow:0 18px 34px #0009;color:#111;padding:10px;font-weight:900;font-size:34px}
@@ -30,35 +37,35 @@ nav{display:flex;gap:20px;font-weight:800;letter-spacing:.08em}nav a{color:#c7d5
 .playrow{position:relative;display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:22px}
 .play{background:linear-gradient(#7ee787,#2ea043);color:#04150a;font-weight:950;letter-spacing:.06em;font-size:20px;padding:16px 44px;border-radius:12px;box-shadow:0 8px 0 #14532d,0 16px 30px #0008}
 .play:active{transform:translateY(5px);box-shadow:0 3px 0 #14532d}
-.play2{background:linear-gradient(#ffd97a,#d97706);color:#2a1a00;font-weight:900;padding:16px 28px;border-radius:12px;box-shadow:0 8px 0 #7c4a03}
+.play2{background:linear-gradient(#ffd97a,#d97706);color:#2a1a00;font-weight:900;padding:16px 28px;border-radius:12px;box-shadow:0 8px 0 var(--gold-deep)}
 .stat{color:#cfe2fa}.stat b{display:block;color:#fff;font-size:18px}
-.next{margin-top:16px;background:#0d1728cc;border:1px solid #2b4a73;border-radius:12px;padding:13px 16px;position:relative}
-.subtabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.subtabs a{background:#1a2a44;color:#dbe7f7;text-decoration:none;padding:10px 16px;border-radius:999px;font-weight:700}
+.next{margin-top:16px;background:var(--panel-deep)cc;border:1px solid #2b4a73;border-radius:12px;padding:13px 16px;position:relative}
+.subtabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.subtabs a{background:var(--panel);color:#dbe7f7;text-decoration:none;padding:10px 16px;border-radius:999px;font-weight:700}
 .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .mode{border-radius:18px;padding:24px;min-height:280px;box-shadow:inset 0 1px #ffffff33,0 16px 36px #0008;background:linear-gradient(160deg,#8a4b16,#5b2d0c)}
-.mode.blue{background:linear-gradient(160deg,#155e9e,#0a2a5e)}.mode.green{background:linear-gradient(160deg,#0f766e,#064e3b)}
+.mode.blue{background:linear-gradient(160deg,#155e9e,var(--felt))}.mode.green{background:linear-gradient(160deg,#0f766e,#064e3b)}
 .mode h2{font-size:34px;font-weight:950;line-height:1;text-shadow:0 3px 0 #0007}.mode .lim{font-weight:800;margin:10px 0 18px;color:#ffe9b0}
-.pill{display:block;width:100%;padding:16px;border-radius:999px;background:linear-gradient(#f6c453,#d97706);color:#2a1a00;font-weight:950;font-size:18px;box-shadow:0 6px 0 #7c4a03}
+.pill{display:block;width:100%;padding:16px;border-radius:999px;background:linear-gradient(#f6c453,#d97706);color:#2a1a00;font-weight:950;font-size:18px;box-shadow:0 6px 0 var(--gold-deep)}
 .mode .sub{text-align:center;margin:16px 0 10px;font-style:italic;color:#e0f2fe}
 .create{display:block;margin:auto;padding:12px 30px;border-radius:999px;background:#2563eb;color:#fff;font-weight:900}
 .soon{display:grid;place-items:center;text-align:center;color:#fde68a}
 .panels{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
-.panel{background:linear-gradient(#1a2a44,#121e31);border-radius:16px;padding:20px}.panel h2{font-size:15px;letter-spacing:.13em;color:#9fb3cc;margin-bottom:12px}
+.panel{background:linear-gradient(var(--panel),#121e31);border-radius:16px;padding:20px}.panel h2{font-size:15px;letter-spacing:.13em;color:#9fb3cc;margin-bottom:12px}
 .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #ffffff10}
-.muted{color:#93a9c6}.gold{color:#f5c542;font-weight:800}
+.muted{color:var(--muted)}.gold{color:var(--gold);font-weight:800}
 .widgets{margin-top:26px}.wgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
 .widget{background:linear-gradient(#1c2d49,#121e31);border-radius:16px;padding:18px;min-height:150px}.widget p{color:#b9cbe2}
 .widget button,.btn{margin-top:12px;background:#243b5e;color:#fff;padding:11px 18px;border-radius:999px;font-weight:800}
 .maxi{margin-top:20px;border:1px solid #f7931a66;background:linear-gradient(90deg,#f7931a18,transparent);border-radius:16px;padding:20px}
-.playerbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:linear-gradient(#1c2d49,#0d1728);border-top:1px solid #f5c54255;box-shadow:0 -12px 34px #000a}
+.playerbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:linear-gradient(#1c2d49,var(--panel-deep));border-top:1px solid var(--gold)55;box-shadow:0 -12px 34px #000a}
 .pbin{max-width:1280px;margin:auto;display:flex;gap:16px;align-items:center;padding:10px 16px;flex-wrap:wrap}
-.avatar{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe08a,#b45309);display:grid;place-items:center;font-weight:950;color:#2a1a00;border:3px solid #f5c542}
-.xp{width:150px;height:10px;background:#0b1220;border-radius:99px;overflow:hidden}.xp i{display:block;height:100%;background:linear-gradient(90deg,#2ea6ff,#7ee787)}
-.bal{background:#0b1220;border-radius:999px;padding:9px 16px;font-weight:900}
-.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#111c2e;border:1px solid #f5c542;border-radius:12px;padding:13px 18px;z-index:50;display:none;max-width:92vw}
+.avatar{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe08a,#b45309);display:grid;place-items:center;font-weight:950;color:#2a1a00;border:3px solid var(--gold)}
+.xp{width:150px;height:10px;background:var(--felt-deep);border-radius:99px;overflow:hidden}.xp i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#7ee787)}
+.bal{background:var(--felt-deep);border-radius:999px;padding:9px 16px;font-weight:900}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#111c2e;border:1px solid var(--gold);border-radius:12px;padding:13px 18px;z-index:50;display:none;max-width:92vw}
 @media(max-width:900px){.layout{display:flex;flex-direction:column}.layout>section{order:-1}.side{order:2}.hero{padding:22px;min-height:0}.topin{gap:10px;padding:10px 12px}.brand{font-size:14px}nav{overflow-x:auto;white-space:nowrap}.play{width:100%}.play2{width:100%}.modes,.panels,.wgrid{grid-template-columns:1fr}.cards-art{display:none}nav{gap:12px;font-size:14px}.ident{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-body{font-variant-numeric:tabular-nums}:focus-visible{outline:3px solid #f5c542;outline-offset:2px}@media(max-width:640px){.pbin{flex-wrap:nowrap;overflow-x:auto}.brand small{display:none}nav{font-size:13px;gap:10px}}
+body{font-variant-numeric:tabular-nums}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}@media(max-width:640px){.pbin{flex-wrap:nowrap;overflow-x:auto}.brand small{display:none}nav{font-size:13px;gap:10px}}
 
 @media(max-width:640px){
  .topin{gap:8px;padding:10px}.brand{font-size:13px;white-space:nowrap}
@@ -94,6 +101,22 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
  .pbin .btn{flex:1 1 140px;margin-top:0;padding:12px 10px;white-space:nowrap}
  .toast{bottom:calc(190px + env(safe-area-inset-bottom))}
 }
+
+/* #29 lobby table-list states + #28 heat-map narrow scrolling */
+.table-state{margin-top:18px;box-shadow:var(--shadow-card);background:linear-gradient(var(--panel),#121e31);border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-lg)}
+.table-state h2{font-size:15px;letter-spacing:.13em;color:#9fb3cc;margin-bottom:12px}
+.state-box{border:1px dashed var(--line);border-radius:12px;padding:var(--space-md);color:var(--ink-soft)}
+.state-box.error{border-color:var(--danger);color:#fecaca}
+.table-list{display:grid;gap:var(--space-sm)}.table-card{display:flex;justify-content:space-between;gap:12px;align-items:center;background:var(--panel-deep);border:1px solid var(--line);border-radius:12px;padding:14px}
+.table-card a{font-weight:900}.skeleton{height:54px;border-radius:12px;background:linear-gradient(90deg,var(--panel-deep),var(--panel),var(--panel-deep))}
+.heat-scroll{overflow-x:auto;overflow-y:hidden;max-width:100%;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable;border-radius:10px;box-shadow:inset -18px 0 18px -18px #f7931a}
+.heat-scroll:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.heat-table{border-collapse:separate;border-spacing:0;font-size:12px;min-width:560px}
+.heat-table th,.heat-table td{padding:5px;text-align:center}
+.heat-table thead th{position:sticky;top:0;background:#111c2e;color:#fff;z-index:2}
+.heat-table tbody th{position:sticky;left:0;background:#111c2e;color:#fff;z-index:1}
+.heat-table thead th:first-child{left:0;z-index:3}
+@media(max-width:640px){.table-card{align-items:flex-start;flex-direction:column}.heat-table{min-width:520px}.topin{min-width:0}.brand{flex:none}nav{min-width:0;overflow-x:auto;scrollbar-width:none}}
 </style></head><body>
 <header class="top"><div class="topin"><div class="brand">HGX ARCADE <small>· 21 SATS</small></div><span class="verbadge">v18.0</span>
 <nav><a class="on" href="/">GAMES</a><a href="/">LOBBY</a><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions">COMMUNITY</a><a href="#profile">PROFILE</a></nav>
@@ -133,6 +156,10 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 <button class="pill" onclick="location.href='/blackjack'">FIND MATCH</button><div class="sub">— Waiting Queue —</div>
 <p style="text-align:center" id="queue">Checking seats…</p></article>
 <article class="mode soon"><div><h2>WORLD TOUR</h2><p class="gold">CHAMPIONSHIP</p><p>COMING SOON</p><p class="muted">Poker · Roulette · Dice join next.</p></div></article></div>
+<section class="table-state" aria-labelledby="tablesTitle"><h2 id="tablesTitle">TABLES YOU CAN JOIN</h2>
+<div id="tableStatus" class="state-box" role="status" aria-live="polite">Loading tables…</div>
+<div id="tableList" class="table-list" aria-label="Hosted blackjack tables"></div>
+<p class="muted">Play sats are fake and free. <button class="btn" type="button" disabled aria-describedby="realGateReason">Real sats 🔒</button> <span id="realGateReason">Real-sats actions stay disabled until the operator proof cycle.</span></p></section>
 <div class="panels">
 <section class="panel"><h2>ACTIVITY</h2><div id="activity" class="muted">Loading…</div></section>
 <section class="panel"><h2>HI-SCORE — WEEKLY</h2><div id="hiscore" class="muted">Loading…</div></section>
@@ -199,14 +226,28 @@ const h=await api('/api/history');
 $('activity').innerHTML=(h.hands||[]).slice(0,5).map(x=>`<div class="row"><span>${x.round_name||'Hand'}</span><b class="${x.net>=0?'gold':''}">${x.net>=0?'+':''}${fmt(x.net)} sats</b></div>`).join('')||'No hands yet. Press PLAY SOLO.';
 }catch(e){$('next').innerHTML='Could not reach the table computer. <button class="btn" onclick="load()">Try again</button> Nothing is lost.'}}
 load();setInterval(load,15000);
+// #29: table-list states. Retry re-fetches only; it never retries a POST.
+let tablesLoaded=false,lastGoodTables=null;
+const escHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function safeTableUrl(u){try{const x=new URL(u||'/blackjack',location.origin);return ['http:','https:'].includes(x.protocol)?x.href:'/blackjack'}catch(e){return '/blackjack'}}
+function renderTables(tables){$('tableList').innerHTML=tables.map(t=>`<article class="table-card"><div><b>${escHtml(t.name||'Blackjack table')}</b><div class="muted">${t.private?'Private / invite-only':'Public'} · ${fmt(t.seats_open)} of ${fmt(t.seats_total)} seats open · play sats (fake)</div></div><a href="${escHtml(safeTableUrl(t.url))}">${t.private?'Open table':'Join table'}</a></article>`).join('')}
+async function loadTables(){const status=$('tableStatus');
+ if(!tablesLoaded){status.className='state-box';status.innerHTML='Loading tables…<div class="skeleton" aria-hidden="true"></div>'}
+ try{const d=await api('/api/registry/games');const tables=Array.isArray(d.games)?d.games:[];
+  tablesLoaded=true;lastGoodTables=tables;
+  if(!tables.length){$('tableList').innerHTML='';status.className='state-box';status.innerHTML='<b>No tables yet.</b> Next action: press PLAY SOLO above, or create/join the Genesis table when it appears here.';return}
+  renderTables(tables);status.className='state-box';status.textContent=tables.length+' table'+(tables.length===1?'':'s')+' available. Play sats are fake; real sats remain locked.';
+ }catch(e){status.className='state-box error';status.innerHTML='<b>Tables could not be loaded.</b> '+escHtml(e.message||'The table computer did not answer.')+(lastGoodTables&&lastGoodTables.length?' Showing the last good list below.':'')+' <button class="btn" type="button" id="tableRetry">Retry</button>';
+  $('tableRetry').onclick=loadTables;if(lastGoodTables)renderTables(lastGoodTables)}}
+loadTables();setInterval(loadTables,15000);
+
 fetch('/api/audit').then(r=>r.json()).then(a=>{document.getElementById('auditbox').textContent=a.badge+' · up '+Math.floor(a.uptime_s/60)+' min'}).catch(()=>{});
 </script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script><section id="rail16" style="margin:18px;padding:16px;border:1px solid #f7931a55;border-radius:16px"><h2>👀 Rail &amp; Side Bets — watch, bet, climb</h2><p>v16: 100 watcher features (35 live / 65 roadmap, audit-corrected). Bet from the rail without a seat, side bets with published odds, rail/side leaderboards, watcher XP/badges/missions, watch parties.</p><button id="railBtn" style="min-height:48px;padding:10px 18px;border-radius:999px">Rail leaderboard + odds</button><span id="railOut"></span><p><a href="/api/rail16">All 100 (API)</a> · <a href="/api/rail16/odds">Odds/RTP</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/FEATURES-100-RAIL-SIDE.md">Docs</a></p><script>document.getElementById('railBtn').onclick=async()=>{const d=await(await fetch('/api/rail16/leaderboard')).json();const o=await(await fetch('/api/rail16/odds?stake=100')).json();document.getElementById('railOut').textContent=' Top railbird: '+((d.leaderboard[0]||{}).bettor||'none yet')+' · 100 sats blackjack rail pays '+o.rail_picks.blackjack.payout;};</script></section>
-</body></html>
 <section id="bitcoin17" style="margin:18px;padding:16px;border:1px solid #f7931a;border-radius:16px"><h2>₿ Bitcoin Only — no middleman, all verified</h2><p>v17: 100 Bitcoin-only features (79 live / 21 roadmap, audit-corrected). Only Bitcoin, self-sovereign, open source for life, scales forever as Bitcoin scales.</p><button id="btc17Btn" style="min-height:48px;padding:10px 18px;border-radius:999px">Check sovereignty</button><span id="btc17Out"></span><p><a href="/api/bitcoin17">All 100 (API)</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/FEATURES-100-BITCOIN-ONLY.md">Docs</a></p><script>document.getElementById('btc17Btn').onclick=async()=>{const d=await(await fetch('/api/bitcoin17')).json();document.getElementById('btc17Out').textContent=' '+d.live+' live / '+d.roadmap+' roadmap — '+d.thesis;};</script></section><section id="count18" style="margin:18px;padding:16px;border:1px solid #f7931a;border-radius:16px"><h2>🃏 Counting + Prediction Engine — exact math, no magic</h2><p>v18: Hi-Lo / KO / Omega II / Hi-Opt II / Zen / Mentor / Wong Halves counts, true count, penetration, exact next-card odds over the remaining shoe, exact dealer distribution + EV, Illustrious 18 deviations, Kelly ramp, calibration scoring, training drills. It cannot know the next card — it computes the exact odds of every card.</p><label>Seen cards (e.g. 2s,3h,4d,5c,6s,10h,As) <input id="countSeen" value="2s,3h,4d,5c,6s,2h,3d,4c" style="min-height:44px;padding:8px;border-radius:10px;width:min(420px,90%)"></label> <button id="countBtn" style="min-height:48px;padding:10px 18px;border-radius:999px">Count + predict</button> <button id="trainBtn" style="min-height:48px;padding:10px 18px;border-radius:999px">Training drill</button><p id="countOut" aria-live="polite"></p><p><a href="/api/count18">Engine (API)</a> · <a href="/api/count18/analyze?seen=2s,3h,4d,5c,6s&amp;hand=10,6&amp;dealer=10">Analyze example</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/COUNTING-PREDICTION-V18.md">Docs</a></p><script>
 document.getElementById('countBtn').onclick=async()=>{const seen=document.getElementById('countSeen').value;const d=await(await fetch('/api/count18/analyze?seen='+encodeURIComponent(seen)+'&hand=10,6&dealer=10')).json();const o=document.getElementById('countOut');if(d.error){o.textContent=' '+d.error;return;}o.textContent=' Hi-Lo RC '+d.counts.hilo.running_count+' · TC '+d.counts.hilo.true_count+' · KO '+d.counts.ko.ko_count+' · penetration '+(d.counts.shoe.penetration*100).toFixed(1)+'% · P(next ten) '+(d.prediction.p_ten*100).toFixed(1)+'% · best guess rank '+d.prediction.best_guess_rank.rank+' ('+(d.prediction.best_guess_rank.probability*100).toFixed(1)+'%) · insurance '+(d.insurance.take?'TAKE':'decline')+' · recommended bet '+d.bet_ramp.recommended_bet_sats+' sats · 16 vs 10: '+d.ev.best_action;};
 document.getElementById('trainBtn').onclick=async()=>{const d=await(await fetch('/api/count18/train?seed='+Math.floor(Math.random()*100000))).json();document.getElementById('countSeen').value=d.cards_dealt.join(',');document.getElementById('countOut').textContent=' Drill dealt: '+d.cards_dealt.join(' ')+' — count them, then press Count + predict to grade yourself.';};
 </script></section>
-<section id="heatmap18" style="margin:18px;padding:16px;border:2px solid #f7931a;border-radius:16px;background:#0b0f1acc;color:#fff"><h2>🔥 LIVE Prediction Heat Map — % chance of everything, in real time</h2><p>The HGX math engine: exact probabilities over the remaining shoe, refreshed live. Viewers, guests, players, rail bettors — always know the % chance of the next card, dealer bust, blackjack, insurance, every action. Honest math: exact odds, never certainty.</p><p id="heatClock" aria-live="polite">Loading live model…</p><div id="heatOutcomes" style="display:flex;flex-wrap:wrap;gap:8px"></div><h3>Next-card heat (rank %)</h3><div id="heatRanks" style="display:flex;flex-wrap:wrap;gap:6px"></div><h3>Stand-EV heat map (player total × dealer upcard)</h3><div id="heatGrid" style="overflow-x:auto"></div><p><a href="/api/count18/heatmap?seen=2s,3h,4d,5c,6s&amp;hand=10,6&amp;dealer=10">Live heatmap API</a> · auto-refreshes every 5 seconds from the shoe tracker above</p></section>
+<section id="heatmap18" style="margin:18px;padding:16px;border:2px solid #f7931a;border-radius:16px;background:#0b0f1acc;color:#fff"><h2>🔥 LIVE Prediction Heat Map — % chance of everything, in real time</h2><p>The HGX math engine: exact probabilities over the remaining shoe, refreshed live. Viewers, guests, players, rail bettors — always know the % chance of the next card, dealer bust, blackjack, insurance, every action. Honest math: exact odds, never certainty.</p><p id="heatClock" aria-live="off">Loading live model…</p><div id="heatOutcomes" style="display:flex;flex-wrap:wrap;gap:8px"></div><h3>Next-card heat (rank %)</h3><div id="heatRanks" style="display:flex;flex-wrap:wrap;gap:6px"></div><h3>Stand-EV heat map (player total × dealer upcard)</h3><p class="muted" id="heatHint">Scroll sideways inside the heat map on narrow screens — every value stays as text.</p><div id="heatGrid" class="heat-scroll" tabindex="0" role="region" aria-label="Stand expected-value heat map. Scroll horizontally to see every dealer upcard." aria-describedby="heatHint"></div><p><a href="/api/count18/heatmap?seen=2s,3h,4d,5c,6s&amp;hand=10,6&amp;dealer=10">Live heatmap API</a> · auto-refreshes every 5 seconds from the shoe tracker above</p></section>
 <script>
 async function heatRefresh(){try{const seen=(document.getElementById('countSeen')||{}).value||'';const d=await(await fetch('/api/count18/heatmap?seen='+encodeURIComponent(seen)+'&hand=10,6&dealer=10')).json();if(d.error)return;
 document.getElementById('heatClock').textContent='● LIVE '+new Date().toLocaleTimeString()+' · Hi-Lo TC '+d.counts.hilo.true+' · KO '+d.counts.ko.running+' · penetration '+(d.shoe.penetration*100).toFixed(1)+'% · cards left '+d.shoe.cards_left+' · recommended bet '+d.bet_ramp.recommended_bet_sats+' sats';
@@ -215,8 +256,9 @@ const pc=x=>(x*100).toFixed(1)+'%';
 document.getElementById('heatOutcomes').innerHTML=chip('Next ten',pc(d.outcomes.p_next_ten))+chip('Next ace',pc(d.outcomes.p_next_ace))+chip('Blackjack next 2',pc(d.outcomes.p_blackjack_next_two))+chip('Dealer bust vs 6',pc(d.outcomes.rail_side.p_dealer_bust_vs_6))+chip('Dealer bust vs 10',pc(d.outcomes.rail_side.p_dealer_bust_vs_10))+chip('Insurance',d.outcomes.insurance.take?'TAKE':'decline')+chip('16 vs 10 best',d.hand.best_action)+chip('Hit bust 16',pc(d.hit_bust_probability['16']));
 const ranks=Object.entries(d.next_card.by_rank);const mx=Math.max(...ranks.map(r=>r[1]));
 document.getElementById('heatRanks').innerHTML=ranks.map(([r,p])=>'<span title="'+r+'" style="padding:8px;border-radius:10px;min-width:52px;text-align:center;background:rgba(247,147,26,'+(0.55+0.45*p/mx)+');color:#000"><b>'+r+'</b><br>'+pc(p)+'</span>').join('');
-const ups=d.stand_ev_heatmap.dealer_ups;let g='<table style="border-collapse:collapse;font-size:12px"><tr><th></th>'+ups.map(u=>'<th style="padding:4px">'+u+'</th>').join('')+'</tr>';
-for(const t of d.stand_ev_heatmap.player_totals){g+='<tr><th style="padding:4px">'+t+'</th>'+ups.map(u=>{const v=d.stand_ev_heatmap.ev[t][u];const col=v>=0?'rgba(46,204,113,'+Math.min(0.95,0.55+v)+')':'rgba(231,76,60,'+Math.min(0.95,0.55-v)+')';return '<td style="padding:4px;background:'+col+';color:#000;text-align:center">'+v.toFixed(2)+'</td>';}).join('')+'</tr>';}
-document.getElementById('heatGrid').innerHTML=g+'</table>';}catch(e){}}
+const ups=d.stand_ev_heatmap.dealer_ups;let g='<table class="heat-table"><caption>Stand EV by player total (rows) and dealer upcard (columns)</caption><thead><tr><th scope="col">Total \\ Dealer</th>'+ups.map(u=>'<th scope="col" title="Dealer upcard '+u+'">'+u+'</th>').join('')+'</tr></thead><tbody>';
+for(const t of d.stand_ev_heatmap.player_totals){g+='<tr><th scope="row" title="Player total '+t+'">'+t+'</th>'+ups.map(u=>{const v=d.stand_ev_heatmap.ev[t][u];const col=v>=0?'rgba(46,204,113,'+Math.min(0.95,0.55+v)+')':'rgba(231,76,60,'+Math.min(0.95,0.55-v)+')';return '<td title="Stand EV '+v.toFixed(2)+' with player '+t+' versus dealer '+u+'" style="background:'+col+';color:#000">'+v.toFixed(2)+'</td>';}).join('')+'</tr>';}
+const heatEl=document.getElementById('heatGrid');const heatScroll=heatEl.scrollLeft;heatEl.innerHTML=g+'</tbody></table>';heatEl.scrollLeft=heatScroll;}catch(e){}}
 heatRefresh();setInterval(heatRefresh,5000);
 </script>
+</body></html>

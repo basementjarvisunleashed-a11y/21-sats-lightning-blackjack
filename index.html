@@ -149,6 +149,11 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
  .modal{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
  .sheet{padding:20px 16px}
 }
+
+/* #27 accessibility: visible keyboard focus, reduced motion, SR-only live region */
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid #f5c542!important;outline-offset:3px;box-shadow:0 0 0 6px #000c}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
 <header class="topbar"><a href="/" style="text-decoration:none"><button class="act">← Lobby</button></a>
 <div class="brand">21 Sats Lightning Blackjack · HGX Arcade</div><span class="verbadge">v18.0 · PLAY SATS</span>
@@ -200,7 +205,7 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 <div><b id="pname">Guest</b><div class="muted" id="precord">Record —</div></div>
 <div class="bal">₿ <span id="pbal">—</span> play sats</div><div class="bal">Real <span id="rbal">0</span> 🔒 gated</div>
 <button class="act" onclick="showPanel('cashier')">Cashier</button></div></footer>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div><p class="sr-only" id="srAnnounce" aria-live="polite" aria-atomic="true"></p>
 <script>
 const $=id=>document.getElementById(id),fmt=n=>Number(n||0).toLocaleString();
 let guest=localStorage.getItem('hgx_guest_token'),session=localStorage.getItem('hgx_session_token');
@@ -227,7 +232,7 @@ const SEATPOS=[[16,58],[32,72],[50,78],[68,72],[84,58]];
 function seatHTML(seat,i,hero){
  const pos=hero?[50,74]:SEATPOS[i%5];
  if(!seat)return`<div class="seat" style="left:${pos[0]}%;top:${pos[1]}%"><div class="laurel">❦</div>
- <button class="seatBtn ${selectedSeat===i?'sel':''}" onclick="seatClick(${i})" aria-label="Select your seat">${selectedSeat===i?'YOUR<br>SEAT':'SIT<br>HERE'}</button>
+ <button class="seatBtn ${selectedSeat===i?'sel':''}" onclick="seatClick(${i})" data-focus-key="seat-${i}" aria-label="Select seat ${i+1}">${selectedSeat===i?'YOUR<br>SEAT':'SIT<br>HERE'}</button>
  <div class="nm">Select your seat</div></div>`;
  const hands=(seat.hands||[]).map((h,hi)=>`<div class="cards" style="min-height:104px">${h.cards.map((c,ci)=>cardHTML(c,ci,ci===h.cards.length-1?totalBadge(h):'',h.total>21)).join('')}</div>`).join('');
  return`<div class="seat" style="left:${pos[0]}%;top:${pos[1]}%"><div class="laurel">❦</div>${hands}
@@ -237,7 +242,16 @@ function seatHTML(seat,i,hero){
  <div class="bal2">${seat.bet?'Bet '+fmt(seat.bet)+' sats':''} ${seat.net?((seat.net>0?'+':'')+fmt(seat.net)):''}</div>
  ${seat.done?'<div class="muted">Ready</div>':''}</div></div>`}
 function currentGame(){return mode==='solo'?(S?.solo||null):S}
-function render(){if(!S)return;const g=currentGame();
+
+let lastAnnouncement='',pendingFocusKey='';
+const SUIT_WORDS={'♠':'spades','♥':'hearts','♦':'diamonds','♣':'clubs'};
+const cardWords=c=>!c?'':c.face_down?'face-down card':`${c.rank} of ${SUIT_WORDS[c.suit]||c.suit}`;
+function announceState(phase,g,msg){const me=g?.seats?.find(x=>x.you);const dealer=(g?.dealer||[]).map(cardWords).join(', ');
+ const hands=(me?.hands||[]).map((h,i)=>`hand ${i+1}: ${h.cards.map(cardWords).join(', ')}, total ${h.total}${h.soft?' soft':''}`).join('; ');
+ const settlement=phase==='done'&&me?` Settlement: ${me.net>0?'you win '+fmt(me.net)+' play sats':me.net<0?'you lose '+fmt(-me.net)+' play sats':'push, bet returned'}.`:'';
+ const plainMsg=(msg||phase).split(S.player.label).join('You').split(S.player.display_name||'\0').join('You');const text=`${plainMsg}. Dealer: ${dealer||'no cards yet'}${g?.dealer_score!=null&&!(g.dealer||[]).some(c=>c.face_down)?', dealer total '+g.dealer_score:''}. ${hands?'Your '+hands+'.':'No hand dealt yet.'}${settlement}`;
+ if(text!==lastAnnouncement){lastAnnouncement=text;$('srAnnounce').textContent=text}}
+function render(){if(!S)return;const focusKey=document.activeElement?.dataset?.focusKey||pendingFocusKey;if(focusKey)pendingFocusKey=focusKey;const g=currentGame();
  $('pbal').textContent=fmt(S.balances.play);$('rbal').textContent=fmt(S.balances.real);
  $('pname').textContent=S.player.display_name||S.player.label;$('avatar').textContent=($('pname').textContent[0]||'G').toUpperCase();
  $('precord').textContent=`Record ${S.stats.wins}-${S.stats.losses}-${S.stats.pushes} · ${S.stats.hands} hands · ${S.stats.blackjacks} blackjacks`;
@@ -257,26 +271,31 @@ function render(){if(!S)return;const g=currentGame();
  $('bubble').textContent=bubble;$('msg').textContent=(msg||'').split(S.player.label).join('You').split(S.player.display_name||'\0').join('You');
  renderActions(phase,g);renderFX(phase,g);startBetTimer(phase);
  $('betDisp').innerHTML=(phase==='betting'||phase==='done')?`Your bet: <span>${fmt(bet)} sats</span> · play sats · v18.0`:'';
- $('chips').innerHTML=(phase==='betting'||phase==='done')?CHIPS.map(c=>`<button class="chip" style="background:radial-gradient(circle at 35% 30%,${c[1]}cc,${c[1]})" onclick="addChip(${c[0]})">${fmt(c[0])}</button>`).join(''):'';
+ announceState(phase,g,msg);
+ $('chips').innerHTML=(phase==='betting'||phase==='done')?CHIPS.map(c=>`<button class="chip" style="background:radial-gradient(circle at 35% 30%,${c[1]}cc,${c[1]})" onclick="addChip(${c[0]})" data-focus-key="chip-${c[0]}" aria-label="Add ${fmt(c[0])} play sats to bet">${fmt(c[0])}</button>`).join(''):'';
+ if(focusKey){const anyNext=document.querySelector(`[data-focus-key="${focusKey}"]`);const next=anyNext&&!anyNext.disabled?anyNext:null;
+  if(next){if(document.activeElement!==next)next.focus({preventScroll:true});pendingFocusKey=''}
+  else if(!anyNext&&['deal','deal-table','hit','stand','double','split','surrender','insurance','no-insurance'].includes(focusKey)){const first=document.querySelector('#actions button:not([disabled])');if(first){first.focus({preventScroll:true});pendingFocusKey=''}}}
+
 }
 function renderActions(phase,g){const A=$('actions');let h='';
  const myHand=g?.seats?.find(s=>s.you)?.hands?.[g.seats.find(s=>s.you).active_hand||0];
  if(phase==='betting'||phase==='done'){
-  h+=`<button class="gold quiet" onclick="bet=21;render()">MIN 21</button>
-      <button class="gold quiet" onclick="bet=Math.min(21000,S.balances.play);render()">MAX</button>
-      <button class="gold quiet" onclick="bet=lastBet;render()">LAST BET ${fmt(lastBet)}</button>
-      <button class="gold quiet" onclick="clearBet()">CLEAR</button>
-      <button class="gold primary" ${busy?'disabled':''} onclick="${phase==='done'?'bet=lastBet;':''}placeBet()">${phase==='done'?'REBET & DEAL':(mode==='solo'?'BET & DEAL':'BET')}</button>`;
-  if(mode==='table'&&S.player.seated&&phase==='betting')h+=`<button class="act hit" onclick="dealTable()">DEAL</button>`;
+  h+=`<button class="gold quiet" data-focus-key="min" onclick="bet=21;render()">MIN 21</button>
+      <button class="gold quiet" data-focus-key="max" onclick="bet=Math.min(21000,S.balances.play);render()">MAX</button>
+      <button class="gold quiet" data-focus-key="last-bet" onclick="bet=lastBet;render()">LAST BET ${fmt(lastBet)}</button>
+      <button class="gold quiet" data-focus-key="clear" onclick="clearBet()">CLEAR</button>
+      <button class="gold primary" data-focus-key="deal" ${busy?'disabled':''} onclick="${phase==='done'?'bet=lastBet;':''}placeBet()">${phase==='done'?'REBET & DEAL':(mode==='solo'?'BET & DEAL':'BET')}</button>`;
+  if(mode==='table'&&S.player.seated&&phase==='betting')h+=`<button class="act hit" data-focus-key="deal-table" onclick="dealTable()">DEAL</button>`;
  }else if(phase==='insurance'){
-  h=`<button class="act hit" onclick="act('insurance')">TAKE INSURANCE</button><button class="act stand" onclick="act('no_insurance')">NO INSURANCE</button>`;
+  h=`<button class="act hit" data-focus-key="insurance" onclick="act('insurance')">TAKE INSURANCE</button><button class="act stand" data-focus-key="no-insurance" onclick="act('no_insurance')">NO INSURANCE</button>`;
  }else if(phase==='player'){
   const canDouble=myHand&&myHand.cards.length===2,canSplit=myHand&&myHand.cards.length===2&&myHand.cards[0].rank===myHand.cards[1].rank;
-  h=`<button class="act" ${canDouble?'':'disabled'} onclick="act('double')">DOUBLE</button>
-     <button class="act" ${canSplit?'':'disabled'} onclick="act('split')">SPLIT</button>
-     <button class="act stand" onclick="act('stand')">STAND</button>
-     <button class="act hit" onclick="act('hit')">HIT</button>
-     <button class="act" onclick="act('surrender')">SURRENDER</button>`;
+  h=`<button class="act hit" data-focus-key="hit" onclick="act('hit')">HIT</button>
+     <button class="act stand" data-focus-key="stand" onclick="act('stand')">STAND</button>
+     <button class="act" data-focus-key="double" ${canDouble?'':'disabled'} onclick="act('double')">DOUBLE</button>
+     <button class="act" data-focus-key="split" ${canSplit?'':'disabled'} onclick="act('split')">SPLIT</button>
+     <button class="act" data-focus-key="surrender" onclick="act('surrender')">SURRENDER</button>`;
  }
  A.innerHTML=h}
 function renderFX(phase,g){const fx=$('fx');if(phase!=='done'||!g){fx.innerHTML='';return}

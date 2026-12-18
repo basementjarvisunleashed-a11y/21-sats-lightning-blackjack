@@ -410,3 +410,9 @@ First open-source release.
 
 ## v17.0.0-beta — Bitcoin-only update
 100 Bitcoin-only features (85 live / 15 roadmap), registry 317, /api/bitcoin17, lobby section. Only Bitcoin, self-sovereign, MIT open source for life, no middleman, all verified, scales as Bitcoin scales.
+
+## 2026-12-18 — Frontend issues #11, #26–#29 fixed
+
+- Lobby semantic design tokens (exact values), hosted-table loading/empty/error/retry states, and narrow-screen heat-map scrolling with sticky headers and preserved scroll.
+- Table screen-reader announcements, visible focus, focus handoff across renders, keyboard action order, and reduced-motion support.
+- Lobby sections moved back inside `<body>`; no API, game-logic, or money-format change. Proof: [docs/FRONTEND-FIXES-2026-12-18.md](docs/FRONTEND-FIXES-2026-12-18.md).

@@ -34,3 +34,6 @@ See [CHANGELOG.md](../CHANGELOG.md) for full release notes and
 
 @basementjarvisu · basementjarvisunleashed@gmail.com
 
+
+
+> **2026-12-18 update:** v19 shipped as [v19.0.0-beta prerelease](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v19.0.0-beta) via PR #38 (merge `1a100ce`, CI fix `f91e593`). v18.0.0 remains latest final. Announcement: Discussion #39. Wiki: Spectator Rail. Security follow-up: issue #40.

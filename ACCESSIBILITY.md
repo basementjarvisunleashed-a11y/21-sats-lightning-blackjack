@@ -22,3 +22,8 @@ UI PRs include keyboard + screen-reader check notes and screenshots (your own). 
 Open an issue with the documentation template, label `documentation`, describe barrier + assistive tech + surface (Pages/Wiki/README). Security-sensitive reports go privately via SECURITY.md.
 
 Links: [Wiki](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki) - [Issues](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues) - [Responsible Play](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Responsible-Play)
+
+
+## v19 Spectator Rail
+
+Delayed view and hand replay ship with aria-live narration, colour+number totals, keyboard controls, and aggregate-only rail information. See [Wiki: Spectator Rail](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Spectator-Rail) and [Discussion #39](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/39).

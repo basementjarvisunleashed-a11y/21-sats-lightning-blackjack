@@ -61,3 +61,14 @@ HGX Arcade · HGX Engineering · Jarvis ·
 
 | [FRONTEND-FIXES-2026-12-18.md](FRONTEND-FIXES-2026-12-18.md) | #11/#26–#29 proof: tokens, accessibility, heat-map scrolling, lobby states |
 | [FEATURES-100-SPECTATOR.md](FEATURES-100-SPECTATOR.md) | v19 spectator rail: 100 features, 84 live / 16 roadmap, delayed view + replay (Issue #13) |
+
+
+## v19 Spectator Rail (2026-12-18)
+
+| Doc | What |
+|---|---|
+| [FEATURES-100-SPECTATOR.md](FEATURES-100-SPECTATOR.md) | 100 spectator features, 84 live / 16 roadmap |
+| [V19-PROOF-AUDIT.md](V19-PROOF-AUDIT.md) | Bulletproof audit with honest gaps |
+| [Wiki: Spectator Rail](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Spectator-Rail) | Delayed view, anti-collusion, replay |
+| [Discussion #39](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/39) | Announcement |
+| [Release v19.0.0-beta](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v19.0.0-beta) | Prerelease notes |

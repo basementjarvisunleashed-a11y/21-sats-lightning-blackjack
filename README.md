@@ -83,7 +83,9 @@ No blank tabs, no ignored menus — start anywhere:
 - **[Security](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/security)** — private vulnerability reporting, Dependabot, CodeQL, secret scanning (see [`SECURITY.md`](SECURITY.md))
 - **[Releases](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases)** — versioned downloads
 
-**Latest maintenance (2026-12-17):** Dependabot #16–#21 reviewed end to end — CI-exercised / Node-24-only majors merged with CI re-verified on `main`; untested risky majors held with reasons. Seed issues #11–#15 worked/commented and the project board updated. Full summary is posted in Discussions.
+**Latest maintenance (2026-12-18):** v18.1 blind-test re-run landed (#32, closes #12): 58,500 holdout predictions, seven systems with 0 count mismatches, heatmap cells scored (rank Brier 0.918912 vs 0.923077 base), EV/Kelly reported straight as not validated — [docs/COUNTING-BLIND-TEST-V18.1.md](docs/COUNTING-BLIND-TEST-V18.1.md), announced in [Discussions #33](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/33). Dependabot holds cleared with proof, not vibes: #31 added a Python 3.12/3.15 CI matrix, a docker smoke job (build + run + `/api/health`), and a release dry run mirroring release.yml artifact names/paths; then #17 merged download-artifact 4 -> 8 paired with upload-artifact v7 (`merge-multiple: false` pinned), and #18 merged python 3.12-slim -> 3.15-slim with release `python-version` aligned to 3.15. Each merged PR passed 14/14 checks.
+
+**Previous maintenance (2026-12-17):** Dependabot #16–#21 reviewed end to end — CI-exercised / Node-24-only majors merged with CI re-verified on `main`; untested risky majors held with reasons. Seed issues #11–#15 worked/commented and the project board updated. Full summary is posted in Discussions.
 - [Run it yourself (60 seconds)](#run-it-yourself-60-seconds)
 - [100 self-sovereign features (v15)](#100-self-sovereign-features-v15)
 - [100 Bitcoin-only features (v17)](#100-bitcoin-only-features-v17)

@@ -1,0 +1,121 @@
+# Release dry run: exercises the exact upload-artifact -> download-artifact
+# round trip release.yml uses (same artifact names, paths and pattern), on
+# Python 3.15, without creating a tag or a GitHub Release. This is the proof
+# gate for #17 (download-artifact 4 -> 8, paired with upload-artifact v7)
+# and for aligning the release build on Python 3.15 (#18). It runs on PRs
+# that touch the release path and can be dispatched manually at any time.
+#
+# Layout note (proven by the first dry-run): with pattern: binary-* and
+# merge-multiple: false, download-artifact extracts each matched artifact
+# into its own subdirectory only when more than one artifact matches; a
+# single match is flattened into the target path. release.yml always
+# uploads three binary-* artifacts (linux/macos/windows), so this dry run
+# uploads a second placeholder binary-* artifact to mirror that layout
+# and assert artifacts/binary-linux/... exactly as the release publishes.
+name: Release dry run
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - ".github/workflows/release-dry-run.yml"
+      - "Dockerfile"
+      - "extension/**"
+      - "server.py"
+      - "assets/**"
+      - "data/**"
+      - "config/**"
+      - "index.html"
+      - "lobby.html"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/release.yml"
+      - ".github/workflows/release-dry-run.yml"
+      - "Dockerfile"
+      - "extension/**"
+      - "server.py"
+permissions:
+  contents: read
+concurrency:
+  group: release-dry-run-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-linux:
+    name: release dry run build (linux, python 3.15)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Build single-file binary with PyInstaller (mirrors release.yml)
+        run: |
+          python3 -m pip install pyinstaller
+          mkdir -p release-assets
+          python3 -m PyInstaller --onefile --name 21-sats-lightning-blackjack-linux --add-data "index.html:." --add-data "lobby.html:." --add-data "assets:assets" --add-data "data:data" --add-data "config:config" server.py
+          cp dist/21-sats-lightning-blackjack-linux release-assets/
+          cd release-assets && zip 21-sats-lightning-blackjack-linux.zip 21-sats-lightning-blackjack-linux && cd ..
+          ls -lh release-assets/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: binary-linux
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 1
+  build-placeholder:
+    name: release dry run placeholder second binary artifact
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create placeholder (stands in for the macos/windows legs)
+        run: |
+          mkdir -p release-assets
+          echo "dry-run placeholder, not a real binary" > release-assets/21-sats-lightning-blackjack-macos.txt
+          ls -lh release-assets/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: binary-macos
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 1
+  extension:
+    name: release dry run extension zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Zip browser extension (mirrors release.yml)
+        run: |
+          mkdir -p release-assets
+          cd extension && zip -r ../release-assets/21-sats-lightning-blackjack-extension.zip . && cd ..
+          ls -lh release-assets/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension-zip
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 1
+  collect:
+    name: release dry run collect and verify layout
+    needs: [build-linux, build-placeholder, extension]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: binary-*
+          path: artifacts
+          merge-multiple: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension-zip
+          path: artifacts/extension-zip
+      - name: Verify downloaded layout matches what release.yml publishes
+        run: |
+          find artifacts -type f | sort
+          test -s artifacts/binary-linux/21-sats-lightning-blackjack-linux
+          test -s artifacts/binary-linux/21-sats-lightning-blackjack-linux.zip
+          test -s artifacts/binary-macos/21-sats-lightning-blackjack-macos.txt
+          test -s artifacts/extension-zip/21-sats-lightning-blackjack-extension.zip
+          unzip -l artifacts/binary-linux/21-sats-lightning-blackjack-linux.zip
+          unzip -l artifacts/extension-zip/21-sats-lightning-blackjack-extension.zip | grep -q manifest.json
+          sha256sum artifacts/binary-linux/* artifacts/binary-macos/* artifacts/extension-zip/*
+          echo "release dry run: upload v7 -> download v8 round trip OK, no release created"

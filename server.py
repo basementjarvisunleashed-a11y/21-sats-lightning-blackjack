@@ -102,7 +102,8 @@ def _safe_urlopen(url_or_req, timeout=10, **kw):
     # Guarded by _assert_public_url above (refuses non-http(s),
     # credentialed, onion, non-global-IP hosts); CodeQL does not model
     # that guard. See docs/CODEQL-AUDIT-40.md + tests/test_security_codeql.py.
-    return urllib.request.urlopen(url_or_req, timeout=timeout, **kw)  # noqa: S310 codeql[py/full-ssrf]
+    # codeql[py/full-ssrf]
+    return urllib.request.urlopen(url_or_req, timeout=timeout, **kw)  # noqa: S310 lgtm[py/full-ssrf]
 
 PORT = int(os.environ.get("PORT", "2121"))
 BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")

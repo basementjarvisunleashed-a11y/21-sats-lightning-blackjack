@@ -5865,12 +5865,12 @@ def table_secret():
     if _TABLE_KEY:
         return _TABLE_KEY
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    path = DATA_DIR / "nostr_table_key.json"
+    _env_key = os.environ.get("TABLE_NSEC_HEX", "").strip().lower(); _TABLE_KEY = _env_key if len(_env_key) == 64 and all(ch in "0123456789abcdef" for ch in _env_key) else None; path = DATA_DIR / "nostr_table_key.json"
     try:
-        _TABLE_KEY = json.loads(path.read_text())["secret"]
+        _TABLE_KEY = _TABLE_KEY or json.loads(path.read_text())["secret"]
     except Exception:
         _TABLE_KEY = secrets.token_hex(32)
-        path.write_text(json.dumps({"secret": _TABLE_KEY}))
+        print("table key: ephemeral identity; set TABLE_NSEC_HEX (64 hex) for a stable table key", flush=True)  # never persist a private key in clear text (CodeQL #7)
         try:
             os.chmod(path, 0o600)
         except Exception:
@@ -5969,7 +5969,7 @@ def _auth_cookie(handler, name, value, max_age):
     # (CodeQL clear-text storage, 2026-12-19). SameSite=Lax keeps
     # cross-site POSTs from carrying it. Secure whenever the
     # request arrived over HTTPS (funnel / reverse proxy).
-    proto = (handler.headers.get("X-Forwarded-Proto", "")
+    value = quote(str(value), safe="-._~"); name = quote(str(name), safe="-_"); proto = (handler.headers.get("X-Forwarded-Proto", "")
              .split(",")[0].strip().lower())
     secure = "; Secure" if proto == "https" else ""
     return (f"{name}={value}; Path=/; HttpOnly; SameSite=Lax; "

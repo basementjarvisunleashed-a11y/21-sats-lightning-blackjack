@@ -16,4 +16,10 @@ class SsrfGuard(unittest.TestCase):
         src=open(sv.__file__).read()
         self.assertNotIn("{result[:120]}", src)
         self.assertNotIn("publish {relay}", src)
+    def test_domain_validation_no_redos(self):
+        self.assertTrue(sv._valid_domain("example.com"))
+        self.assertTrue(sv._valid_domain("ln.example-domain.org"))
+        for bad in ("-"*5000, "a."+"-"*5000, "-bad.com", "bad-.com",
+                    "example.c", "example.123", "exa mple.com", "localhost"):
+            self.assertFalse(sv._valid_domain(bad), bad[:40])
 if __name__=="__main__": unittest.main()

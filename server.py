@@ -81,6 +81,21 @@ def _assert_public_url(url):
             raise ValueError("URL resolves to a non-public address; refused (SSRF guard)")
     return url
 
+def _valid_domain(domain):
+    # Label-wise check (no regex): avoids polynomial backtracking on
+    # attacker-controlled lud16 domains (CodeQL ReDoS, PR #41).
+    if not domain or len(domain) > 253:
+        return False
+    labels = domain.split(".")
+    if len(labels) < 2 or len(labels[-1]) < 2 or not labels[-1].isalpha():
+        return False
+    for label in labels:
+        if not 1 <= len(label) <= 63 or label[0] == "-" or label[-1] == "-":
+            return False
+        if not all(ch.isalnum() or ch == "-" for ch in label):
+            return False
+    return True
+
 def _safe_urlopen(url_or_req, timeout=10, **kw):
     url = url_or_req.full_url if hasattr(url_or_req, "full_url") else str(url_or_req)
     _assert_public_url(url)
@@ -6428,7 +6443,7 @@ def nostr_zap(c, to_value, amount_sats, lud16="", comment="", player=GUEST):
                 "gate": "recipient has no lud16 Lightning address on relays; "
                         "zap cannot settle - use tip/nutzap instead"}
     name, domain = lud16.split("@", 1)
-    if not re.fullmatch(r"[A-Za-z0-9._%+-]+", name) or not re.fullmatch(r"[A-Za-z0-9.-]+\.[A-Za-z]{2,}", domain):
+    if len(name) > 64 or not re.fullmatch(r"[A-Za-z0-9._%+-]+", name) or not _valid_domain(domain):
         return {"zap_request_event_id": request["id"], "settled": False, "gate": "invalid Lightning address"}
     try:
         with _safe_urlopen(

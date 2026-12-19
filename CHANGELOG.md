@@ -1,5 +1,18 @@
 # Changelog
 
+## Local frontend GUI surface — /gui (2026-12-19)
+- Pushed the operator laptop's local frontend build
+  (`21-sats-gui/gui.html`, auth-fixed repo copy): new single-file
+  `gui.html` served at `/gui` + `/gui.html` (`STATIC_GUI`), additive —
+  `/blackjack` unchanged. Same `/api/*` contract, HttpOnly-cookie auth
+  (no tokens in web storage), labelled DEMO fallback with fake sats.
+- Real sats in the GUI: toggle disabled until `/api/health` proves
+  `dealer_node.real_sats_allowed` — only way real sats run is dealer
+  Bitcoin node (Core RPC verified) + LND (direct REST verified)
+  locally, absolutely no exceptions. Exits never gated.
+- Dockerfile + packaging launcher ship `gui.html`; regression tests
+  in `tests/test_gui_surface.py`.
+
 ## CodeQL live 5 + node/LND only-way enforcement (2026-12-19)
 - Clear-text storage, TLS/insecure protocol, response splitting, and
   cookie alerts fixed in code; Cashu bearer material encrypted at

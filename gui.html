@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21 Sats Lightning Blackjack (GUI) - HGX Arcade</title>
+<meta name="description" content="21 Sats Lightning Blackjack GUI — play sats are fake. Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions.">
+<style>
+:root{
+  --felt:#0d3b66; --felt-deep:#082744; --felt-edge:#0a3157;
+  --gold:#e8b33c; --gold-dim:#b98a24; --ink:#eef4fa; --ink-dim:#9fb3c8;
+  --btc:#f7931a; --danger:#e5484d; --ok:#3dd68c; --warn:#f5a623;
+  --card:#f7f4ec; --card-ink:#1a1a1a; --card-red:#c0392b;
+  --panel:#0f2c4d; --panel-2:#123659; --line:#1d4a77;
+  --r-s:8px; --r-m:14px; --r-l:22px;
+  --sh:0 6px 24px rgba(0,0,0,.35);
+  --fs:16px;
+  font-size:var(--fs);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 700px at 50% -10%, #12406e 0%, var(--felt-deep) 55%, #051a30 100%);
+  color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  min-height:100vh;
+}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.45}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:4px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* ---------- header ---------- */
+header{
+  display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;
+  padding:.7rem 1rem;border-bottom:1px solid var(--line);
+  background:rgba(5,20,38,.75);backdrop-filter:blur(6px);
+  position:sticky;top:0;z-index:20;
+}
+.brand{display:flex;align-items:center;gap:.55rem;font-weight:800;letter-spacing:.4px}
+.brand .bolt{width:30px;height:30px;flex:none}
+.brand small{display:block;font-weight:500;color:var(--ink-dim);font-size:.72rem;letter-spacing:.6px}
+.pill{
+  display:inline-flex;align-items:center;gap:.4rem;
+  border:1px solid var(--line);border-radius:999px;padding:.28rem .7rem;
+  font-size:.8rem;color:var(--ink-dim);background:var(--panel);white-space:nowrap;
+}
+.pill b{color:var(--ink)}
+.pill.live b{color:var(--ok)} .pill.demo b{color:var(--warn)} .pill.down b{color:var(--danger)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ink-dim);flex:none}
+.pill.live .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.pill.demo .dot{background:var(--warn)}
+.pill.down .dot{background:var(--danger)}
+.spacer{flex:1}
+.balances{display:flex;gap:.45rem;flex-wrap:wrap}
+.bal{border:1px solid var(--line);border-radius:var(--r-s);padding:.3rem .65rem;background:var(--panel);font-size:.82rem}
+.bal b{color:var(--gold);font-variant-numeric:tabular-nums}
+.bal.real b{color:var(--btc)}
+.hdr-btn{
+  border:1px solid var(--line);background:var(--panel-2);color:var(--ink);
+  border-radius:var(--r-s);padding:.5rem .85rem;min-height:44px;font-size:.85rem;
+}
+.hdr-btn:hover{border-color:var(--gold-dim)}
+.hdr-btn.primary{background:var(--gold);border-color:var(--gold);color:#20180a;font-weight:700}
+
+/* ---------- mode banner ---------- */
+#modeBanner{
+  display:none;text-align:center;padding:.5rem 1rem;font-size:.85rem;font-weight:600;
+  background:linear-gradient(90deg,rgba(245,166,35,.18),rgba(245,166,35,.08));
+  border-bottom:1px solid rgba(245,166,35,.4);color:var(--warn);
+}
+#modeBanner.show{display:block}
+
+/* ---------- layout ---------- */
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:1rem;padding:1rem;max-width:1400px;margin:0 auto}
+@media (max-width:980px){.wrap{grid-template-columns:1fr}}
+
+/* ---------- table ---------- */
+.table{
+  background:radial-gradient(900px 480px at 50% 18%, var(--felt) 0%, var(--felt-edge) 60%, var(--felt-deep) 100%);
+  border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--sh);
+  padding:1.1rem;display:flex;flex-direction:column;gap:1rem;min-height:560px;
+}
+.zone-label{font-size:.72rem;letter-spacing:1.6px;text-transform:uppercase;color:var(--ink-dim)}
+.dealer-row{display:flex;align-items:center;gap:.8rem;min-height:120px}
+.seats{display:flex;gap:.8rem;flex-wrap:wrap;justify-content:center}
+.seat{
+  flex:1 1 200px;max-width:280px;background:rgba(4,18,34,.55);
+  border:1px solid var(--line);border-radius:var(--r-m);padding:.8rem;
+  display:flex;flex-direction:column;gap:.55rem;
+}
+.seat.active{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 22px rgba(232,179,60,.25)}
+.seat .who{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem}
+.seat .who .name{font-weight:700;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat .who .tag{font-size:.68rem;color:var(--ink-dim)}
+.hand{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;min-height:78px}
+.hand.secondary{opacity:.92}
+.hand .score{
+  font-size:.78rem;font-weight:700;border-radius:999px;padding:.14rem .55rem;
+  background:rgba(0,0,0,.4);border:1px solid var(--line);font-variant-numeric:tabular-nums;
+}
+.hand .score.bj{background:var(--gold);color:#20180a;border-color:var(--gold)}
+.hand .score.bust{background:var(--danger);border-color:var(--danger)}
+.hand .badge{font-size:.66rem;font-weight:700;border-radius:999px;padding:.12rem .5rem;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-dim)}
+.hand .badge.win{color:var(--ok);border-color:var(--ok)}
+.hand .badge.lose{color:var(--danger);border-color:var(--danger)}
+.hand .badge.push{color:var(--ink-dim)}
+
+/* cards */
+.card{
+  width:56px;height:80px;border-radius:8px;background:var(--card);color:var(--card-ink);
+  display:flex;flex-direction:column;justify-content:space-between;padding:.3rem .38rem;
+  font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,.45);border:1px solid #d8d2c2;
+  animation:deal .28s ease-out;position:relative;
+}
+.card .r{font-size:1.05rem;line-height:1}
+.card .s{font-size:1.15rem;align-self:flex-end;line-height:1}
+.card.red{color:var(--card-red)}
+.card.back{
+  background:repeating-linear-gradient(45deg,#123659 0 8px,#0d2b4a 8px 16px);
+  border-color:var(--gold-dim);
+}
+.card.back::after{content:"⚡";position:absolute;inset:0;display:grid;place-items:center;font-size:1.4rem;color:var(--gold)}
+@keyframes deal{from{transform:translateY(-14px) rotate(-4deg);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.card{animation:none}}
+
+/* message + status */
+.status{
+  text-align:center;font-size:.95rem;min-height:1.6rem;color:var(--ink);
+  padding:.35rem .6rem;border-radius:var(--r-s);
+}
+.status.err{color:var(--danger);font-weight:600}
+
+/* controls */
+.controls{display:flex;flex-direction:column;gap:.7rem;margin-top:auto}
+.bet-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:center}
+.chip{
+  min-width:64px;min-height:44px;border-radius:999px;border:2px dashed rgba(255,255,255,.35);
+  background:radial-gradient(circle at 50% 35%,#1d5c96,#123c63);color:var(--ink);
+  font-weight:700;font-size:.85rem;padding:.35rem .8rem;
+}
+.chip:hover:not(:disabled){border-color:var(--gold)}
+.chip.sel{border:2px solid var(--gold);background:radial-gradient(circle at 50% 35%,#8a6a1c,#5d470f);color:#fff}
+.spinner{display:none;width:15px;height:15px;border:2px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;flex:none}
+.spinner.show{display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+#insPanel{display:none}
+#insPanel.show{display:contents}
+.bet-input{
+  width:110px;min-height:44px;border-radius:var(--r-s);border:1px solid var(--line);
+  background:var(--panel);color:var(--ink);padding:.4rem .6rem;font:inherit;
+}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-s);overflow:hidden}
+.seg button{min-height:44px;padding:.4rem .9rem;background:var(--panel);color:var(--ink-dim);border:0;font-size:.85rem}
+.seg button.on{background:var(--gold);color:#20180a;font-weight:700}
+.seg button.on.real{background:var(--btc);color:#20180a}
+.side-toggles{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap}
+.toggle{
+  min-height:44px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--panel);
+  color:var(--ink-dim);padding:.4rem .8rem;font-size:.82rem;display:inline-flex;align-items:center;gap:.45rem;
+}
+.toggle .box{width:16px;height:16px;border:2px solid var(--ink-dim);border-radius:4px;display:inline-block}
+.toggle[aria-pressed="true"]{border-color:var(--gold);color:var(--ink)}
+.toggle[aria-pressed="true"] .box{background:var(--gold);border-color:var(--gold)}
+.action-row{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap}
+.act{
+  min-height:48px;min-width:88px;border-radius:var(--r-m);border:1px solid var(--line);
+  background:var(--panel-2);color:var(--ink);font-weight:700;padding:.5rem 1rem;font-size:.92rem;
+}
+.act:hover:not(:disabled){border-color:var(--gold)}
+.act.deal{background:var(--gold);border-color:var(--gold);color:#20180a;font-size:1rem;padding:.55rem 1.6rem}
+.act.deal.real{background:var(--btc);border-color:var(--btc)}
+.act.ins{border-color:var(--warn);color:var(--warn)}
+.hint-line{text-align:center;font-size:.8rem;color:var(--ink-dim);min-height:1.2rem}
+.hint-line b{color:var(--ok)}
+
+/* ---------- sidebar ---------- */
+.side{display:flex;flex-direction:column;gap:.8rem;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+.panel h2{
+  margin:0;font-size:.78rem;letter-spacing:1.4px;text-transform:uppercase;color:var(--ink-dim);
+  padding:.65rem .9rem;border-bottom:1px solid var(--line);background:rgba(0,0,0,.18);
+}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{
+  flex:1;min-height:44px;background:none;border:0;border-bottom:2px solid transparent;
+  color:var(--ink-dim);font-size:.82rem;font-weight:600;
+}
+.tabs button[aria-selected="true"]{color:var(--gold);border-bottom-color:var(--gold)}
+.tabbody{padding:.8rem;max-height:300px;overflow:auto;font-size:.86rem}
+.chat-msg{margin-bottom:.55rem;word-wrap:break-word}
+.chat-msg .u{color:var(--gold);font-weight:700;margin-right:.4rem}
+.chat-msg .t{color:var(--ink-dim);font-size:.7rem;margin-left:.4rem}
+.chat-form{display:flex;gap:.4rem;padding:.6rem;border-top:1px solid var(--line)}
+.chat-form input{flex:1;min-height:44px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--felt-deep);color:var(--ink);padding:.4rem .6rem;font:inherit;min-width:0}
+.chat-form button{min-height:44px;border-radius:var(--r-s);border:1px solid var(--gold-dim);background:var(--gold);color:#20180a;font-weight:700;padding:.4rem .9rem}
+table.lb{width:100%;border-collapse:collapse;font-size:.82rem}
+table.lb th{color:var(--ink-dim);text-align:left;font-weight:600;padding:.3rem .4rem;border-bottom:1px solid var(--line)}
+table.lb td{padding:.32rem .4rem;border-bottom:1px solid rgba(29,74,119,.4);font-variant-numeric:tabular-nums}
+.heat{display:grid;grid-template-columns:repeat(13,1fr);gap:3px}
+.heat .cell{aspect-ratio:1;border-radius:3px;background:var(--felt-deep);border:1px solid rgba(29,74,119,.5)}
+.legend{display:flex;justify-content:space-between;color:var(--ink-dim);font-size:.7rem;margin-top:.4rem}
+.muted{color:var(--ink-dim)}
+.empty{color:var(--ink-dim);text-align:center;padding:1.2rem .5rem;font-size:.85rem}
+.error-note{color:var(--danger);font-size:.82rem;padding:.4rem}
+
+/* footer */
+footer{max-width:1400px;margin:0 auto;padding:.6rem 1rem 1.4rem;color:var(--ink-dim);font-size:.75rem;display:flex;gap:1rem;flex-wrap:wrap;justify-content:center}
+footer a{color:var(--ink-dim)}
+@media (max-width:480px){
+  .card{width:46px;height:66px}
+  .card .r{font-size:.9rem}
+  header{padding:.6rem}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#f7931a"/><path d="M13.2 3.5 7 13.4h3.9l-1.3 7.1 6.4-10.2h-4z" fill="#fff"/></svg>
+    <div>21 Sats<small>LIGHTNING BLACKJACK</small></div>
+  </div>
+  <span class="pill" id="connPill" role="status"><span class="dot"></span><span id="connText">connecting…</span></span>
+  <span class="pill" id="verPill" hidden><b id="verText"></b></span>
+  <div class="spacer"></div>
+  <div class="balances" aria-label="Balances">
+    <span class="bal">Play <b id="balPlay">—</b> sats</span>
+    <span class="bal real">Real <b id="balReal">—</b> sats</span>
+  </div>
+  <button class="hdr-btn" id="authGuest" type="button">Guest</button>
+  <button class="hdr-btn primary" id="authNostr" type="button">Nostr login</button>
+  <button class="hdr-btn" id="btnLogout" type="button">Log out</button>
+</header>
+
+<div id="modeBanner" role="status"></div>
+
+<div class="wrap">
+  <main class="table" aria-label="Blackjack table">
+    <div class="dealer-row">
+      <div>
+        <div class="zone-label">Dealer <span id="dealerScore" class="score" style="font-size:.78rem;font-weight:700;border-radius:999px;padding:.14rem .55rem;background:rgba(0,0,0,.4);border:1px solid var(--line)"></span></div>
+      </div>
+      <div class="hand" id="dealerHand" aria-label="Dealer cards"></div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:.6rem">
+      <span class="spinner" id="spinner" aria-hidden="true"></span>
+      <div class="status" id="status" role="status" aria-live="polite" style="flex:1">Welcome to the table.</div>
+    </div>
+
+    <div class="seats" id="seats"></div>
+    <div class="hand" id="playerHands" style="justify-content:center" aria-label="Your hands"></div>
+
+    <div class="controls">
+      <div class="bet-row">
+        <div class="seg" role="group" aria-label="Bet currency">
+          <button type="button" id="curPlay" class="on">Play sats</button>
+          <button type="button" id="curReal" class="real">Real sats</button>
+        </div>
+        <button type="button" class="chip" data-bet="21">21</button>
+        <button type="button" class="chip" data-bet="100">100</button>
+        <button type="button" class="chip" data-bet="500">500</button>
+        <button type="button" class="chip" data-bet="2100">2,100</button>
+        <label class="sr-only" for="betInput">Custom bet in sats</label>
+        <input class="bet-input" id="betInput" type="number" min="1" step="1" inputmode="numeric" placeholder="custom sats">
+      </div>
+      <div class="side-toggles">
+        <button type="button" class="toggle" id="sidePairs" aria-pressed="false"><span class="box"></span>Side bet: Any Pair</button>
+        <button type="button" class="toggle" id="side213" aria-pressed="false"><span class="box"></span>Side bet: 21 &amp; 3</button>
+      </div>
+      <div class="action-row" id="actionRow">
+        <button type="button" class="act deal" id="btnDeal">Deal</button>
+        <button type="button" class="act" id="btnHit" disabled>Hit</button>
+        <button type="button" class="act" id="btnStand" disabled>Stand</button>
+        <button type="button" class="act" id="btnDouble" disabled>Double</button>
+        <button type="button" class="act" id="btnSplit" disabled>Split</button>
+        <button type="button" class="act" id="btnSurrender" disabled>Surrender</button>
+        <div id="insPanel">
+          <button type="button" class="act ins" id="btnInsYes" disabled>Insurance</button>
+          <button type="button" class="act ins" id="btnInsNo" disabled>No insurance</button>
+        </div>
+      </div>
+      <div class="hint-line" id="hintLine"></div>
+    </div>
+  </main>
+
+  <aside class="side">
+    <div class="panel">
+      <div class="tabs" role="tablist" aria-label="Sidebar">
+        <button role="tab" aria-selected="true" data-tab="chat" id="tabChat" type="button">Chat</button>
+        <button role="tab" aria-selected="false" data-tab="board" id="tabBoard" type="button">Leaderboard</button>
+        <button role="tab" aria-selected="false" data-tab="count" id="tabCount" type="button">Count&nbsp;18</button>
+      </div>
+      <div class="tabbody" id="paneChat" role="tabpanel" aria-labelledby="tabChat">
+        <div id="chatList"><div class="empty">No messages yet.</div></div>
+      </div>
+      <form class="chat-form" id="chatForm">
+        <label class="sr-only" for="chatInput">Chat message</label>
+        <input id="chatInput" maxlength="280" placeholder="Say something honest…" autocomplete="off">
+        <button type="submit">Send</button>
+      </form>
+      <div class="tabbody" id="paneBoard" role="tabpanel" aria-labelledby="tabBoard" hidden>
+        <ul id="boardList" style="list-style:none;margin:0;padding:0"><li class="empty">Loading leaderboard…</li></ul>
+      </div>
+      <div class="tabbody" id="paneCount" role="tabpanel" aria-labelledby="tabCount" hidden>
+        <div class="heat" id="heatGrid" aria-label="Count 18 heatmap"></div>
+        <div class="legend"><span>cold</span><span id="heatNote">high/low prediction heat</span><span>hot</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Strategy hint</h2>
+      <div class="tabbody" id="strategyBox">
+        <p class="muted" style="margin:.2rem 0 .6rem">Get a basic-strategy hint for the current hand.</p>
+        <button type="button" class="hdr-btn" id="btnStrategy" style="width:100%">Ask the table</button>
+        <p id="strategyOut" style="margin:.6rem 0 0;font-size:.86rem" aria-live="polite"></p>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<footer>
+  <span>Game truth lives on the server. This GUI renders state and sends intents — it never deals or settles.</span>
+  <span>Money is integer sats. Play sats are fake. <b>Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions.</b> Exits are never gated.</span>
+  <span>@basementjarvisu · basementjarvisunleashed@gmail.com</span>
+</footer>
+
+<div class="sr-only" aria-live="assertive" id="liveCards"></div>
+<script>
+"use strict";
+/* ============================================================
+   21 Sats — new front-end GUI (single file, no build step).
+   Live mode talks to server.py (/api/health, /api/state,
+   /api/deal, /api/action, /api/chat, /api/leaderboard,
+   /api/count18/heatmap, /api/strategy). If the server is not
+   reachable it falls back to a clearly-labelled DEMO dealer
+   running entirely in this page with fake sats. Game truth is
+   only ever invented in demo mode; in live mode the GUI never
+   settles a hand itself.
+   ============================================================ */
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+const params = new URLSearchParams(location.search);
+const TABLE_CODE = params.get("code") || "";
+
+const S = {
+  mode: "connecting",          // connecting | live | demo
+  state: null,                 // last good /api/state
+  bet: 100,
+  currency: "play",
+  sidePairs: false,
+  side213: false,
+  session: false,               // UI flag only — auth lives in HttpOnly cookies, never web storage
+  pollTimer: null,
+  busy: false,
+};
+
+/* v14+ security (CodeQL token-storage fix): auth tokens live in
+   HttpOnly cookies (hgx_session / hgx_guest), never web storage.
+   Scrub any legacy keys older builds may have written. */
+try {
+  localStorage.removeItem("hgx_guest_token");
+  localStorage.removeItem("hgx_session_token");
+  sessionStorage.removeItem("21sats_session");
+} catch (e) {}
+
+/* ---------- tiny API client ---------- */
+async function api(path, opts = {}) {
+  const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+  if (TABLE_CODE) headers["X-Table-Code"] = TABLE_CODE;
+  /* No token headers: same-origin fetch sends the HttpOnly
+     hgx_guest / hgx_session cookies automatically. */
+  const res = await fetch(path, { ...opts, headers, credentials: "same-origin" });
+  let body = null;
+  try { body = await res.json(); } catch (e) { /* non-JSON */ }
+  if (!res.ok) {
+    const msg = (body && body.error) ? body.error : ("HTTP " + res.status);
+    throw new Error(msg);
+  }
+  return body;
+}
+
+function setStatus(msg, isErr) {
+  const el = $("status");
+  el.textContent = msg;
+  el.classList.toggle("err", !!isErr);
+}
+
+function setConn(mode, text) {
+  S.mode = mode;
+  const pill = $("connPill");
+  pill.className = "pill " + (mode === "live" ? "live" : mode === "demo" ? "demo" : "down");
+  $("connText").textContent = text;
+  const banner = $("modeBanner");
+  if (mode === "demo") {
+    banner.textContent = "DEMO MODE — no server reachable. You are playing a simulated dealer with fake sats. Nothing here is real money and no bets are escrowed.";
+    banner.classList.add("show");
+  } else if (mode === "live") {
+    banner.classList.remove("show");
+  } else {
+    banner.textContent = "Connecting to table server…";
+    banner.classList.add("show");
+  }
+}
+
+/* ============================================================
+   DEMO ENGINE — local fake-sats blackjack. Only runs when the
+   real server is unreachable. Same rules family: 6 decks,
+   dealer stands on all 17, blackjack pays 3:2, insurance 2:1,
+   double on any two, split up to 4 hands, surrender first action.
+   ============================================================ */
+const Demo = (() => {
+  const RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+  const SUITS = [["♠",false],["♥",true],["♦",true],["♣",false]];
+  let shoe = [], phase = "betting", dealer = [], hands = [], active = 0;
+  let play = 21000, real = 0, message = "Demo table. Press Deal to start.", round = 0;
+  let insuranceBet = 0, insOffered = false;
+
+  function refill() {
+    shoe = [];
+    for (let d = 0; d < 6; d++)
+      for (const [s, red] of SUITS)
+        for (const r of RANKS) shoe.push({ rank: r, suit: s, red });
+    for (let i = shoe.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
+    }
+  }
+  const draw = () => { if (shoe.length < 60) refill(); return shoe.pop(); };
+  function val(cards) {
+    let t = 0, aces = 0;
+    for (const c of cards) {
+      if (c.rank === "A") { t += 11; aces++; }
+      else if (c.rank === "K" || c.rank === "Q" || c.rank === "J" || c.rank === "10") t += 10;
+      else t += parseInt(c.rank, 10);
+    }
+    while (t > 21 && aces) { t -= 10; aces--; }
+    return { total: t, soft: aces > 0 && t <= 21 };
+  }
+  const isBJ = (h) => h.cards.length === 2 && val(h.cards).total === 21;
+
+  function deal(bet, currency) {
+    if (phase !== "betting") return "A round is already in play.";
+    if (currency === "play" && play < bet) return "Not enough play sats.";
+    if (currency === "real" && real < bet) return "Not enough real sats (demo real balance is 0).";
+    if (currency === "play") play -= bet; else real -= bet;
+    round++;
+    dealer = [draw(), draw()];
+    hands = [{ cards: [draw(), draw()], bet, currency, doubled: false, stood: false, surrendered: false, result: null }];
+    active = 0; phase = "player"; insuranceBet = 0;
+    insOffered = dealer[0].rank === "A";
+    if (isBJ(hands[0])) { phase = "settle"; settle(); return null; }
+    message = "Your move.";
+    return null;
+  }
+
+  function action(a) {
+    const h = hands[active];
+    if (!h) return "No hand in play.";
+    if (a === "hit") {
+      h.cards.push(draw());
+      const v = val(h.cards);
+      if (v.total > 21) { h.busted = true; nextHand(); }
+      else if (v.total === 21) { h.stood = true; nextHand(); }
+    } else if (a === "stand") { h.stood = true; nextHand(); }
+    else if (a === "double") {
+      if (h.cards.length !== 2 || h.doubled) return "Double is only allowed on the first two cards.";
+      if (h.currency === "play") { if (play < h.bet) return "Not enough play sats."; play -= h.bet; }
+      else { if (real < h.bet) return "Not enough real sats."; real -= h.bet; }
+      h.bet *= 2; h.doubled = true; h.cards.push(draw());
+      if (val(h.cards).total > 21) h.busted = true;
+      nextHand();
+    } else if (a === "split") {
+      if (h.cards.length !== 2 || val(h.cards).total >= 21 && val(h.cards).total !== 21) return "Split needs a pair.";
+      if (val(h.cards).total !== 21 && h.cards[0].rank !== h.cards[1].rank) return "Split needs two cards of the same rank.";
+      if (hands.length >= 4) return "Maximum 4 hands.";
+      const extra = h.bet;
+      if (h.currency === "play") { if (play < extra) return "Not enough play sats."; play -= extra; }
+      else { if (real < extra) return "Not enough real sats."; real -= extra; }
+      const moved = { cards: [h.cards.pop()], bet: extra, currency: h.currency, doubled: false, stood: false, surrendered: false, result: null };
+      moved.cards.push(draw()); h.cards.push(draw());
+      hands.splice(active + 1, 0, moved);
+      if (val(moved.cards).total === 21) moved.stood = true;
+    } else if (a === "surrender") {
+      if (h.cards.length !== 2 || hands.length !== 1) return "Surrender is only allowed on the first two cards of a single hand.";
+      h.surrendered = true;
+      const refund = Math.floor(h.bet / 2);
+      if (h.currency === "play") play += refund; else real += refund;
+      phase = "settle"; settle();
+    } else if (a === "insurance" || a === "no_insurance") {
+      if (a === "insurance") {
+        const cost = Math.floor(hands[0].bet / 2);
+        if (h.currency === "play") { if (play < cost) return "Not enough play sats."; play -= cost; }
+        else { if (real < cost) return "Not enough real sats."; real -= cost; }
+        insuranceBet = cost;
+      }
+      insOffered = false; phase = "player"; nextHand();
+    } else return "Unknown action.";
+    return null;
+  }
+
+  function nextHand() {
+    while (active < hands.length && (hands[active].stood || hands[active].busted)) active++;
+    if (active >= hands.length) {
+      const up = val(dealer).total;
+      if (up === 21 && isBJ({ cards: dealer })) { phase = "settle"; settle(); return; }
+      phase = "dealer"; dealerPlay();
+    }
+  }
+
+  function dealerPlay() {
+    while (val(dealer).total < 17) dealer.push(draw());
+    phase = "settle"; settle();
+  }
+
+  function settle() {
+    const dv = val(dealer), dBJ = isBJ({ cards: dealer });
+    let net = 0;
+    for (const h of hands) {
+      const pv = val(h.cards), pBJ = isBJ(h);
+      let payout = 0, label = "";
+      if (h.surrendered) { payout = Math.floor(h.bet / 2); label = "surrendered"; }
+      else if (pBJ && !dBJ) { payout = h.bet + Math.floor(h.bet * 1.5); label = "blackjack!"; }
+      else if (pv.total > 21) { label = "bust"; }
+      else if (dBJ && !pBJ) { label = "dealer blackjack"; }
+      else if (dv.total > 21 || pv.total > dv.total) { payout = h.bet * 2; label = "win"; }
+      else if (pv.total === dv.total) { payout = h.bet; label = "push"; }
+      else { label = "lose"; }
+      if (h.currency === "play") play += payout; else real += payout;
+      net += payout - h.bet;
+      h.result = label;
+    }
+    if (insuranceBet) {
+      if (dBJ) { const back = insuranceBet * 3; if (hands[0].currency === "play") play += back; else real += back; net += back - insuranceBet; }
+      else net -= insuranceBet;
+      insuranceBet = 0;
+    }
+    message = net > 0 ? "You win " + fmt(net) + " sats." : net < 0 ? "You lose " + fmt(-net) + " sats." : "Push. Bet returned.";
+    phase = "betting";
+  }
+
+  function state() {
+    const hideHole = phase === "player" && insOffered === false && hands.length && !hands[0].stood;
+    const dv = dealer.length ? val(dealer) : null;
+    return {
+      phase: phase === "betting" ? "idle" : phase === "dealer" || phase === "settle" ? "settle" : phase,
+      demo: true,
+      dealer: dealer.map((c, i) => (hideHole && i === 1) ? { face_down: true } : c),
+      dealer_score: dealer.length ? (hideHole ? val([dealer[0]]).total : dv.total) : null,
+      hands, active, currency: hands.length ? hands[active % hands.length].currency : S.currency,
+      message,
+      balances: { play, real },
+      player: { display_name: "Demo Player", guest: true, is_turn_player: phase === "player", seated: hands.length > 0 },
+      insurance_bet: insuranceBet,
+      max_seats: 5,
+    };
+  }
+  return { deal, action, state, reset: () => { phase = "betting"; dealer = []; hands = []; message = "Demo table. Press Deal to start."; } };
+})();
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+function cardHTML(c) {
+  if (!c) return "";
+  if (c.face_down) return '<div class="card back" aria-label="face-down card"></div>';
+  const cls = c.red ? "red" : "";
+  return '<div class="card ' + cls + '"><span class="corner">' + escapeHTML(String(c.rank)) + "</span>" +
+    '<span class="pip">' + escapeHTML(String(c.suit)) + '</span><span class="corner br">' + escapeHTML(String(c.rank)) + "</span></div>";
+}
+
+function scoreBadge(total, soft) {
+  if (total == null) return "";
+  return '<span class="score">' + (soft ? "soft " : "") + Number(total) + "</span>";
+}
+
+function renderHands(st) {
+  const area = $("playerHands");
+  area.innerHTML = "";
+  const hands = st.hands || [];
+  if (!hands.length) {
+    area.innerHTML = '<div class="empty">Place your bet and press Deal.</div>';
+    return;
+  }
+  hands.forEach((h, i) => {
+    const div = document.createElement("div");
+    div.className = "hand" + (i === st.active && st.phase === "player" ? " active" : "");
+    let v = { total: 0, soft: false };
+    // demo hands carry cards; live hands may be arrays or objects — be defensive
+    const cards = Array.isArray(h) ? h : (h.cards || []);
+    if (cards.length) {
+      let t = 0, aces = 0;
+      for (const c of cards) {
+        if (c.rank === "A") { t += 11; aces++; }
+        else if (["K","Q","J","10"].includes(c.rank)) t += 10;
+        else t += parseInt(c.rank, 10) || 0;
+      }
+      while (t > 21 && aces) { t -= 10; aces--; }
+      v = { total: t, soft: aces > 0 && t <= 21 };
+    }
+    const bet = h.bet != null ? h.bet : 0;
+    const res = h.result ? '<span class="result ' + (/win|blackjack/.test(h.result) ? "win" : /lose|bust/.test(h.result) ? "lose" : "") + '">' + escapeHTML(String(h.result)) + "</span>" : "";
+    div.innerHTML = '<div class="cards">' + cards.map(cardHTML).join("") + "</div>" +
+      scoreBadge(v.total, v.soft) +
+      '<div class="handmeta"><span>' + fmt(bet) + " sats" + (st.currency === "real" ? " (real)" : " (play)") + "</span>" + res + "</div>";
+    area.appendChild(div);
+  });
+}
+
+function renderSeats(st) {
+  const rail = $("seats");
+  rail.innerHTML = "";
+  const seats = st.seats || [];
+  const max = st.max_seats || 5;
+  for (let i = 0; i < max; i++) {
+    const s = seats[i];
+    const chip = document.createElement("div");
+    const isTurn = s && st.active_seat === i && st.phase === "player";
+    chip.className = "seat" + (isTurn ? " turn" : "") + (s && s.you ? " you" : "");
+    if (s) {
+      const name = s.display_name || s.name || s.label || ("Seat " + (i + 1));
+      const betTxt = s.bet != null ? fmt(s.bet) + " sats" : "seated";
+      chip.innerHTML = "<strong>" + escapeHTML(String(name)) + "</strong><span>" + betTxt + "</span>";
+    } else {
+      chip.innerHTML = "<strong>Seat " + (i + 1) + "</strong><span>open</span>";
+    }
+    rail.appendChild(chip);
+  }
+}
+
+function escapeHTML(s) {
+  return s.replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+
+function renderBalances(st) {
+  const b = st.balances || {};
+  $("balPlay").textContent = fmt(b.play);
+  $("balReal").textContent = fmt(b.real != null ? b.real : 0);
+}
+
+function render(st) {
+  S.state = st;
+  // dealer
+  $("dealerHand").innerHTML = (st.dealer || []).map(cardHTML).join("") ||
+    '<div class="empty">No cards dealt</div>';
+  $("dealerScore").innerHTML = scoreBadge(st.dealer_score, false);
+  // hands + seats + balances
+  renderHands(st);
+  renderSeats(st);
+  renderBalances(st);
+  $("status").textContent = st.message || "";
+  // currency toggle reflects the hand being played
+  const cur = st.currency || S.currency;
+  $("curPlay").classList.toggle("on", cur !== "real");
+  $("curReal").classList.toggle("on", cur === "real");
+  // controls
+  const yourTurn = !!(st.player && st.player.is_turn_player) && st.phase === "player";
+  const betting = st.phase === "idle" || st.phase === "betting" || !st.hands || !st.hands.length;
+  $("btnDeal").disabled = S.busy || !betting;
+  for (const [id, act] of [["btnHit","hit"],["btnStand","stand"],["btnDouble","double"],["btnSplit","split"],["btnSurrender","surrender"]]) {
+    $(id).disabled = S.busy || !yourTurn;
+  }
+  const insTurn = st.phase === "insurance" && st.player && st.player.is_turn_player;
+  $("insPanel").classList.toggle("show", !!insTurn);
+  $("btnInsYes").disabled = $("btnInsNo").disabled = S.busy || !insTurn;
+  // strategy hint only meaningful with a hand on table
+  $("btnStrategy").disabled = !(st.hands && st.hands.length && st.dealer && st.dealer.length);
+}
+
+function setBusy(b) {
+  S.busy = b;
+  $("spinner").classList.toggle("show", b);
+  if (S.state) render(S.state);
+}
+
+/* ============================================================
+   ACTIONS (intents out; never settle locally in live mode)
+   ============================================================ */
+async function doDeal(e) {
+  if (e) e.preventDefault();
+  if (S.busy) return;
+  const bet = Math.max(1, Math.floor(Number($("betInput").value) || S.bet));
+  setBusy(true);
+  try {
+    if (S.mode === "demo") {
+      const err = Demo.deal(bet, S.currency);
+      if (err) throw new Error(err);
+      setStatus("Dealt " + fmt(bet) + " sats (demo).");
+    } else {
+      await api("/api/deal", { method: "POST", body: JSON.stringify({
+        bet, currency: S.currency, side_pairs: S.sidePairs, side_21_3: S.side213 }) });
+      setStatus("Bet escrowed, cards dealt.");
+    }
+    await pollState();
+  } catch (err) { setStatus("Deal failed: " + err.message, true); }
+  setBusy(false);
+}
+
+async function doAction(a) {
+  if (S.busy) return;
+  setBusy(true);
+  try {
+    if (S.mode === "demo") {
+      const err = Demo.action(a);
+      if (err) throw new Error(err);
+    } else {
+      await api("/api/action", { method: "POST", body: JSON.stringify({ action: a }) });
+    }
+    await pollState();
+  } catch (err) { setStatus("Action failed: " + err.message, true); }
+  setBusy(false);
+}
+
+/* ============================================================
+   SIDEBAR: chat, leaderboard, count18 heat map, strategy hint
+   ============================================================ */
+const FAKE_CHAT = [
+  { player: "satoshi_fan", text: "gl everyone" },
+  { player: "ln_dealer", text: "shoe shuffled, good luck" },
+  { player: "hodler_21", text: "that double was clean" },
+];
+const FAKE_BOARD = [
+  { player: "satoshi_fan", hands: 132, net: 4210, wins: 61 },
+  { player: "hodler_21", hands: 98, net: 1875, wins: 47 },
+  { player: "blockcake", hands: 77, net: -933, wins: 30 },
+];
+
+function switchTab(name) {
+  const map = { chat: ["tabChat", "paneChat"], board: ["tabBoard", "paneBoard"], count: ["tabCount", "paneCount"] };
+  for (const [key, [tabId, paneId]] of Object.entries(map)) {
+    const on = key === name;
+    $(tabId).classList.toggle("active", on);
+    $(tabId).setAttribute("aria-selected", String(on));
+    $(paneId).hidden = !on;
+  }
+  if (name === "chat") loadChat();
+  if (name === "board") loadBoard();
+  if (name === "count") loadHeat();
+}
+
+async function loadChat() {
+  const box = $("chatList");
+  try {
+    const data = S.mode === "demo" ? FAKE_CHAT : await api("/api/chat");
+    const rows = Array.isArray(data) ? data : (data && data.messages) || [];
+    box.innerHTML = rows.slice(-50).map((m) => {
+      const who = m.player || m.name || m.author || m.pubkey || "anon";
+      return '<div class="msg"><span class="who">' + escapeHTML(String(who)) + '</span>' + escapeHTML(String(m.text || "")) + "</div>";
+    }).join("") || '<div class="msg">No messages yet.</div>';
+    box.scrollTop = box.scrollHeight;
+  } catch (e) { box.innerHTML = '<div class="msg">Chat unavailable: ' + escapeHTML(e.message) + "</div>"; }
+}
+
+async function sendChat(e) {
+  e.preventDefault();
+  const input = $("chatInput");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  try {
+    if (S.mode === "demo") { FAKE_CHAT.push({ player: "you", text }); }
+    else await api("/api/chat", { method: "POST", body: JSON.stringify({ text }) });
+    loadChat();
+  } catch (err) { setStatus("Chat failed: " + err.message, true); }
+}
+
+async function loadBoard() {
+  try {
+    const data = S.mode === "demo" ? FAKE_BOARD : await api("/api/leaderboard");
+    const rows = Array.isArray(data) ? data : (data && (data.board || data.players || data.rows)) || [];
+    $("boardList").innerHTML = rows.slice(0, 25).map((r, i) => {
+      const name = r.player || r.name || r.display_name || r.label || ("player " + (i + 1));
+      return "<li><span>" + (i + 1) + ". " + escapeHTML(String(name)) + "</span><span>" +
+        fmt(r.net != null ? r.net : 0) + " sats · " + (r.wins != null ? r.wins + "W" : "") + "</span></li>";
+    }).join("") || "<li>No standings yet.</li>";
+  } catch (e) { $("boardList").innerHTML = "<li>Leaderboard unavailable: " + escapeHTML(e.message) + "</li>"; }
+}
+
+async function loadHeat() {
+  try {
+    const data = S.mode === "demo"
+      ? Array.from({ length: 52 }, () => Math.floor(Math.random() * 9) - 4)
+      : await api("/api/count18/heatmap");
+    const box = $("heatGrid");
+    let cells = [];
+    if (Array.isArray(data)) cells = data.map((v) => Number(typeof v === "number" ? v : (v.count != null ? v.count : 0)) || 0);
+    else if (data && Array.isArray(data.heatmap)) cells = data.heatmap.map((v) => Number(typeof v === "number" ? v : (v.count != null ? v.count : 0)) || 0);
+    if (!cells.length) { box.innerHTML = "Heat map empty or shape not recognised."; return; }
+    const max = Math.max(1, ...cells.map(Math.abs));
+    box.innerHTML = cells.map((v, i) => {
+      const t = Math.min(1, Math.abs(v) / max);
+      const bg = v >= 0 ? "rgba(232,179,60," + (0.15 + 0.85 * t) + ")" : "rgba(226,93,93," + (0.15 + 0.85 * t) + ")";
+      return '<div class="heatcell" style="background:' + bg + '" title="cell ' + (i + 1) + ": " + v + '"></div>';
+    }).join("");
+  } catch (e) { $("heatGrid").textContent = "Heat map unavailable: " + e.message; }
+}
+
+async function hint() {
+  const st = S.state;
+  if (!st || !st.hands || !st.hands.length) return;
+  const cards = Array.isArray(st.hands[0]) ? st.hands[0] : (st.hands[0].cards || []);
+  if (!cards.length) return;
+  const mine = cards.map((c) => c.rank).join(",");
+  const up = st.dealer && st.dealer[0] && !st.dealer[0].face_down ? st.dealer[0].rank : "<?>";
+  try {
+    let data;
+    if (S.mode === "demo") {
+      data = { hint: "basic strategy (demo approximation): " + (up === "A" ? "consider hitting soft totals" : "follow the book — dealer shows " + up), source: "demo" };
+    } else {
+      data = await api("/api/strategy?cards=" + encodeURIComponent(mine) + "&dealer=" + encodeURIComponent(up === "<?>" ? "10" : up));
+    }
+    $("strategyOut").textContent = typeof data === "string" ? data : JSON.stringify(data, null, 1);
+    switchTab("hint");
+  } catch (e) { $("strategyOut").textContent = "Strategy unavailable: " + e.message; }
+}
+
+/* ============================================================
+   IDENTITY: guest + Nostr (NIP-07). Keys never touch this page.
+   ============================================================ */
+async function guestLogin() {
+  try {
+    if (S.mode === "demo") { setStatus("Demo mode: playing as Demo Player."); return; }
+    const out = await api("/api/guest", { method: "POST", body: "{}" });
+    /* Server sets the HttpOnly hgx_guest cookie; we never keep the token. */
+    setStatus("Guest identity registered" + (out && out.player ? " as " + out.player : "") + ".");
+    await pollState();
+  } catch (e) { setStatus("Guest login failed: " + e.message, true); }
+}
+
+async function nostrLogin() {
+  if (!window.nostr) { setStatus("No NIP-07 extension found. Install one, or use Guest.", true); return; }
+  try {
+    const ch = await api("/api/nostr/challenge");
+    const challenge = ch.challenge || ch.content || ch;
+    const event = await window.nostr.signEvent({
+      kind: 22242, content: String(challenge),
+      tags: [["challenge", String(challenge)]], created_at: Math.floor(Date.now() / 1000),
+    });
+    const out = await api("/api/nostr/login", { method: "POST", body: JSON.stringify({ event }) });
+    if (out) {
+      /* Server sets the HttpOnly hgx_session cookie; we never keep the token. */
+      S.session = true;
+      setStatus("Logged in as " + (out.npub ? out.npub.slice(0, 14) + "…" : "Nostr player") + ".");
+    }
+    await pollState();
+  } catch (e) { setStatus("Nostr login failed: " + e.message, true); }
+}
+
+async function logout() {
+  try { if (S.mode === "live" && S.session) await api("/api/nostr/logout", { method: "POST", body: "{}" }); } catch (e) {}
+  S.session = false;  /* server cleared the HttpOnly cookie */
+  setStatus("Logged out.");
+}
+
+/* ============================================================
+   HEALTH + POLLING
+   ============================================================ */
+async function health() {
+  try {
+    const h = await api("/api/health");
+    /* Only way real sats run: dealer Bitcoin node (Core RPC verified)
+       + LND (direct REST verified) locally. Until health proves it,
+       the Real sats toggle stays disabled — no exceptions. */
+    const realAllowed = !!(h.dealer_node && h.dealer_node.real_sats_allowed);
+    $("curReal").disabled = !realAllowed;
+    $("curReal").title = realAllowed ? "Real sats: dealer node + LND verified"
+      : "Real sats gated: dealer must run a Bitcoin node + LND locally (absolutely no exceptions)";
+    if (!realAllowed && S.currency === "real") S.currency = "play";
+    setConn("live", "LIVE v" + (h.version || "?"));
+    $("verText").textContent = "v" + (h.version || "?"); $("verPill").hidden = false;
+    return true;
+  } catch (e) {
+    setConn("demo", "DEMO (offline)");
+    return false;
+  }
+}
+
+async function pollState() {
+  try {
+    if (S.mode === "demo") { render(Demo.state()); return; }
+    const st = await api("/api/state");
+    render(st);
+  } catch (e) {
+    // keep last good state; only surface the error once per failure burst
+    if (!pollState.warned) { setStatus("State poll failed: " + e.message + " — showing last known state.", true); pollState.warned = true; }
+  }
+}
+
+function startPolling() {
+  if (S.pollTimer) clearInterval(S.pollTimer);
+  S.pollTimer = setInterval(() => {
+    if (document.hidden) return;
+    pollState();
+    const tab = document.querySelector(".tab.active");
+    if (tab && S.mode === "live") {
+      const name = tab.id.replace("tab-", "");
+      if (name === "chat") loadChat();
+      if (name === "count") loadHeat();
+    }
+  }, 2000);
+}
+
+/* ============================================================
+   WIRING + BOOT
+   ============================================================ */
+function wire() {
+  $("btnDeal").addEventListener("click", doDeal);
+  document.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
+    S.bet = Number(b.dataset.bet);
+    $("betInput").value = S.bet;
+    document.querySelectorAll(".chip").forEach((x) => x.classList.toggle("sel", x === b));
+  }));
+  $("betInput").addEventListener("input", () => { S.bet = Math.max(1, Math.floor(Number($("betInput").value) || 0)); });
+  $("curPlay").addEventListener("click", () => { S.currency = "play"; });
+  $("curReal").addEventListener("click", () => { if (!$("curReal").disabled) S.currency = "real"; });
+  $("sidePairs").addEventListener("click", () => { S.sidePairs = !S.sidePairs; $("sidePairs").setAttribute("aria-pressed", String(S.sidePairs)); });
+  $("side213").addEventListener("click", () => { S.side213 = !S.side213; $("side213").setAttribute("aria-pressed", String(S.side213)); });
+  $("btnHit").addEventListener("click", () => doAction("hit"));
+  $("btnStand").addEventListener("click", () => doAction("stand"));
+  $("btnDouble").addEventListener("click", () => doAction("double"));
+  $("btnSplit").addEventListener("click", () => doAction("split"));
+  $("btnSurrender").addEventListener("click", () => doAction("surrender"));
+  $("btnInsYes").addEventListener("click", () => doAction("insurance"));
+  $("btnInsNo").addEventListener("click", () => doAction("no_insurance"));
+  $("btnStrategy").addEventListener("click", hint);
+  $("authGuest").addEventListener("click", guestLogin);
+  $("authNostr").addEventListener("click", nostrLogin);
+  $("btnLogout").addEventListener("click", logout);
+  $("connPill").addEventListener("click", async () => { if (await health()) { await pollState(); setStatus("Reconnected to live table."); } });
+  document.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+  $("chatForm").addEventListener("submit", sendChat);
+  document.addEventListener("keydown", (e) => {
+    if (e.target.matches("input,textarea")) return;
+    const map = { h: "btnHit", s: "btnStand", d: "btnDouble", p: "btnSplit" };
+    if (map[e.key.toLowerCase()] && !$(map[e.key.toLowerCase()]).disabled) $(map[e.key.toLowerCase()]).click();
+  });
+}
+
+(async function boot() {
+  wire();
+  const live = await health();
+  if (!live) setStatus("Server unreachable — running the built-in DEMO dealer with fake sats. Click the status pill to retry.");
+  else setStatus("Connected to live table.");
+  await pollState();
+  startPolling();
+})();
+</script>
+</body>
+</html>

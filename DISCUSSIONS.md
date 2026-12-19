@@ -188,3 +188,21 @@ Clear-text storage / TLS / response splitting / cookie fixed in code.
 Real sats enforcement: the only way real sats run is dealer Bitcoin
 node (Core RPC verified) + LND (direct REST verified) locally. No
 bypass, no cashier-only, no public-tip, no mock. Play sats fake.
+
+
+## Seed post — Announcements: "New /gui table surface (local frontend build)"
+
+The local frontend build from the operator laptop is now in the repo:
+`gui.html`, served at `/gui` (alias `/gui.html`). Single file, no build
+step, same `/api/*` contract and HttpOnly-cookie auth as `/blackjack` —
+which is unchanged. Offline it falls back to a clearly-labelled DEMO
+dealer with fake sats.
+
+Real sats law is unchanged and enforced in the GUI too: the Real sats
+toggle stays disabled until `/api/health` proves the dealer node gate.
+Only way real sats run: dealer runs a Bitcoin node (Core RPC verified)
++ LND (direct REST verified) locally. Absolutely no exceptions.
+Play sats are fake; exits are never gated.
+
+Fork it, fix a surface, open a PR. @basementjarvisu ·
+basementjarvisunleashed@gmail.com

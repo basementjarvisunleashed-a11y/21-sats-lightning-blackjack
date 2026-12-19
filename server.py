@@ -240,6 +240,8 @@ STATIC_INDEX = Path(os.environ.get("STATIC_INDEX")
                     or _static_default("index.html"))
 STATIC_LOBBY = Path(os.environ.get("STATIC_LOBBY")
                     or _static_default("lobby.html"))
+STATIC_GUI = Path(os.environ.get("STATIC_GUI")
+                  or _static_default("gui.html"))
 # v9 LOBBY: play via a website that shows every hosted game, public and
 # private. Any table can run a registry; tables heartbeat-announce to
 # registries (REGISTRY_URLS) and every registry serves /lobby. Listing
@@ -9974,6 +9976,17 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(result)
                 elif path in ("/blackjack", "/table", "/index.html"):
                     body = STATIC_INDEX.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+
+                elif path in ("/gui", "/gui.html"):
+                    # v14 GUI-100 era: additive alternative table surface.
+                    # Same HttpOnly-cookie auth, same /api/* contract as
+                    # /blackjack; does not replace the arcade index.html.
+                    body = STATIC_GUI.read_bytes()
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Content-Length", str(len(body)))

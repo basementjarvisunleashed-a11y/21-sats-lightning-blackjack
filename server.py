@@ -65,15 +65,15 @@ ALLOW_PRIVATE_FETCH = os.environ.get("ALLOW_PRIVATE_FETCH", "0") == "1"
 
 def _assert_public_url(url):
     u = urlparse(url)
-    if u.scheme not in ("http", "https") or not u.hostname or u.username or u.password:
-        raise ValueError("URL not allowed")
+    if u.scheme != "https" or not u.hostname or u.username or u.password:
+        raise ValueError("public fetch must use https:// (TLS verified)")
     host = u.hostname
     if host.endswith(".onion"):
         raise ValueError("onion fetch requires Tor proxy; refused direct")
     if ALLOW_PRIVATE_FETCH:
         return url
     try:
-        infos = socket.getaddrinfo(host, u.port or (443 if u.scheme=="https" else 80), proto=socket.IPPROTO_TCP)
+        infos = socket.getaddrinfo(host, u.port or 443, proto=socket.IPPROTO_TCP)
     except Exception:
         raise ValueError("host does not resolve") from None
     for info in infos:
@@ -106,6 +106,79 @@ def _safe_urlopen(url_or_req, timeout=10, **kw):
     # codeql[py/full-ssrf]
     return urllib.request.urlopen(url_or_req, timeout=timeout, **kw)  # noqa: S310 lgtm[py/full-ssrf]
 
+def _is_local_host(host):
+    if not host:
+        return False
+    host = host.strip().lower().strip("[]")
+    if host in ("localhost", "host.docker.internal") or \
+            host.endswith(".local") or host.endswith(".internal"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_loopback or ip.is_private or ip.is_link_local
+    except ValueError:
+        return False
+
+def _require_secure_endpoint(url, what="endpoint"):
+    """Credentials/bearer material only over verified TLS, except an
+    operator-local endpoint (loopback/private/Docker-internal) where
+    plain HTTP never leaves the dealer's own machine/LAN segment.
+    Public plain-HTTP is refused (CodeQL insecure-protocol/TLS)."""
+    u = urlparse(url or "")
+    if u.username or u.password:
+        raise ValueError(f"{what} URL must not embed credentials")
+    if u.scheme == "https" and u.hostname:
+        return url
+    if u.scheme == "http" and _is_local_host(u.hostname or ""):
+        return url
+    raise ValueError(f"{what} must use https:// (http only for local endpoints)")
+
+# --- encryption at rest for bearer material (Cashu proofs/tokens) ---
+# Authenticated encryption from stdlib primitives: HMAC-SHA256 in
+# counter mode (encrypt) + encrypt-then-MAC, independent subkeys,
+# random 128-bit nonce per value. Key: AT_REST_ENCRYPTION_KEY env
+# (>=32 chars, operator secret store). Real (non-mock) Cashu fails
+# closed without it; mock mode uses an ephemeral process key.
+_AT_REST_EPHEMERAL = secrets.token_bytes(32)
+def _at_rest_key():
+    raw = os.environ.get("AT_REST_ENCRYPTION_KEY", "")
+    if raw:
+        if len(raw) < 32:
+            raise ValueError("AT_REST_ENCRYPTION_KEY must be at least 32 characters")
+        return hashlib.sha256(b"21sats-at-rest-v1|" + raw.encode()).digest()
+    return None
+def _require_at_rest_key():
+    if _at_rest_key() is None and not globals().get("CASHU_MOCK"):
+        raise ValueError("AT_REST_ENCRYPTION_KEY is required before real Cashu "
+                         "bearer material is stored (fail closed)")
+def _at_rest_crypt(data, nonce, key):
+    enc_key = hmac.new(key, b"enc", hashlib.sha256).digest()
+    out = bytearray()
+    counter = 0
+    while len(out) < len(data):
+        out += hmac.new(enc_key, nonce + counter.to_bytes(4, "big"),
+                        hashlib.sha256).digest()
+        counter += 1
+    return bytes(a ^ b for a, b in zip(data, out))
+def encrypt_at_rest(text):
+    key = _at_rest_key() or _AT_REST_EPHEMERAL
+    nonce = secrets.token_bytes(16)
+    ct = _at_rest_crypt(text.encode(), nonce, key)
+    mac_key = hmac.new(key, b"mac", hashlib.sha256).digest()
+    tag = hmac.new(mac_key, nonce + ct, hashlib.sha256).digest()
+    return "enc:v1:" + base64.urlsafe_b64encode(nonce + tag + ct).decode()
+def decrypt_at_rest(value):
+    if not value or not str(value).startswith("enc:v1:"):
+        return value  # legacy plaintext row, migrated on next write
+    key = _at_rest_key() or _AT_REST_EPHEMERAL
+    raw = base64.urlsafe_b64decode(str(value)[7:].encode())
+    nonce, tag, ct = raw[:16], raw[16:48], raw[48:]
+    mac_key = hmac.new(key, b"mac", hashlib.sha256).digest()
+    if not hmac.compare_digest(
+            tag, hmac.new(mac_key, nonce + ct, hashlib.sha256).digest()):
+        raise ValueError("stored bearer material failed authentication")
+    return _at_rest_crypt(ct, nonce, key).decode()
+
 PORT = int(os.environ.get("PORT", "2121"))
 BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")
 # Optional shared secret for private online games. When set, every API
@@ -120,10 +193,12 @@ TABLE_ACCESS_MODE = os.environ.get("TABLE_ACCESS_MODE", "anyone").strip().lower(
 if TABLE_ACCESS_MODE not in ("anyone", "invite"):
     TABLE_ACCESS_MODE = "anyone"
 DEALER_TOKEN = os.environ.get("DEALER_TOKEN", "")
-# v8 dealer sovereignty: the dealer runs Bitcoin Core + LND locally.
-# Real sats require the node check to pass (own tip source + LND/cashier
-# answering) unless REQUIRE_DEALER_NODE=0. Mock mode always passes.
-REQUIRE_DEALER_NODE = os.environ.get("REQUIRE_DEALER_NODE", "1") == "1"
+# Dealer sovereignty, enforced: the ONLY way real sats run is the
+# dealer running a Bitcoin node (Core RPC verified) + LND (direct
+# REST verified) locally. No escape hatch: REQUIRE_DEALER_NODE is
+# retained only as a reported constant and cannot disable the gate.
+# Mock mode is simulated sats for tests, never real sats.
+REQUIRE_DEALER_NODE = True
 # Optional direct LND REST check (getinfo). Macaroon is server-side only,
 # never exposed in any response.
 LND_REST_URL = os.environ.get("LND_REST_URL", "").rstrip("/")
@@ -132,6 +207,14 @@ LND_MACAROON_HEX = os.environ.get("LND_MACAROON_HEX", "")
 # cert file (tls.cert from the LND data dir). TLS is always verified;
 # there is no unverified fallback (CodeQL TLS alert, 2026-12-19).
 LND_TLS_CERT = os.environ.get("LND_TLS_CERT", "")
+# Optional direct Bitcoin Core RPC audit (getblockchaininfo). When set,
+# the Core leg must pass RPC verification (main chain, not IBD,
+# blocks==headers, tip hash matches) - a local tip URL alone is only
+# labelled a local tip source, never claimed as verified Core.
+BITCOIN_RPC_URL = os.environ.get("BITCOIN_RPC_URL", "").rstrip("/")
+BITCOIN_RPC_USER = os.environ.get("BITCOIN_RPC_USER", "")
+BITCOIN_RPC_PASSWORD = os.environ.get("BITCOIN_RPC_PASSWORD", "")
+BITCOIN_RPC_COOKIE_FILE = os.environ.get("BITCOIN_RPC_COOKIE_FILE", "")
 # Nostr: comma-separated relay URLs (ws:// or wss://). When set, settled
 # hands are published as kind-1 notes from the table's own keypair.
 NOSTR_RELAYS = [r.strip() for r in os.environ.get("NOSTR_RELAYS", "").split(",") if r.strip()]
@@ -1424,7 +1507,7 @@ def public_state(c, player=GUEST):
                          "access": "per-game anyone / invite-only; proof "
                                    "always public",
                          "dealer_node": "dealer runs Bitcoin Core + LND "
-                                        "locally; real sats gated on it",
+                                        "locally; only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions on it",
                          "fedi": "found a 4-guardian federation in-game; "
                                  "transcript hash-chained",
                          "lobby": "lobby-first: games list at /, hosted "
@@ -3547,20 +3630,6 @@ def redeem_invite(c, code, player=GUEST):
 
 
 # ---- dealer runs Bitcoin Core + LND locally -------------------------------
-def _is_local_host(host):
-    if not host:
-        return False
-    host = host.strip().lower().strip("[]")
-    if host in ("localhost", "host.docker.internal") or \
-            host.endswith(".local") or host.endswith(".internal"):
-        return True
-    try:
-        ip = ipaddress.ip_address(host)
-        return ip.is_loopback or ip.is_private or ip.is_link_local
-    except ValueError:
-        return False
-
-
 def _is_local_url(url):
     if not url:
         return False
@@ -3583,10 +3652,17 @@ def _lnd_direct_check():
     if _LND_CACHE["key"] == key and now - _LND_CACHE["at"] < 15:
         return _LND_CACHE["value"]
     result = {"configured": True, "url_local": _is_local_url(LND_REST_URL),
+              "url_https": urlparse(LND_REST_URL).scheme == "https",
+              "macaroon_configured": bool(LND_MACAROON_HEX),
+              "tls_cert_pinned": bool(LND_TLS_CERT),
               "reachable": False, "synced_to_chain": False,
               "synced_to_graph": False, "block_height": None,
               "alias": None, "version": None, "error": None}
     try:
+        _require_secure_endpoint(LND_REST_URL, "LND REST")
+        if urlparse(LND_REST_URL).scheme != "https":
+            raise ValueError("LND REST must use https:// with verified TLS "
+                             "(pin tls.cert via LND_TLS_CERT)")
         headers = {"Content-Type": "application/json"}
         if LND_MACAROON_HEX:
             headers["Grpc-Metadata-macaroon"] = LND_MACAROON_HEX
@@ -3612,6 +3688,60 @@ def _lnd_direct_check():
 
 
 _NODE_CACHE = {"at": 0.0, "key": None, "value": None}
+_CORE_CACHE = {"at": 0.0, "key": None, "value": None}
+
+def _core_rpc_check(tip):
+    """Direct Bitcoin Core RPC getblockchaininfo audit. None when not
+    configured. Credentials via env/cookie file, secure endpoint only,
+    never logged or returned."""
+    if not BITCOIN_RPC_URL:
+        return None
+    key = (BITCOIN_RPC_URL, bool(BITCOIN_RPC_USER),
+           bool(BITCOIN_RPC_COOKIE_FILE))
+    now = time.time()
+    if _CORE_CACHE["key"] == key and now - _CORE_CACHE["at"] < 15:
+        return _CORE_CACHE["value"]
+    result = {"configured": True, "url_local": _is_local_url(BITCOIN_RPC_URL),
+              "reachable": False, "chain": None, "blocks": None,
+              "headers": None, "initial_block_download": None,
+              "best_block_hash": None, "verified": False, "error": None}
+    try:
+        _require_secure_endpoint(BITCOIN_RPC_URL, "Bitcoin Core RPC")
+        user, password = BITCOIN_RPC_USER, BITCOIN_RPC_PASSWORD
+        if BITCOIN_RPC_COOKIE_FILE:
+            user, _, password = Path(
+                BITCOIN_RPC_COOKIE_FILE).read_text().strip().partition(":")
+        if not user or not password:
+            raise ValueError("Core RPC credentials not configured "
+                             "(BITCOIN_RPC_USER/PASSWORD or COOKIE_FILE)")
+        body = json.dumps({"jsonrpc": "1.0", "id": "21sats",
+                           "method": "getblockchaininfo",
+                           "params": []}).encode()
+        auth = base64.b64encode(f"{user}:{password}".encode()).decode()
+        req = urllib.request.Request(
+            BITCOIN_RPC_URL, data=body, method="POST",
+            headers={"Content-Type": "application/json",
+                     "Authorization": f"Basic {auth}"})
+        ctx = ssl.create_default_context() \
+            if urlparse(BITCOIN_RPC_URL).scheme == "https" else None
+        with urllib.request.urlopen(req, timeout=5, context=ctx) as r:
+            info = json.loads(r.read().decode() or "{}").get("result") or {}
+        result.update(reachable=True, chain=info.get("chain"),
+                      blocks=info.get("blocks"), headers=info.get("headers"),
+                      initial_block_download=bool(
+                          info.get("initialblockdownload")),
+                      best_block_hash=info.get("bestblockhash"))
+        result["verified"] = bool(
+            result["url_local"] and result["chain"] == "main"
+            and not result["initial_block_download"]
+            and isinstance(result["blocks"], int)
+            and result["blocks"] == result["headers"]
+            and (not tip.get("hash")
+                 or tip["hash"] == result["best_block_hash"]))
+    except Exception as e:
+        result["error"] = str(e)[:200]
+    _CORE_CACHE.update(at=now, key=key, value=result)
+    return result
 
 
 def dealer_node_check(cashier=None, detail=False):
@@ -3632,21 +3762,33 @@ def dealer_node_check(cashier=None, detail=False):
         return _NODE_CACHE["value"]
     tip = fetch_block_tip()
     tip_local = _is_local_url(BLOCK_TIP_URL)
-    core_pass = tip["height"] is not None and tip_local
+    # Env-override tip is a test pin, never live Core evidence.
+    core_rpc = _core_rpc_check(tip)
+    # Only direct Core RPC verification passes. A local tip source,
+    # public mempool, or env-override pin is evidence for display,
+    # never a real-sats pass.
+    core_pass = bool(core_rpc is not None and core_rpc["verified"])
     cashier = cashier if cashier is not None else cashier_status()
     direct = _lnd_direct_check()
     if MOCK_LNBITS:
-        lnd_pass, lnd_via = True, "mock (tests only)"
+        lnd_pass, lnd_via = False, "mock simulated sats (tests only, never real)"
     elif direct is not None:
-        lnd_pass = bool(direct["reachable"] and direct["synced_to_chain"])
+        # Dealer-local claim requires local + https + macaroon-proven
+        # operator control + chain sync; height must not lag Core tip
+        # by more than 6 blocks when both heights are known.
+        height_ok = (tip["height"] is None
+                     or direct["block_height"] is None
+                     or abs(tip["height"] - direct["block_height"]) <= 6)
+        lnd_pass = bool(direct["reachable"] and direct["synced_to_chain"]
+                        and direct["url_local"] and direct["url_https"]
+                        and direct["macaroon_configured"] and height_ok)
         lnd_via = "direct LND REST getinfo"
     else:
-        lnd_pass = bool(cashier.get("configured") and
-                        not cashier.get("real_table_locked"))
-        lnd_via = "LNbits cashier on the dealer's LND"
+        # LNbits cashier answering is not LND verification.
+        lnd_pass = False
+        lnd_via = "direct LND REST not configured (cashier alone never passes)"
     node_pass = bool(core_pass and lnd_pass)
-    real_allowed = bool(ALLOW_REAL_SATS and
-                        (MOCK_LNBITS or not REQUIRE_DEALER_NODE or node_pass))
+    real_allowed = bool(ALLOW_REAL_SATS and node_pass and not MOCK_LNBITS)
     checks = [
         {"name": "Bitcoin Core (local tip source)",
          "pass": bool(core_pass),
@@ -3665,8 +3807,9 @@ def dealer_node_check(cashier=None, detail=False):
         {"name": "Real-sats gate",
          "pass": real_allowed,
          "detail": ("real sats enabled" if real_allowed else
-                    "real sats locked until the dealer node check passes "
-                    "(or REQUIRE_DEALER_NODE=0)")},
+                    "real sats locked: only way is dealer Bitcoin node "
+                    "(Core RPC verified) + LND (direct REST verified) "
+                    "running locally - no bypass")},
     ]
     result = {
         "dealer_runs_core_and_lnd_locally": node_pass,
@@ -3677,14 +3820,23 @@ def dealer_node_check(cashier=None, detail=False):
                         "BLOCK_TIP_URL at your own mempool/Core."),
         "core": {"pass": bool(core_pass), "tip_height": tip["height"],
                  "tip_hash": tip["hash"], "tip_source": tip["source"],
-                 "tip_source_local": tip_local},
+                 "tip_source_local": tip_local,
+                 "rpc_configured": core_rpc is not None,
+                 "rpc_verified": bool(core_rpc and core_rpc["verified"]),
+                 "evidence": ("direct Core RPC getblockchaininfo"
+                              if core_rpc is not None else
+                              "local tip source only - Core RPC not "
+                              "configured, not claimed as verified Core")},
         "lnd": {"pass": bool(lnd_pass), "via": lnd_via,
                 "direct_configured": direct is not None,
                 "cashier_configured": bool(cashier.get("configured")),
                 "cashier_answering": bool(
                     cashier.get("configured") and
                     not cashier.get("real_table_locked"))},
-        "require_dealer_node": REQUIRE_DEALER_NODE,
+        "require_dealer_node": True,
+        "only_way_real_sats": "run Bitcoin node (Core RPC verified) + "
+                              "LND (direct REST verified) locally",
+        "mock_simulated_sats": bool(MOCK_LNBITS),
         "real_sats_allowed": real_allowed,
         "checks": checks,
         "best_practice": [
@@ -3700,6 +3852,8 @@ def dealer_node_check(cashier=None, detail=False):
     }
     if detail and direct is not None:
         result["lnd"]["direct"] = direct
+    if detail and core_rpc is not None:
+        result["core"]["rpc"] = core_rpc
     if not detail:
         _NODE_CACHE.update(at=now, key=key, value=result)
     return result
@@ -3759,7 +3913,7 @@ def require_real_sats():
         raise ValueError("real-sats table is disabled by the operator "
                          "(ALLOW_REAL_SATS=0)")
     if MOCK_LNBITS:
-        return
+        return  # simulated sats only; no real money can move in mock
     check = dealer_node_check()
     if not check["real_sats_allowed"]:
         failing = [ch["name"] for ch in check["checks"] if not ch["pass"]]
@@ -4859,6 +5013,7 @@ def announce_once():
     results = {}
     for base in REGISTRY_URLS:
         try:
+            _require_secure_endpoint(base, "registry")
             req = urllib.request.Request(
                 _registry_endpoint(base),
                 data=json.dumps(body).encode(), method="POST",
@@ -4938,6 +5093,7 @@ MOCK = MockLnbits() if MOCK_LNBITS else None
 
 
 def lnbits_request(method, path, key, body=None):
+    _require_secure_endpoint(LNBITS_URL, "LNbits cashier")
     req = urllib.request.Request(
         LNBITS_URL + path,
         method=method,
@@ -5287,8 +5443,12 @@ def _http_json(method, url, body=None, headers=None, timeout=20):
         url, method=method,
         data=json.dumps(body).encode() if body is not None else None,
         headers={"Content-Type": "application/json", **(headers or {})})
+    _require_secure_endpoint(url, "outbound JSON endpoint")
     try:
-        with _safe_urlopen(req, timeout=timeout) as resp:
+        opener = (urllib.request.urlopen
+                  if _is_local_host(urlparse(url).hostname or "")
+                  else _safe_urlopen)
+        with opener(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode() or "{}")
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors="replace")[:300]
@@ -5556,6 +5716,7 @@ def cashu_deposit(c, token, player=GUEST):
     if not (CASHU_MINT_URL or CASHU_MOCK):
         raise ValueError("Cashu rail is disabled (set CASHU_MINT_URL)")
     require_real_sats()
+    _require_at_rest_key()
     parsed = cashu_parse_token(token)
     if parsed["mint"] not in _cashu_accepted_mints():
         raise ValueError(f"mint not accepted at this table: {parsed['mint']}")
@@ -5645,7 +5806,7 @@ def cashu_deposit(c, token, player=GUEST):
         c.execute("INSERT INTO cashu_change (ts, mint, amount, proofs_json, token_hash)"
                   " VALUES (?,?,?,?,?)",
                   (int(time.time()), parsed["mint"], change_total,
-                   json.dumps(change_proofs), token_hash))
+                   encrypt_at_rest(json.dumps(change_proofs)), token_hash))
     credited = amount + change_total
     adjust(c, "real", credited, "Cashu deposit (melted)", token_hash[:16], player=player)
     c.execute("UPDATE cashu_deposits SET status='credited', credited_amount=?"
@@ -5660,6 +5821,7 @@ def cashu_withdraw(c, amount, player=GUEST):
         raise ValueError("Cashu rail is disabled (set CASHU_MINT_URL)")
     if not ALLOW_REAL_SATS:
         raise ValueError("real-sats table is disabled by the operator (ALLOW_REAL_SATS=0)")
+    _require_at_rest_key()
     if not isinstance(amount, int) or isinstance(amount, bool) \
             or amount < MIN_BET or amount > MAX_WITHDRAW:
         raise ValueError(f"Cashu withdrawal must be {MIN_BET} to {MAX_WITHDRAW} sats")
@@ -5711,7 +5873,7 @@ def cashu_withdraw(c, amount, player=GUEST):
         c.commit()
         raise ValueError(f"Cashu withdrawal failed and was refunded: {e}")
     c.execute("UPDATE cashu_withdrawals SET status='issued', token=? WHERE id=?",
-              (token, wid))
+              (encrypt_at_rest(token), wid))
     return {"status": "issued", "withdrawal_id": wid, "amount": amount,
             "token": token, "mint": mint_url,
             "note": "Bearer ecash - whoever holds this token holds the sats. Save it now; re-fetch via GET /api/cashu/withdraw/<id>.",
@@ -5723,7 +5885,8 @@ def cashu_withdrawal(c, wid, player=GUEST):
     if not row or row["player"] != player:
         raise ValueError("unknown Cashu withdrawal")
     return {"withdrawal_id": row["id"], "status": row["status"],
-            "amount": row["amount"], "mint": row["mint"], "token": row["token"]}
+            "amount": row["amount"], "mint": row["mint"],
+            "token": decrypt_at_rest(row["token"])}
 
 
 # --- Fedimint gateway rail ---------------------------------------------------
@@ -5766,6 +5929,7 @@ def fedimint_call(method, path, body=None):
     headers = {}
     if FEDIMINT_GATEWAY_TOKEN:
         headers["Authorization"] = f"Bearer {FEDIMINT_GATEWAY_TOKEN}"
+    _require_secure_endpoint(FEDIMINT_GATEWAY_URL, "Fedimint gateway")
     return _http_json(method, FEDIMINT_GATEWAY_URL + path, body, headers)
 
 
@@ -5859,22 +6023,29 @@ _TABLE_NPUB = None
 
 
 def table_secret():
-    """The table's own Nostr keypair, generated once and kept in DATA_DIR.
-    This is the table's identity for publishing results - never a player's."""
+    """The table's own Nostr keypair - never a player's.
+
+    Clear-text storage fix (CodeQL, 2026-12-19): a generated secret is
+    NEVER written to disk by this server. Persistence is the
+    operator's explicit choice: TABLE_NOSTR_SECRET env (secret store)
+    or a pre-existing operator-managed DATA_DIR/nostr_table_key.json
+    (read-only here). With neither, identity is ephemeral per process
+    and honestly rotates on restart."""
     global _TABLE_KEY
     if _TABLE_KEY:
         return _TABLE_KEY
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    env_secret = os.environ.get("TABLE_NOSTR_SECRET", "").strip()
+    if env_secret:
+        if len(env_secret) != 64 or any(
+                ch not in "0123456789abcdef" for ch in env_secret.lower()):
+            raise ValueError("TABLE_NOSTR_SECRET must be 64 hex characters")
+        _TABLE_KEY = env_secret.lower()
+        return _TABLE_KEY
     path = DATA_DIR / "nostr_table_key.json"
     try:
         _TABLE_KEY = json.loads(path.read_text())["secret"]
     except Exception:
-        _TABLE_KEY = secrets.token_hex(32)
-        path.write_text(json.dumps({"secret": _TABLE_KEY}))
-        try:
-            os.chmod(path, 0o600)
-        except Exception:
-            pass
+        _TABLE_KEY = secrets.token_hex(32)  # memory only, never persisted
     return _TABLE_KEY
 
 
@@ -5965,15 +6136,20 @@ def _cookie(handler, name):
 
 
 def _auth_cookie(handler, name, value, max_age):
-    # HttpOnly: browser JS never reads or persists auth tokens
-    # (CodeQL clear-text storage, 2026-12-19). SameSite=Lax keeps
-    # cross-site POSTs from carrying it. Secure whenever the
-    # request arrived over HTTPS (funnel / reverse proxy).
-    proto = (handler.headers.get("X-Forwarded-Proto", "")
-             .split(",")[0].strip().lower())
-    secure = "; Secure" if proto == "https" else ""
-    return (f"{name}={value}; Path=/; HttpOnly; SameSite=Lax; "
-            f"Max-Age={max_age}{secure}")
+    # HttpOnly + Secure always (CodeQL cookie/clear-text storage,
+    # 2026-12-19): browser JS never reads or persists auth tokens,
+    # and the cookie is never sent over plain HTTP (localhost is a
+    # secure context; LAN play uses HTTPS/funnel or header tokens).
+    # Name/value are allowlist-validated so no CR/LF or ';' can split
+    # the response header (CodeQL response splitting).
+    if name not in ("hgx_session", "hgx_guest"):
+        raise ValueError("unknown auth cookie")
+    value = str(value or "")
+    if value and not all(ch.isalnum() or ch in "-_" for ch in value):
+        raise ValueError("auth cookie value not header-safe")
+    max_age = max(0, min(int(max_age), 366 * 24 * 3600))
+    return (f"{name}={value}; Path=/; HttpOnly; Secure; "
+            f"SameSite=Lax; Max-Age={max_age}")
 
 
 def current_player(handler, c):
@@ -9571,12 +9747,19 @@ class Handler(BaseHTTPRequestHandler):
         super().end_headers()
 
     def send_bytes(self, body, content_type, status=200, filename=None):
+        # Header values are allowlist-sanitised: no CR/LF, quotes or
+        # separators can reach a response header (response splitting).
+        safe_type = "".join(ch for ch in str(content_type)
+                            if ch.isalnum() or ch in "/.+;-= ")
         self.send_response(status)
-        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Type", safe_type or "application/octet-stream")
         self.send_header("Content-Length", str(len(body)))
         if filename:
+            safe_name = "".join(ch for ch in str(filename)
+                                if ch.isalnum() or ch in "._-")[:80] \
+                or "download"
             self.send_header("Content-Disposition",
-                             f'attachment; filename="{filename}"')
+                             f'attachment; filename="{safe_name}"')
         self.end_headers()
         self.wfile.write(body)
 
@@ -9587,6 +9770,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         for cookie in getattr(self, "_pending_cookies", []):
+            if "\r" in cookie or "\n" in cookie or \
+                    not cookie.startswith(("hgx_session=", "hgx_guest=")) or \
+                    "HttpOnly" not in cookie or "Secure" not in cookie:
+                continue  # never emit an unvalidated cookie header
             self.send_header("Set-Cookie", cookie)
         self._pending_cookies = []
         self.end_headers()

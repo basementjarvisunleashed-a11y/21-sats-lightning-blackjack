@@ -1,5 +1,14 @@
 # Changelog
 
+## CodeQL live 5 + node/LND only-way enforcement (2026-12-19)
+- Clear-text storage, TLS/insecure protocol, response splitting, and
+  cookie alerts fixed in code; Cashu bearer material encrypted at
+  rest, table secret never persisted by server, Secure HttpOnly
+  cookies, header allowlists, https/wss enforcement.
+- Real sats: only way is dealer Bitcoin node (Core RPC verified) +
+  LND (direct REST verified) locally. No bypass. See
+  docs/CODEQL-AUDIT-40.md + docs/REAL-SATS-RUNBOOK.md.
+
 ## Security correction — actual live CodeQL 7 (2026-12-19)
 - The live 7 high alerts were DOM HTML reinterpretation, ReDoS,
   clear-text token storage, and unverified LND TLS — not the

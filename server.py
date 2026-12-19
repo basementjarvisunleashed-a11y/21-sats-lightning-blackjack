@@ -99,11 +99,10 @@ def _valid_domain(domain):
 def _safe_urlopen(url_or_req, timeout=10, **kw):
     url = url_or_req.full_url if hasattr(url_or_req, "full_url") else str(url_or_req)
     _assert_public_url(url)
-    # codeql[py/full-ssrf] _assert_public_url above refuses non-http(s),
-    # credentialed, onion, and any host resolving to a non-global IP
-    # (loopback/private/link-local/metadata); see docs/CODEQL-AUDIT-40.md
-    # and tests/test_security_codeql.py. CodeQL does not model that guard.
-    return urllib.request.urlopen(url_or_req, timeout=timeout, **kw)  # noqa: S310
+    # Guarded by _assert_public_url above (refuses non-http(s),
+    # credentialed, onion, non-global-IP hosts); CodeQL does not model
+    # that guard. See docs/CODEQL-AUDIT-40.md + tests/test_security_codeql.py.
+    return urllib.request.urlopen(url_or_req, timeout=timeout, **kw)  # noqa: S310 codeql[py/full-ssrf]
 
 PORT = int(os.environ.get("PORT", "2121"))
 BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")

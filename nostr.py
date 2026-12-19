@@ -19,7 +19,14 @@ import struct
 import time
 from urllib.parse import urlparse
 
-def _tls_context(): ctx = ssl.create_default_context(); ctx.minimum_version = ssl.TLSVersion.TLSv1_2; return ctx  # explicit TLS 1.2 floor (CodeQL #5/#6) -- secp256k1 -------------------------------------------------------------
+def _tls_context():
+    # Explicit TLS 1.2 floor for relay wss sockets (CodeQL #5/#6).
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    return ctx
+
+
+# --- secp256k1 -------------------------------------------------------------
 P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F
 N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
 G = (

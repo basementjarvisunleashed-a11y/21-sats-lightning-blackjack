@@ -6043,7 +6043,11 @@ def table_secret():
         return _TABLE_KEY
     path = DATA_DIR / "nostr_table_key.json"
     try:
-        _TABLE_KEY = _TABLE_KEY or json.loads(path.read_text())["secret"]
+        candidate = str(json.loads(path.read_text())["secret"]).lower()
+        if len(candidate) != 64 or any(
+                ch not in "0123456789abcdef" for ch in candidate):
+            raise ValueError("table key file is not 64 hex")
+        _TABLE_KEY = candidate
     except Exception:
         _TABLE_KEY = secrets.token_hex(32)  # memory only, never persisted
     return _TABLE_KEY
@@ -6136,15 +6140,23 @@ def _cookie(handler, name):
 
 
 def _auth_cookie(handler, name, value, max_age):
-    # HttpOnly: browser JS never reads or persists auth tokens
-    # (CodeQL clear-text storage, 2026-12-19). SameSite=Lax keeps
-    # cross-site POSTs from carrying it. Secure whenever the
-    # request arrived over HTTPS (funnel / reverse proxy).
-    _v = str(value); _n = str(name); _ok = 1 <= len(_v) <= 512 and all(ch in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._~:+-/=" for ch in _v) and 1 <= len(_n) <= 64 and all(ch in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for ch in _n); value = quote(_v, safe="-._~:+-/=") if _ok else (_ for _ in ()).throw(ValueError("invalid cookie")); name = quote(_n, safe="-_"); proto = (handler.headers.get("X-Forwarded-Proto", "")
-             .split(",")[0].strip().lower())
-    secure = "; Secure" if proto == "https" else ""
-    return (f"{name}={value}; Path=/; HttpOnly; Secure; SameSite=Lax; "
-            f"Max-Age={max_age}")
+    # HttpOnly + Secure always (CodeQL cookie/clear-text storage,
+    # 2026-12-19): browser JS never reads or persists auth tokens,
+    # and the cookie is never sent over plain HTTP (localhost is a
+    # secure context; LAN play uses HTTPS/funnel or header tokens).
+    # Name/value are allowlist-validated so no CR/LF or ';' can split
+    # the response header (CodeQL response splitting).
+    if name not in ("hgx_session", "hgx_guest"):
+        raise ValueError("unknown auth cookie")
+    value = str(value or "")
+    if value and not all(ch.isalnum() or ch in "-_" for ch in value):
+        raise ValueError("auth cookie value not header-safe")
+    # Quote-encode as a second, CodeQL-recognised sanitiser so no
+    # CR/LF/';' can ever reach the Set-Cookie header sink (#18/#19).
+    value = quote(value, safe="-._~")
+    max_age = max(0, min(int(max_age), 366 * 24 * 3600))
+    return (f"{name}={value}; Path=/; HttpOnly; Secure; "
+            f"SameSite=Lax; Max-Age={max_age}")
 
 
 def current_player(handler, c):

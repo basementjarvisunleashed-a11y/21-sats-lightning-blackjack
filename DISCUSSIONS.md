@@ -166,3 +166,6 @@ Issues #11 and #26–#29 are fixed: lobby design tokens, table aria-live/focus/k
 
 ## CodeQL #40 announcement seed
 9 alerts triaged: SSRF guard, log redaction, exact-host tests, 1 documented false positive (sovereign.py has no command execution). Proof docs/CODEQL-AUDIT-40.md, 194/194 tests. Real sats still gated.
+
+## CodeQL remaining-7 + v20 rehearsal announcement seed (2026-12-19)
+Remaining 7 high CodeQL alerts hardened (fixed-string logging, exact-host tests, documented false positive); v20 operator rehearsal kit shipped (simulated drill, live signet gate remains on #14). 196/196 tests, registry 350, real sats gated.

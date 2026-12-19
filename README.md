@@ -1,4 +1,4 @@
-![21 Sats Lightning Blackjack - HGX Arcade](assets/banner.svg)  > **Wiki:** [Home](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki) - [Getting Started](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Getting-Started) - [Counting](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Counting-Prediction-Engine) - [Heatmap](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Heatmap) · [Spectator Rail](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Spectator-Rail) - [Responsible Play](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Responsible-Play) - [GitHub checklist](docs/GITHUB-CHECKLIST.md) - [Discussions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/39) - [Social preview](https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/21-sats-social-preview.png) - [Presentation audit #11](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/11)  <p align="center">   <a href="https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/"><img alt="Play on GitHub Pages" src="https://img.shields.io/badge/PLAY-GitHub_Pages-f7931a?style=for-the-badge&logo=github&logoColor=white"></a>   <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Spectator-Rail"><img alt="Spectator Rail v19" src="https://img.shields.io/badge/SPECTATOR_RAIL-v19-8b5cf6?style=for-the-badge"></a>   <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions"><img alt="Discussions" src="https://img.shields.io/badge/DISCUSSIONS-join_in-1f6feb?style=for-the-badge&logo=github&logoColor=white"></a>   <a href="https://github.com/users/basementjarvisunleashed-a11y/projects/2"><img alt="Roadmap board" src="https://img.shields.io/badge/ROADMAP-board-2ea043?style=for-the-badge&logo=github&logoColor=white"></a>   <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki"><img alt="Wiki" src="https://img.shields.io/badge/WIKI-read_the_docs-8957e5?style=for-the-badge&logo=github&logoColor=white"></a>   <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/actions/workflows/ci.yml/badge.svg"></a> </p> 
+![21 Sats Lightning Blackjack - HGX Arcade](assets/banner.svg)  > **Wiki:** [Home](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki) - [Getting Started](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Getting-Started) - [Counting](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Counting-Prediction-Engine) - [Heatmap](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Heatmap) - [Responsible Play](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Responsible-Play) - [GitHub checklist](docs/GITHUB-CHECKLIST.md) - [Discussions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/22) - [Social preview](https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/21-sats-social-preview.png) - [Presentation audit #11](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/11) 
 
 # HGX Arcade — 21 Sats Lightning Blackjack
 
@@ -35,15 +35,15 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 5 seconds.
 
 
-![status](https://img.shields.io/badge/status-v19%20spectator%20rail-8b5cf6)
+![status](https://img.shields.io/badge/status-v18.0.0%20final-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
-![features](https://img.shields.io/badge/features-340%20live-f7931a)
+![features](https://img.shields.io/badge/features-350%20live-f7931a)
 
-> **Status 2026-12-18: v19 spectator rail merged (PR #38, closes #13) — delayed anti-collusion view + hand replay on the v18.0.0 final counting + prediction engine**, live on every surface — lobby,
-> Genesis Table, GitHub and Pages — health version 19, registry 340.
+> **Status 2026-12-17: v18.0.0 final — counting + prediction engine live** on
+> Genesis Table, GitHub and Pages — health version 19, registry 350 (v20 operator rehearsal kit, Issue #14).
 > Hi-Lo/KO/Omega II/Wong Halves, exact next-card odds, exact dealer
 > distribution + EV, Illustrious 18, Kelly ramp, calibration scoring:
 > [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.md),
@@ -51,7 +51,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 > Two feature hundreds define this game:
 > **[100 self-sovereign features (v15): 79 live / 21 roadmap](#100-self-sovereign-features-v15)**
 > and **[100 Bitcoin-only features (v17): 79 live / 21 roadmap (audit-corrected)](#100-bitcoin-only-features-v17)**.
-> **v19 spectator beta on the v18.0.0 final counting engine.** Real sats remain gated until the
+> **Final release, no longer beta.** Real sats remain gated until the
 > operator funds LND and passes the proof cycle; play sats everywhere. Core-fix proof:
 > [docs/CORE-FIX-2026-12-16.md](docs/CORE-FIX-2026-12-16.m
 >
@@ -79,29 +79,29 @@ Play sats fake; real sats gated.
 
 ## Contents
 
-- [Play now](#play-now) · [v19 Spectator Rail](#v19-spectator-rail--delayed-view-anti-collusion-replay) · [Project status & every GitHub menu](#project-status--every-github-menu-updated-2026-12-18--v19-accounted)
+- [Play now](#play-now)
 
 
-## Project status & every GitHub menu (updated 2026-12-18) — v19 accounted
+## Project status & every GitHub menu (updated 2026-12-17)
 
 No blank tabs, no ignored menus — start anywhere:
 
 - **Code** (this page) — README front door; deep reference in [`docs/`](docs/), art in [`assets/`](assets/)
-- **[Issues](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues)** — #14 open (v20 sovereign operator); #13 closed by PR #38 (v19 spectator rail); seed work #11–#15 each had acceptance criteria and a dated status comment
-- **[Pull requests](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pulls)** — PR #38 (v19 spectator rail) merged with 14/14 checks green; Dependabot + docs PRs reviewed for CI, diff, and risk before merging; risky majors are held on their PR with the reason and the unblock path
-- **[Discussions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions)** — Announcements (incl. v19 spectator rail), Q&A, Ideas, Show and tell
+- **[Issues](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues)** — seed work #11–#15, each with acceptance criteria and a dated status comment
+- **[Pull requests](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pulls)** — Dependabot + docs PRs reviewed for CI, diff, and risk before merging; risky majors are held on their PR with the reason and the unblock path
+- **[Discussions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions)** — Announcements, Q&A, Ideas, Show and tell
 - **[Actions](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/actions)** — CI, CodeQL, Pages, and Release workflows
 - **[Projects](https://github.com/users/basementjarvisunleashed-a11y/projects/2)** — Roadmap & Release Board (Todo / In Progress / Done, kept honest)
 - **[Wiki](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki)** — guided tour: Getting Started, Counting, Heatmap, Responsible Play, FAQ, Glossary, Frontend Overhaul (14 pages)
-- **[Social preview](https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/21-sats-social-preview.png)** - repo Settings preview + website og:image/twitter:image; announcement in [Discussions #22](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/39), audit in [#11](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/11)
+- **[Social preview](https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/21-sats-social-preview.png)** - repo Settings preview + website og:image/twitter:image; announcement in [Discussions #22](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/22), audit in [#11](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/11)
 - **[Frontend overhaul](docs/FRONTEND-OVERHAUL.md)** - fork/fix readiness: architecture, API contracts, design system; completed first slices [#26](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/26)-[#29](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/29); start at [CONTRIBUTING](CONTRIBUTING.md)
-- **HGX structure** — **HGX Arcade** (21 Sats now; Poker, Roulette, Dice coming-soon in the lobby catalogue; future games slot in here) · **HGX Engineering** (parent engineering) · **Jarvis Estate** is a separate project and division on the main profile, not part of this repo. **Backend Bitcoin roadmap continues** - [#14 Sovereign operator](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/14) + [#13 Rail side](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/13); 79 live / 21 roadmap, real sats gated until LND funded + proof cycle
+- **Backend Bitcoin roadmap continues** - [#14 Sovereign operator](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/14) + [#13 Rail side](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/13); 79 live / 21 roadmap, real sats gated until LND funded + proof cycle
 - **[Security](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/security)** — private vulnerability reporting, Dependabot, CodeQL, secret scanning (see [`SECURITY.md`](SECURITY.md))
 - **[Releases](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases)** — versioned downloads
 
-**Latest ship (2026-12-18):** v19 spectator rail merged (PR #38, closes #13; 14/14 checks, health 19, registry 340, ci.yml v19 + spectator19 compile). **Previous maintenance (2026-12-18):** v18.1 blind-test re-run landed (#32, closes #12): 58,500 holdout predictions, seven systems with 0 count mismatches, heatmap cells scored (rank Brier 0.918912 vs 0.923077 base), EV/Kelly reported straight as not validated — [docs/COUNTING-BLIND-TEST-V18.1.md](docs/COUNTING-BLIND-TEST-V18.1.md), announced in [Discussions #33](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/33). Dependabot holds cleared with proof, not vibes: #31 added a Python 3.12/3.15 CI matrix, a docker smoke job (build + run + `/api/health`), and a release dry run mirroring release.yml artifact names/paths; then #17 merged download-artifact 4 -> 8 paired with upload-artifact v7 (`merge-multiple: false` pinned), and #18 merged python 3.12-slim -> 3.15-slim with release `python-version` aligned to 3.15. Each merged PR passed 14/14 checks.
+**Latest maintenance (2026-12-18):** v18.1 blind-test re-run landed (#32, closes #12): 58,500 holdout predictions, seven systems with 0 count mismatches, heatmap cells scored (rank Brier 0.918912 vs 0.923077 base), EV/Kelly reported straight as not validated — [docs/COUNTING-BLIND-TEST-V18.1.md](docs/COUNTING-BLIND-TEST-V18.1.md), announced in [Discussions #33](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/33). Dependabot holds cleared with proof, not vibes: #31 added a Python 3.12/3.15 CI matrix, a docker smoke job (build + run + `/api/health`), and a release dry run mirroring release.yml artifact names/paths; then #17 merged download-artifact 4 -> 8 paired with upload-artifact v7 (`merge-multiple: false` pinned), and #18 merged python 3.12-slim -> 3.15-slim with release `python-version` aligned to 3.15. Each merged PR passed 14/14 checks.
 
-**Earlier maintenance (2026-12-17):** Dependabot #16–#21 reviewed end to end — CI-exercised / Node-24-only majors merged with CI re-verified on `main`; untested risky majors held with reasons. Seed issues #11–#15 worked/commented and the project board updated. Full summary is posted in Discussions.
+**Previous maintenance (2026-12-17):** Dependabot #16–#21 reviewed end to end — CI-exercised / Node-24-only majors merged with CI re-verified on `main`; untested risky majors held with reasons. Seed issues #11–#15 worked/commented and the project board updated. Full summary is posted in Discussions.
 - [Run it yourself (60 seconds)](#run-it-yourself-60-seconds)
 - [100 self-sovereign features (v15)](#100-self-sovereign-features-v15)
 - [100 Bitcoin-only features (v17)](#100-bitcoin-only-features-v17)
@@ -240,7 +240,7 @@ silent payments, Miniscript, covenant vaults, BitVM,
 satellite/mesh, post-quantum migration triggers, prediction-market
 scale.
 
-Registry 340 (`GET /api/features`), health version 19. Real sats
+Registry 350 (`GET /api/features`), health version 19. Real sats
 remain gated until LND funding + proof cycle; play/fake sats now.
 
 ## v14: 90s arcade × modern app
@@ -366,7 +366,7 @@ honest gates, local/world).
     timer, dealer-funded promo pool with a hash-chained public ledger
     (claims pay only while the pool covers them — no fake money).
 
-Registry then: 172 live features. Current registry: **340 live features**
+Registry then: 172 live features. Current registry: **350 live features**
 (`GET /api/features`), health version **18** (v18 counting/prediction; v15 sovereign + v16 rail + v17 Bitcoin-only carried).
 
 ## Money rails
@@ -453,7 +453,7 @@ Open source (MIT) in every format — full matrix and honest gates in
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Support](SUPPORT.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
-Every version v1–v19 stays accessible by commit/zip — see
+Every version v1–v18 stays accessible by commit/zip — see
 [docs/VERSIONS.md](docs/VERSIONS.md). History is append-only.
 
 ## License

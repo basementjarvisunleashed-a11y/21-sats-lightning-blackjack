@@ -50,6 +50,7 @@ import rail16 as rail16_lib
 import bitcoin17 as bitcoin17_lib
 import counting18 as counting18_lib
 import spectator19 as spectator19_lib
+import operator20 as operator20_lib
 
 
 # --- SSRF guard (CodeQL #40): user-influenced fetches ---------------------
@@ -1151,8 +1152,8 @@ def load_game():
                         adjust(c, currency, refund,
                                "v3 migration refund (interrupted v2 hand)",
                                player=player)
-                    print(f"v3 migration: refunded {refund} {currency} sats "
-                          f"to interrupted v2 hand", flush=True)
+                    print("v3 migration: interrupted v2 hand refunded",
+                          flush=True)  # fixed string: no amounts logged
                     _fresh_game("Table upgraded to v3. Interrupted hand refunded - place your bet, sir.")
                 elif saved.get("phase") == "done" and saved.get("hands"):
                     _fresh_game(saved.get("message", "Place your bet, sir."))
@@ -1906,7 +1907,7 @@ def _reconcile_rail_on_load(c):
         return
     if GAME["phase"] == "betting" and not GAME["seats"]:
         n = _refund_pending_rail(c, "round never dealt (restart)")
-        print(f"rail: refunded {n} bet(s), round never dealt", flush=True)
+        print("rail: pending bets refunded, round never dealt", flush=True)
     elif GAME["phase"] == "done":
         if GAME["seats"]:
             _settle_rail_bets(c)
@@ -6559,9 +6560,10 @@ def spectator_count():
 def audit(c, action, detail=""):
     """Dealer audit log + structured feature-event log line."""
     if os.environ.get("STRUCTURED_LOG") == "1" or sys.stdout.isatty():
+        _act = action if re.fullmatch(r"[a-z0-9_]{1,40}", str(action)) else "other"
         print(json.dumps({"ts": int(time.time()),
                           "event": "dealer_action",
-                          "action": action}), flush=True)
+                          "action": _act}), flush=True)
     try:
         c.execute("INSERT INTO audit_log (ts, actor, action, detail) "
                   "VALUES (?,?,?,?)",
@@ -9469,6 +9471,16 @@ FEATURE_REGISTRY += [
     ("spec19_accessibility", "spectator-v19", "Narration, colour+number, keyboard rail", "lobby#spectator19"),
     ("spec19_lobby_preview", "spectator-v19", "Lobby spectator preview", "lobby#spectator19"),
     ("spec19_table_rail", "spectator-v19", "Table spectator rail panel", "table#spectator19"),
+    ("op20_rehearsal_kit", "operator-v20", "Sovereign operator rehearsal kit (signet/testnet)", "/api/operator20"),
+    ("op20_simulated_drill", "operator-v20", "Simulated SCB/seed restore drill, honestly labelled", "/api/operator20/drill"),
+    ("op20_network_guard", "operator-v20", "Rehearsal network guard (mainnet refused)", "/api/operator20/network"),
+    ("op20_macaroon_scope", "operator-v20", "Least-privilege macaroon permission check", "/api/operator20/macaroon"),
+    ("op20_kill_switch", "operator-v20", "Real-sats kill switch (both gates required)", "/api/operator20"),
+    ("op20_reconcile", "operator-v20", "Ledger vs cashier reconciliation, zero drift", "/api/operator20/reconcile"),
+    ("op20_announcement", "operator-v20", "Unsigned Nostr rehearsal announcement draft", "/api/operator20/announcement"),
+    ("op20_watchtower", "operator-v20", "Watchtower rehearsal step documented", "docs/V20-OPERATOR-REHEARSAL.md"),
+    ("op20_monitoring", "operator-v20", "Monitoring/alerts + incident runbook", "docs/V20-OPERATOR-REHEARSAL.md"),
+    ("op20_no_secrets", "operator-v20", "No secrets in git/issues; hashes only", "docs/V20-OPERATOR-REHEARSAL.md"),
 ]
 FEATURE_REGISTRY.append(("quality_audit_score","platform","Operator Quality Audit + Health + Uptime Score","/api/audit"))
 assert len(FEATURE_REGISTRY) >= 100, len(FEATURE_REGISTRY)
@@ -9482,9 +9494,12 @@ class Handler(BaseHTTPRequestHandler):
         # piped (tests/CI) so a full pipe can never stall the table.
         if os.environ.get("STRUCTURED_LOG") == "1" or \
                 sys.stdout.isatty():
+            # Fixed-shape log only: no IP, path, query or headers logged
+            # (CodeQL clear-text logging; tokens can ride in URLs).
+            _code = args[-1] if args and str(args[-1]).isdigit() else 0
             print(json.dumps({"ts": int(time.time()),
-                              "ip": self.address_string(),
-                              "msg": fmt % args}), flush=True)
+                              "event": "http", "code": int(_code)}),
+                  flush=True)
 
     def send_response(self, code, message=None):
         _REQUEST_COUNT[0] += 1
@@ -9635,6 +9650,20 @@ class Handler(BaseHTTPRequestHandler):
                             elif sub=="etiquette": self.send_json({"etiquette":spectator19_lib.ETIQUETTE})
                             elif sub=="audit": self.send_json(spectator19_audit(c,me))
                             else: self.send_json({"error":"unknown spectator19 endpoint"},404)
+                    except (ValueError,TypeError) as e:
+                        self.send_json({"error":str(e)},400)
+                elif path == "/api/operator20" or path.startswith("/api/operator20/"):
+                    q=parse_qs(urlparse(self.path).query); g=lambda k,d="":q.get(k,[d])[0]
+                    sub=path.rsplit("/",1)[-1] if "/" in path[1:] else ""
+                    try:
+                        if path == "/api/operator20":
+                            self.send_json(operator20_lib.status(ALLOW_REAL_SATS, False))
+                        elif sub=="drill": self.send_json(operator20_lib.simulated_drill())
+                        elif sub=="network": self.send_json(operator20_lib.check_network(g("name","signet")))
+                        elif sub=="macaroon": self.send_json(operator20_lib.check_macaroon_perms(g("perms").split(",") if g("perms") else []))
+                        elif sub=="reconcile": self.send_json(operator20_lib.reconcile(g("ledger","0"),g("cashier","0")))
+                        elif sub=="announcement": self.send_json(operator20_lib.announcement_payload(g("table","21 Sats"),g("network","signet"),g("height","0")))
+                        else: self.send_json({"error":"unknown operator20 endpoint"},404)
                     except (ValueError,TypeError) as e:
                         self.send_json({"error":str(e)},400)
                 elif path == "/api/features":
@@ -10597,7 +10626,7 @@ def main():
     load_game()
     server = ThreadingHTTPServer((BIND_HOST, PORT), Handler)
     start_registry_heartbeat()
-    print(f"21 Sats v12 listening on {PORT} (mock_lnbits={MOCK_LNBITS}, lobby=/ table=/blackjack)", flush=True)
+    print("21 Sats listening (lobby=/ table=/blackjack)", flush=True)
     server.serve_forever()
 
 

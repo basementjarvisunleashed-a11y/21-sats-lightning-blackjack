@@ -18,7 +18,7 @@ anti-collusion redaction, settled hand replay with proof, rail etiquette.
   settlement, recomputed proof hash, sats-only share card.
 - Lobby + table panels: aria-live narration, colour+number totals,
   keyboard controls, 48px buttons, reduced-motion respect.
-- Play sats fake; real sats gated until LND funding + proof cycle.
+- Play sats fake; only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions until LND funding + proof cycle.
 
 ## The 100
 

@@ -389,7 +389,7 @@ def replay_timeline(hand, detail, proof, caller_is_owner=False):
         "hand_hash": proof.get("hand_hash"),
         "hash_matches": bool(proof.get("hash_matches")),
         "verify": "/api/proof/verify-chain",
-        "note": "Sats only. Play sats are fake; real sats gated. "
+        "note": "Sats only. Play sats are fake; only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions. "
                 "Your keys. Your node. Your table.",
     }
     share["text"] = (

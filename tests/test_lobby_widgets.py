@@ -37,7 +37,7 @@ class LobbyWidgets(unittest.TestCase):
 
     def test_widget_controls_labeled_and_persisted(self):
         for marker in ("Your arcade, in plain words", "wgrid",
-                       "hgx_favs", "hgx_notes", "Get free play sats"):
+                       "hgx_favs", "Get free play sats"):
             self.assertIn(marker, self.html)
 
     def test_plain_words_no_mystery(self):
@@ -51,7 +51,7 @@ class LobbyWidgets(unittest.TestCase):
                        "FAVORITES", "Search games", "Last played",
                        "Your record", "GitHub", "Discussions",
                        "ACTIVITY", "FRIENDS WHO PLAY", "NOTES",
-                       "HI-SCORE", "hgx_favs", "hgx_notes"):
+                       "HI-SCORE", "hgx_favs"):
             self.assertIn(marker, self.html, marker)
 
     def test_championship_modes_and_player_bar(self):

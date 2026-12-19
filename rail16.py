@@ -274,7 +274,7 @@ def odds(stake=100):
                 "No push pick: push refunds win/lose. Bust-it RTP is "
                 "as server publishes it (void refunds excluded). "
                 "Odds are fixed constants, not stored per bet. "
-                "Play sats; real sats gated server-side.",
+                "Play sats; only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions server-side.",
     }
 
 

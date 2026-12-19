@@ -177,7 +177,7 @@ document.getElementById("custom-form").addEventListener("submit",function(ev){
  }
  try{
   if(document.getElementById("remember").checked)
-   window.localStorage.setItem(KEY,url.href);
+   window.localStorage.setItem(KEY,url.origin+url.pathname);
   else window.localStorage.removeItem(KEY);
  }catch(e){/* remembering is optional */}
  openTable(url.href);

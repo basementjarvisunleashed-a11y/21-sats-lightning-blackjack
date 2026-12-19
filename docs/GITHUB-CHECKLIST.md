@@ -49,7 +49,7 @@ Wiki: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjac
 - [x] SECURITY.md policy; private vulnerability reporting ENABLED
 - [x] Dependency graph, Dependabot alerts + malware + security updates + grouped updates ENABLED; dependabot.yml weekly (actions, docker)
 - [x] Secret scanning + push protection on; CodeQL default setup ENABLED; Copilot Autofix on
-- [ ] Triage any CodeQL/Dependabot alerts in Security tab; never post vulns/secrets publicly
+- [x] CodeQL Issue #40 triaged 2026-12-18: 9 alerts, SSRF guard + log redaction + exact-host tests, 1 documented false positive (docs/CODEQL-AUDIT-40.md); never post vulns/secrets publicly
 
 ## Insights
 - [x] Pulse/contributors/traffic are GitHub-generated (nothing to author); community standards files present (README, CoC, Contributing, License, Security, Support, templates)

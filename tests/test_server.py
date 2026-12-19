@@ -345,8 +345,9 @@ class BlackjackV2Test(unittest.TestCase):
         post = r["post"]
         self.assertIn("#21sats", post["text"])
         self.assertIn("play sats", post["text"])  # honest currency label
-        self.assertTrue(post["x_share_url"].startswith(
-            "https://twitter.com/intent/tweet?text="))
+        _u = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(post["x_share_url"])
+        self.assertEqual((_u.scheme, _u.hostname, _u.path),
+                         ("https", "twitter.com", "/intent/tweet"))
         self.assertNotIn(" ", post["x_share_url"])  # url-encoded
         self.assertIn("%23", post["x_share_url"])  # encoded hashtag
         # idempotent
@@ -2005,8 +2006,10 @@ class V9RegistryUnitTest(unittest.TestCase):
                 c, listed=False,
                 public_url="http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion")
             self.assertFalse(r["registry"]["listed"])
-            self.assertTrue(
-                r["registry"]["public_table_url"].endswith(".onion"))
+            self.assertEqual(
+                __import__("urllib.parse", fromlist=["urlparse"]).urlparse(
+                    r["registry"]["public_table_url"]).hostname,
+                "2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion")
             games = sv.registry_games(c)["games"]
             self.assertFalse(any(g["is_self"] for g in games))
             with self.assertRaises(ValueError):

@@ -36,6 +36,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import socket
 from datetime import datetime, timezone
 from xml.sax.saxutils import escape as xml_escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -49,6 +50,41 @@ import rail16 as rail16_lib
 import bitcoin17 as bitcoin17_lib
 import counting18 as counting18_lib
 import spectator19 as spectator19_lib
+
+
+# --- SSRF guard (CodeQL #40): user-influenced fetches ---------------------
+# Operator-configured endpoints (env: BLOCK_TIP_URL, LNBITS_URL,
+# REGISTRY_URLS, LND_REST_URL, NOSTR_RELAYS) are the operator's own choice.
+# Anything a player/peer can influence (relay info, LNURL/zap callback,
+# Cashu mint, push endpoint) must pass this: http/https only, no
+# credentials in URL, host resolves only to public IPs (blocks loopback,
+# private, link-local incl. 169.254.169.254 metadata, reserved, multicast).
+# ALLOW_PRIVATE_FETCH=1 is an explicit operator opt-in for LAN self-hosting.
+ALLOW_PRIVATE_FETCH = os.environ.get("ALLOW_PRIVATE_FETCH", "0") == "1"
+
+def _assert_public_url(url):
+    u = urlparse(url)
+    if u.scheme not in ("http", "https") or not u.hostname or u.username or u.password:
+        raise ValueError("URL not allowed")
+    host = u.hostname
+    if host.endswith(".onion"):
+        raise ValueError("onion fetch requires Tor proxy; refused direct")
+    if ALLOW_PRIVATE_FETCH:
+        return url
+    try:
+        infos = socket.getaddrinfo(host, u.port or (443 if u.scheme=="https" else 80), proto=socket.IPPROTO_TCP)
+    except Exception:
+        raise ValueError("host does not resolve") from None
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if not ip.is_global:
+            raise ValueError("URL resolves to a non-public address; refused (SSRF guard)")
+    return url
+
+def _safe_urlopen(url_or_req, timeout=10, **kw):
+    url = url_or_req.full_url if hasattr(url_or_req, "full_url") else str(url_or_req)
+    _assert_public_url(url)
+    return urllib.request.urlopen(url_or_req, timeout=timeout, **kw)  # noqa: S310 - guarded above
 
 PORT = int(os.environ.get("PORT", "2121"))
 BIND_HOST = os.environ.get("BIND_HOST", "0.0.0.0")
@@ -2733,9 +2769,9 @@ def publish_flex(row):
         for relay in NOSTR_RELAYS:
             try:
                 result = nostr_lib.publish_to_relay(relay, event)
-                print(f"nostr flex publish {relay}: {result[:120]}", flush=True)
+                print("nostr publish ok", flush=True)
             except Exception as e:
-                print(f"nostr flex publish {relay} failed: {e}", flush=True)
+                print("nostr publish failed", flush=True)
 
     threading.Thread(target=_publish, daemon=True).start()
     return True
@@ -3015,9 +3051,9 @@ def publish_tip(tip_row):
         for relay in NOSTR_RELAYS:
             try:
                 result = nostr_lib.publish_to_relay(relay, event)
-                print(f"nostr tip publish {relay}: {result[:120]}", flush=True)
+                print("nostr publish ok", flush=True)
             except Exception as e:
-                print(f"nostr tip publish {relay} failed: {e}", flush=True)
+                print("nostr publish failed", flush=True)
     threading.Thread(target=_publish, daemon=True).start()
     return True
 
@@ -4776,8 +4812,7 @@ def announce_once():
         try:
             payload = self_announce_payload(c, for_external=True)
         except Exception as e:
-            print(f"registry announce skipped: {e} (set PUBLIC_TABLE_URL "
-                  "to your https/.onion table URL)", flush=True)
+            print("registry announce skipped (set PUBLIC_TABLE_URL)", flush=True)
             return {"listed": True, "announced": False, "error": str(e)}
         body = dict(payload, signature=sign_announce(payload))
         registry_announce(c, body, ip="self", _self=True)
@@ -4794,7 +4829,7 @@ def announce_once():
                 results[base] = r.status
         except Exception as e:
             results[base] = str(e)[:160]
-            print(f"registry announce to {base} failed: {e}", flush=True)
+            print("registry announce failed", flush=True)
     return {"listed": True, "announced": True, "registries": results}
 
 
@@ -4807,7 +4842,7 @@ def start_registry_heartbeat():
             try:
                 announce_once()
             except Exception as e:
-                print(f"registry heartbeat failed: {e}", flush=True)
+                print("registry heartbeat failed", flush=True)
             time.sleep(30)
 
     thread = threading.Thread(target=_loop, daemon=True,
@@ -5214,7 +5249,7 @@ def _http_json(method, url, body=None, headers=None, timeout=20):
         data=json.dumps(body).encode() if body is not None else None,
         headers={"Content-Type": "application/json", **(headers or {})})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _safe_urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode() or "{}")
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors="replace")[:300]
@@ -5836,9 +5871,9 @@ def publish_result(net, total_bet, player=GUEST, currency="play", message=""):
         for relay in NOSTR_RELAYS:
             try:
                 result = nostr_lib.publish_to_relay(relay, event)
-                print(f"nostr publish {relay}: {result[:120]}", flush=True)
+                print("nostr publish ok", flush=True)
             except Exception as e:
-                print(f"nostr publish {relay} failed: {e}", flush=True)
+                print("nostr publish failed", flush=True)
 
     threading.Thread(target=_publish, daemon=True).start()
 
@@ -5873,10 +5908,9 @@ def publish_round_proof(c):
         for relay in NOSTR_RELAYS:
             try:
                 result = nostr_lib.publish_to_relay(relay, event)
-                print(f"nostr proof publish {relay}: {result[:120]}",
-                      flush=True)
+                print("nostr publish ok", flush=True)
             except Exception as e:
-                print(f"nostr proof publish {relay} failed: {e}", flush=True)
+                print("nostr publish failed", flush=True)
 
     threading.Thread(target=_publish, daemon=True).start()
     return True
@@ -6020,7 +6054,7 @@ def _relay_info(relay):
     try:
         http = relay.replace("wss://", "https://").replace("ws://", "http://")
         req = urllib.request.Request(http, headers={"Accept": "application/nostr+json"})
-        with urllib.request.urlopen(req, timeout=4) as resp:
+        with _safe_urlopen(req, timeout=4) as resp:
             doc = json.loads(resp.read().decode())
         info.update({"reachable": True, "name": doc.get("name"),
                      "software": doc.get("software"),
@@ -6394,9 +6428,11 @@ def nostr_zap(c, to_value, amount_sats, lud16="", comment="", player=GUEST):
                 "gate": "recipient has no lud16 Lightning address on relays; "
                         "zap cannot settle - use tip/nutzap instead"}
     name, domain = lud16.split("@", 1)
+    if not re.fullmatch(r"[A-Za-z0-9._%+-]+", name) or not re.fullmatch(r"[A-Za-z0-9.-]+\.[A-Za-z]{2,}", domain):
+        return {"zap_request_event_id": request["id"], "settled": False, "gate": "invalid Lightning address"}
     try:
-        with urllib.request.urlopen(
-                f"https://{domain}/.well-known/lnurlp/{name}", timeout=6) as resp:
+        with _safe_urlopen(
+                f"https://{domain}/.well-known/lnurlp/{quote(name, safe='')}", timeout=6) as resp:
             lnurl = json.loads(resp.read().decode())
     except Exception as e:
         return {"zap_request_event_id": request["id"], "settled": False,
@@ -6409,7 +6445,7 @@ def nostr_zap(c, to_value, amount_sats, lud16="", comment="", player=GUEST):
     url = (f"{callback}{sep}amount={amount*1000}&nostr=" +
            urllib.request.quote(json.dumps(request)))
     try:
-        with urllib.request.urlopen(url, timeout=8) as resp:
+        with _safe_urlopen(url, timeout=8) as resp:
             invoice = json.loads(resp.read().decode())
     except Exception as e:
         return {"zap_request_event_id": request["id"], "settled": False,
@@ -8958,7 +8994,7 @@ def webpush_send(c, sub, payload):
         "application/octet-stream", "TTL": "86400",
         "Authorization": f"vapid t={jwt}, k={_b64u(pub)}"})
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with _safe_urlopen(req, timeout=10) as resp:
             return resp.status
     except urllib.error.HTTPError as e:
         return e.code

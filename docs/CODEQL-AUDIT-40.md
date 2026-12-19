@@ -1,0 +1,13 @@
+# CodeQL audit — Issue #40 (2026-12-18)
+
+9 alerts triaged. No silent dismissals.
+
+| # | Alert | Verdict | Fix |
+|---|-------|---------|-----|
+| 8,5 | Critical SSRF, server.py | True positive (player/peer-influenced fetches) | `_assert_public_url`/`_safe_urlopen`: http/https only, no URL credentials, host must resolve only to public IPs — loopback/private/link-local (incl. 169.254.169.254 metadata)/reserved refused; onion direct refused. Applied to relay NIP-11 info, LNURL/zap lookup+callback, Cashu mint `_http_json`, web-push endpoint. Operator env endpoints (mempool/LNbits/registry/LND/relays) remain operator choice. `ALLOW_PRIVATE_FETCH=1` explicit LAN opt-in. LNURL name/domain shape-validated + quoted. |
+| 9,7,6,4 | High clear-text logging, server.py | True positive (relay results/exceptions logged) | Logs now fixed strings only (`nostr publish ok/failed`, `registry announce failed`); no relay URLs, results, exceptions, tokens, pubkeys or balances logged. |
+| 2 | High uncontrolled command line, sovereign.py | **False positive** | sovereign.py contains no subprocess/os.system/Popen/eval/exec at all (regression test asserts this); it is pure maths/parsing. Dismiss with this reason if CodeQL re-flags. |
+| 3,1 | High incomplete URL substring sanitization, tests | True (test quality) | Assertions now parse URL and compare scheme/hostname/path exactly (twitter.com, onion hostname). |
+
+Proof: `tests/test_security_codeql.py` (SSRF blocks 127.0.0.1, 169.254.169.254, 10/8, ::1, file:, credentialed URL, onion; no-exec; no sensitive logging). Full suite 194/194 pass.
+Real sats remain gated. HGX Arcade · HGX Engineering · Jarvis

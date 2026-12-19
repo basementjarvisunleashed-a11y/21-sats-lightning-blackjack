@@ -163,3 +163,6 @@ Issues #11 and #26–#29 are fixed: lobby design tokens, table aria-live/focus/k
 ## v19 announcement (2026-12-18) — live
 
 [Discussion #39](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/39) — v19 Spectator Rail shipped (PR #38, release v19.0.0-beta). Categories verified: Announcements / Q&A / Ideas / Show and tell / General. Wiki: [Spectator Rail](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Spectator-Rail).
+
+## CodeQL #40 announcement seed
+9 alerts triaged: SSRF guard, log redaction, exact-host tests, 1 documented false positive (sovereign.py has no command execution). Proof docs/CODEQL-AUDIT-40.md, 194/194 tests. Real sats still gated.

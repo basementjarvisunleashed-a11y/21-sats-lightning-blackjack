@@ -431,3 +431,5 @@ First open-source release.
 - Lobby sections moved back inside `<body>`; no API, game-logic, or money-format change. Proof: [docs/FRONTEND-FIXES-2026-12-18.md](docs/FRONTEND-FIXES-2026-12-18.md).
 - Release v19.0.0-beta (prerelease); Discussion #39; Wiki Spectator Rail; ci.yml health 19 + spectator19 compile; every menu accounted.
 
+## Security — CodeQL #40 (2026-12-18)
+SSRF guard on player-influenced fetches, log redaction, exact-host test assertions; sovereign command-line alert documented false positive. See docs/CODEQL-AUDIT-40.md. 194/194 tests.

@@ -72,3 +72,4 @@ HGX Arcade · HGX Engineering · Jarvis ·
 | [Wiki: Spectator Rail](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki/Spectator-Rail) | Delayed view, anti-collusion, replay |
 | [Discussion #39](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/39) | Announcement |
 | [Release v19.0.0-beta](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v19.0.0-beta) | Prerelease notes |
+| [CODEQL-AUDIT-40.md](CODEQL-AUDIT-40.md) | Issue #40: 9 CodeQL alerts triaged — SSRF guard, log redaction, exact-host tests, 1 documented false positive |

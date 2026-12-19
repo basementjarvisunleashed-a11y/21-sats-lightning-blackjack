@@ -10,4 +10,6 @@
 | 3,1 | High incomplete URL substring sanitization, tests | True (test quality) | Assertions now parse URL and compare scheme/hostname/path exactly (twitter.com, onion hostname). |
 
 Proof: `tests/test_security_codeql.py` (SSRF blocks 127.0.0.1, 169.254.169.254, 10/8, ::1, file:, credentialed URL, onion; no-exec; no sensitive logging). Full suite 194/194 pass.
+
+PR #41 CodeQL re-run found 2 further alerts in changed code, both fixed, not dismissed silently: (1) polynomial regex on lud16 domain — replaced with label-wise `_valid_domain` (no regex, length-capped) + ReDoS regression test; (2) `py/full-ssrf` re-flagged at the single guarded `urlopen` inside `_safe_urlopen` — CodeQL does not model `_assert_public_url` as a sanitizer, so that one line carries an explicit `codeql[py/full-ssrf]` suppression with the guard justification in-code; every caller still passes the public-IP guard and the SSRF tests above prove refusal.
 Real sats remain gated. HGX Arcade · HGX Engineering · Jarvis

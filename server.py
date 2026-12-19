@@ -6140,7 +6140,7 @@ def _auth_cookie(handler, name, value, max_age):
     # (CodeQL clear-text storage, 2026-12-19). SameSite=Lax keeps
     # cross-site POSTs from carrying it. Secure whenever the
     # request arrived over HTTPS (funnel / reverse proxy).
-    _v = str(value); _n = str(name); _ok = 1 <= len(_v) <= 512 and all(ch in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._~-" for ch in _v) and 1 <= len(_n) <= 64 and all(ch in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for ch in _n); value = quote(_v, safe="-._~") if _ok else (_ for _ in ()).throw(ValueError("invalid cookie")); name = quote(_n, safe="-_"); proto = (handler.headers.get("X-Forwarded-Proto", "")
+    _v = str(value); _n = str(name); _ok = 1 <= len(_v) <= 512 and all(ch in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._~:+-/=" for ch in _v) and 1 <= len(_n) <= 64 and all(ch in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for ch in _n); value = quote(_v, safe="-._~:+-/=") if _ok else (_ for _ in ()).throw(ValueError("invalid cookie")); name = quote(_n, safe="-_"); proto = (handler.headers.get("X-Forwarded-Proto", "")
              .split(",")[0].strip().lower())
     secure = "; Secure" if proto == "https" else ""
     return (f"{name}={value}; Path=/; HttpOnly; Secure; SameSite=Lax; "

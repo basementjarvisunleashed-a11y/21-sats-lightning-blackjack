@@ -28,6 +28,7 @@ def main():
     os.environ.setdefault("CASHIER_CONFIG", str(home / "config" / "cashier.json"))
     os.environ.setdefault("STATIC_INDEX", str(base / "index.html"))
     os.environ.setdefault("STATIC_LOBBY", str(base / "lobby.html"))
+    os.environ.setdefault("STATIC_GUI", str(base / "gui.html"))
     os.environ.setdefault("ALLOW_REAL_SATS", "0")
     os.environ.setdefault("REQUIRE_DEALER_NODE", "0")
     os.environ.setdefault("LNBITS_MOCK", "1")

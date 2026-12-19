@@ -1,0 +1,56 @@
+"""Regression checks for the local Unsloth frontend build (gui.html).
+
+The GUI surface was built locally on the operator laptop
+(21-sats-gui/gui.html, auth-fixed copy in the repo folder) and pushed
+2026-12-19. It is additive: /gui + /gui.html, same /api/* contract and
+HttpOnly-cookie auth as /blackjack. Real sats stay gated by the
+dealer Bitcoin node + LND only-way rule.
+"""
+import os
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def read(name):
+    with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+        return f.read()
+
+
+class GuiSurface(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.gui = read("gui.html")
+        cls.server = read("server.py")
+
+    def test_route_wired(self):
+        self.assertIn("STATIC_GUI", self.server)
+        self.assertIn('path in ("/gui", "/gui.html")', self.server)
+
+    def test_cookie_auth_no_token_storage(self):
+        # Auth tokens live in HttpOnly cookies, never web storage.
+        self.assertIn('credentials: "same-origin"', self.gui)
+        self.assertNotIn("sessionStorage.setItem", self.gui)
+        self.assertNotIn("localStorage.setItem", self.gui)
+        self.assertNotIn('"Bearer "', self.gui)
+
+    def test_only_way_real_sats_language(self):
+        self.assertIn("Only way real sats run: dealer runs a Bitcoin "
+                      "node (Core RPC verified) + LND (direct REST "
+                      "verified) locally. Absolutely no exceptions.",
+                      self.gui)
+        self.assertIn("real_sats_allowed", self.gui)
+        self.assertIn('$("curReal").disabled = !realAllowed', self.gui)
+
+    def test_dynamic_html_escaped(self):
+        self.assertIn("escapeHTML(String(c.rank))", self.gui)
+        self.assertIn("escapeHTML(String(h.result))", self.gui)
+        self.assertIn("escapeHTML(String(name))", self.gui)
+
+    def test_demo_mode_labelled_fake(self):
+        self.assertIn("DEMO MODE", self.gui)
+        self.assertIn("fake sats", self.gui)
+
+
+if __name__ == "__main__":
+    unittest.main()

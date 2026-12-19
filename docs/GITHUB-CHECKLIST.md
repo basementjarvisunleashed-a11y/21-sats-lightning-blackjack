@@ -77,13 +77,13 @@ Wiki: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjac
 - [x] Pages: V19.0 hero, Spectator/Wiki/Discussions/Board nav, 340 registry, docs cards, HGX footer, offline table verified
 - [x] Release: v19.0.0-beta prerelease (v18.0.0 latest final); package published
 - [x] Profile: HGX Engineering divisions (Arcade/Jarvis Estate separate/Academy/Research), profile README + Mermaid, pinned separate, star lists separate
-- [ ] Security: 9 pre-existing CodeQL alerts tracked in #40 — not dismissed; real sats gated
+- [ ] Security: 9 pre-existing CodeQL alerts tracked in #40 — not dismissed; only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions
 - [ ] Genesis live table: operator server must pull v19 (embedded table still v18/offline until then)
 - [x] Discussions: pinned #22 updated with banner art; pinned #30 call for frontend contributors with social preview art.
 - [x] README/Wiki menus: top menu, Project status menu, contributor call; Wiki Home/sidebar/footer + new Frontend Overhaul page (14 content pages).
 - [x] Labels: 27 total, adding `frontend`, `backend`, `design-system`, `api-contract`; good-first issues #26-#29 labelled `frontend` + `good first issue` + `help wanted`.
 - [x] Frontend overhaul readiness: [FRONTEND-OVERHAUL.md](FRONTEND-OVERHAUL.md) + CONTRIBUTING paths; recognition/bounty honesty (frontend issues no bounty promised; bug-bounty treasury not yet funded).
-- [x] Backend Bitcoin roadmap continues: #14, #13; real sats gated.
+- [x] Backend Bitcoin roadmap continues: #14, #13; only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions.
 - [x] Local stack / versions / platforms: [LOCAL-STACK.md](LOCAL-STACK.md); 7 tagged releases, 9 assets each (Windows/Apple macOS/Linux/extension/source), SHA-256 listed, binaries unsigned; v1-v9 and v11-v13 commit/zip only.
 - [ ] Still open from above: branch ruleset creation (owner sudo confirmation), security items in #15, real-sats funding/proof cycle.
 - [ ] Sponsorships: no sponsor info provided - intentionally unconfigured until owner supplies it

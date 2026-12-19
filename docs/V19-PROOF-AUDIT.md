@@ -5,7 +5,7 @@ version, earned the slow way: one core loop (watch safely on delay,
 replay settled hands with proof), proven before it was announced.
 100 spectator features: **84 live / 16 roadmap, honest**
 ([FEATURES-100-SPECTATOR.md](FEATURES-100-SPECTATOR.md), Issue #13).
-Registry 340, health version 19. Play sats fake; real sats gated.
+Registry 340, health version 19. Play sats fake; only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions.
 
 ## Proof — spectator delay + anti-collusion
 

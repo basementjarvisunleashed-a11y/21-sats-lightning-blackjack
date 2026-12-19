@@ -208,21 +208,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 <div class="toast" id="toast" role="status"></div><p class="sr-only" id="srAnnounce" aria-live="polite" aria-atomic="true"></p>
 <script>
 const $=id=>document.getElementById(id),fmt=n=>Number(n||0).toLocaleString();
-let guest=localStorage.getItem('hgx_guest_token'),session=localStorage.getItem('hgx_session_token');
+const escHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let guest='',session='';try{localStorage.removeItem('hgx_guest_token');localStorage.removeItem('hgx_session_token')}catch(e){}/* auth tokens live in HttpOnly cookies, never web storage */
 let mode=new URLSearchParams(location.search).get('solo')?'solo':'table';
 let S=null,bet=210,lastBet=210,busy=false,betDeadline=0,betTimer=null,focus=false,selectedSeat=-1;
 const BET_SECONDS=30;
-function headers(){const h={'Content-Type':'application/json'};if(guest)h['X-Guest-Token']=guest;if(session)h['X-Session-Token']=session;return h}
+function headers(){return{'Content-Type':'application/json'}}
 async function api(p,m='GET',b){const r=await fetch(p,{method:m,headers:headers(),body:b?JSON.stringify(b):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('Request failed '+r.status));return d}
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',4500)}
 function beep(f=660){if(!$('soundOn').checked)return;try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.value=.06;o.connect(g);g.connect(a.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.18);o.stop(a.currentTime+.2)}catch(e){}}
-async function ensureGuest(){if(guest||session)return;const d=await api('/api/guest','POST',{});guest=d.guest_token;localStorage.setItem('hgx_guest_token',guest)}
+async function ensureGuest(){if(guest||session)return;const d=await api('/api/guest','POST',{});if(d.authenticated)session='cookie';else guest='cookie'}
 function setMode(m){mode=m;$('tabSolo').className=m==='solo'?'on':'';$('tabTable').className=m==='table'?'on':'';history.replaceState(null,'',m==='solo'?'/blackjack?solo=1':'/blackjack');render()}
 function drawer(o){$('drawer').classList.toggle('open',o);$('scrim').classList.toggle('on',o);document.body.style.overflow=o?'hidden':''}
 $('focusMode').onchange=e=>{focus=e.target.checked;$('panel').classList.remove('on')};
 const CHIPS=[[21,'#2563eb'],[100,'#dc2626'],[210,'#7c3aed'],[500,'#059669'],[1000,'#111827'],[2100,'#d97706']];
 function cardHTML(c,i,badge,grey){if(!c)return'';if(c.face_down)return`<div class="card back" style="animation-delay:${i*0.14}s">21♠</div>`;
-return`<div class="card ${c.red?'red':''} ${grey?'grey':''}" style="animation-delay:${i*0.14}s">${c.rank}<small>${c.suit}</small>${badge||''}</div>`}
+return`<div class="card ${c.red?'red':''} ${grey?'grey':''}" style="animation-delay:${i*0.14}s">${escHtml(c.rank)}<small>${escHtml(c.suit)}</small>${badge||''}</div>`}
 function totalBadge(h){if(!h)return'';const t=h.total;if(t>21)return`<span class="badge bust">${t}</span>`;
 if(h.result==='BLACKJACK'||(t===21&&h.cards.length===2))return`<span class="badge bj">21♠</span>`;
 return`<span class="badge">${h.soft&&t!==21? (t-10)+'/'+t : t}</span>`}
@@ -237,8 +238,8 @@ function seatHTML(seat,i,hero){
  const hands=(seat.hands||[]).map((h,hi)=>`<div class="cards" style="min-height:104px">${h.cards.map((c,ci)=>cardHTML(c,ci,ci===h.cards.length-1?totalBadge(h):'',h.total>21)).join('')}</div>`).join('');
  return`<div class="seat" style="left:${pos[0]}%;top:${pos[1]}%"><div class="laurel">❦</div>${hands}
  <div class="betchips">${seat.bet?chipStack(seat.bet):''}</div>
- <div class="who"><div class="ava ${hero?'hero':''}">${hero?'<span class="ring" id="heroRing"></span>':''}${(seat.player||'G')[0].toUpperCase()}</div>
- <div><span class="rank">${seat.rank?seat.rank+'th · ':''}</span><span class="nm">${seat.you?'You':seat.player}</span></div>
+ <div class="who"><div class="ava ${hero?'hero':''}">${hero?'<span class="ring" id="heroRing"></span>':''}${escHtml((seat.player||'G')[0].toUpperCase())}</div>
+ <div><span class="rank">${seat.rank?fmt(seat.rank)+'th · ':''}</span><span class="nm">${seat.you?'You':escHtml(seat.player)}</span></div>
  <div class="bal2">${seat.bet?'Bet '+fmt(seat.bet)+' sats':''} ${seat.net?((seat.net>0?'+':'')+fmt(seat.net)):''}</div>
  ${seat.done?'<div class="muted">Ready</div>':''}</div></div>`}
 function currentGame(){return mode==='solo'?(S?.solo||null):S}
@@ -259,7 +260,7 @@ function render(){if(!S)return;const focusKey=document.activeElement?.dataset?.f
  const dealer=g?(g.dealer||[]):[];const dScore=g?g.dealer_score:null;
  $('dealerCards').innerHTML=dealer.map((c,i)=>cardHTML(c,i,i===dealer.length-1&&dScore!=null?`<span class="badge ${dScore>21?'bust':''}">${dScore}</span>`:'',dScore>21)).join('');
  const seats=g?(g.seats||[]):[];
- if(mode==='solo'){$('seats').innerHTML=seats[0]?seatHTML(seats[0],2,true):`<div class="seat" style="left:50%;top:70%"><div class="laurel">❦</div><div class="who"><div class="ava hero"><span class="ring" id="heroRing"></span>${($('pname').textContent[0]||'G').toUpperCase()}</div><div class="nm">You</div><div class="bal2">${fmt(S.balances.play)} sats</div></div></div>`}
+ if(mode==='solo'){$('seats').innerHTML=seats[0]?seatHTML(seats[0],2,true):`<div class="seat" style="left:50%;top:70%"><div class="laurel">❦</div><div class="who"><div class="ava hero"><span class="ring" id="heroRing"></span>${escHtml(((S.player.display_name||S.player.label||'G')[0]||'G').toUpperCase())}</div><div class="nm">You</div><div class="bal2">${fmt(S.balances.play)} sats</div></div></div>`}
  else{let html='';for(let i=0;i<5;i++)html+=seatHTML(seats[i]||null,i,!!(seats[i]&&seats[i].you));$('seats').innerHTML=html}
  // bubble + message
  let bubble='Place your bets, please. MIN 21 / MAX 21,000 sats',msg='';
@@ -333,7 +334,7 @@ $('quick').style.display=(new URLSearchParams(location.search).get('solo')==='1'
 async function quickChat(q){try{await api('/api/chat','POST',{text:q});toast('Sent: '+q)}catch(e){toast(e.message)}}
 async function load(){try{await ensureGuest();S=await api('/api/state');render();
  const st=await api('/api/standings?window=week');const me=(st.standings||[]).find(r=>r.you);
- $('hudL').innerHTML=`Weekly sats won: ${me?fmt(Math.max(0,me.net)):0}<small>${me?'rank #'+me.rank:'play a hand to rank'} · ends Sunday</small>`;
+ $('hudL').innerHTML=`Weekly sats won: ${me?fmt(Math.max(0,me.net)):0}<small>${me?'rank #'+fmt(me.rank):'play a hand to rank'} · ends Sunday</small>`;
 }catch(e){$('msg').textContent='Could not reach the table computer. Nothing is lost — try again.';$('actions').innerHTML='<button class="gold" onclick="load()">TRY AGAIN</button>'}}
 function showPanel(name){if(focus){toast('Focus Mode is on — turn it off in MENU to open panels.');return}
  const p=$('panel');p.classList.add('on');drawer(false);
@@ -352,7 +353,7 @@ async function faucet(){try{await ensureGuest();await api('/api/faucet','POST',{
 async function sendChat(){const v=$('chatin').value.trim();if(!v){toast('Type a message first, then press SEND.');$('chatin').focus();return}try{await ensureGuest();await api('/api/chat','POST',{text:v});$('chatin').value='';toast('Sent.')}catch(e){toast(e.message)}}
 async function nip07(){if(!window.nostr){toast('No Nostr signer found. Install Alby or nos2x — guest play still works.');return}
  try{const c=await api('/api/nostr/challenge');const ev=await window.nostr.signEvent({kind:22242,created_at:Math.floor(Date.now()/1000),tags:[],content:c.challenge});
- const d=await api('/api/nostr/login','POST',{event:ev,guest_token:guest});session=d.session_token||d.token;if(session)localStorage.setItem('hgx_session_token',session);toast('Logged in with Nostr.');load()}catch(e){toast('Login failed: '+e.message)}}
+ const d=await api('/api/nostr/login','POST',{event:ev});session='cookie';guest='';toast('Logged in with Nostr.');load()}catch(e){toast('Login failed: '+e.message)}}
 function closeModal(){$('modal').classList.remove('on');document.body.style.overflow=''}
 async function openModal(kind){drawer(false);document.body.style.overflow='hidden';const b=$('modalBody');$('modal').classList.add('on');b.innerHTML='<h2>Loading…</h2>';
  try{
@@ -370,17 +371,17 @@ async function openModal(kind){drawer(false);document.body.style.overflow='hidde
  else if(kind==='rankings'){const st=await api('/api/standings?window=week');const rows=st.standings||[];
   const pod=[rows[1],rows[0],rows[2]].filter(Boolean);
   b.innerHTML='<h2>WEEKLY RANKINGS</h2><p style="text-align:center" class="muted">Grand Prix pool: play sats · ends Sunday</p>'+
-  `<div class="podium">${pod.map((r,i)=>`<div class="${i===1?'p1':''}"><div class="avatar" style="margin:auto">${r.player[0].toUpperCase()}</div><b>#${r.rank} ${r.player}</b><div>${fmt(r.net)} sats</div><div class="block" style="height:${i===1?70:44}px">${r.rank}</div></div>`).join('')}</div>`+
-  rows.slice(0,10).map(r=>`<div class="mrow"><b>#${r.rank}</b><div class="grow"><b>${r.player}${r.you?' (you)':''}</b><div class="muted">${r.hands} hands · ${r.wins} wins</div></div><b>${fmt(r.net)} sats</b><button class="claim" onclick="openModal('profile')">PROFILE</button></div>`).join('')+
-  (rows.find(r=>r.you)?`<div class="mrow" style="border:2px solid #f5c542"><b>YOU</b><div class="grow">${rows.find(r=>r.you).player}</div><b>${fmt(rows.find(r=>r.you).net)} sats</b></div>`:'<p class="muted">Play a hand to enter the rankings.</p>')}
+  `<div class="podium">${pod.map((r,i)=>`<div class="${i===1?'p1':''}"><div class="avatar" style="margin:auto">${escHtml(r.player[0].toUpperCase())}</div><b>#${fmt(r.rank)} ${escHtml(r.player)}</b><div>${fmt(r.net)} sats</div><div class="block" style="height:${i===1?70:44}px" >${fmt(r.rank)}</div></div>`).join('')}</div>`+
+  rows.slice(0,10).map(r=>`<div class="mrow"><b>#${fmt(r.rank)}</b><div class="grow"><b>${escHtml(r.player)}${r.you?' (you)':''}</b><div class="muted">${fmt(r.hands)} hands · ${fmt(r.wins)} wins</div></div><b>${fmt(r.net)} sats</b><button class="claim" onclick="openModal('profile')">PROFILE</button></div>`).join('')+
+  (rows.find(r=>r.you)?`<div class="mrow" style="border:2px solid #f5c542"><b>YOU</b><div class="grow">${escHtml(rows.find(r=>r.you).player)}</div><b>${fmt(rows.find(r=>r.you).net)} sats</b></div>`:'<p class="muted">Play a hand to enter the rankings.</p>')}
  else if(kind==='profile'){const s=S.stats,vip=S.v11?.vip||{};
-  b.innerHTML=`<h2>PROFILE</h2><div style="text-align:center"><div class="avatar" style="margin:auto;width:84px;height:84px;font-size:30px">${($('pname').textContent[0]||'G').toUpperCase()}</div>
-  <h3>${$('pname').textContent}</h3><p>LEVEL ${(vip.level||0)+1} · ${vip.title||'Railbird'} · ${fmt(vip.xp||0)} XP</p>
+  b.innerHTML=`<h2>PROFILE</h2><div style="text-align:center"><div class="avatar" style="margin:auto;width:84px;height:84px;font-size:30px">${escHtml(((S.player.display_name||S.player.label||'G')[0]||'G').toUpperCase())}</div>
+  <h3>${escHtml(S.player.display_name||S.player.label||'Guest')}</h3><p>LEVEL ${fmt((vip.level||0)+1)} · ${escHtml(vip.title||'Railbird')} · ${fmt(vip.xp||0)} XP</p>
   <div class="prog" style="max-width:320px;margin:8px auto"><i style="width:${Math.min(100,8+(vip.xp||0)%100)}%"></i></div></div>
-  <div class="mrow"><div class="grow">Total hands<b style="float:right">${s.hands}</b></div></div>
-  <div class="mrow"><div class="grow">Won / Lost / Push<b style="float:right">${s.wins}-${s.losses}-${s.pushes}</b></div></div>
+  <div class="mrow"><div class="grow">Total hands<b style="float:right">${fmt(s.hands)}</b></div></div>
+  <div class="mrow"><div class="grow">Won / Lost / Push<b style="float:right">${fmt(s.wins)}-${fmt(s.losses)}-${fmt(s.pushes)}</b></div></div>
   <div class="mrow"><div class="grow">Win rate<b style="float:right">${s.hands?Math.round(s.wins/Math.max(1,s.settled_rounds)*100):0}%</b></div></div>
-  <div class="mrow"><div class="grow">Blackjacks<b style="float:right">${s.blackjacks}</b></div></div>
+  <div class="mrow"><div class="grow">Blackjacks<b style="float:right">${fmt(s.blackjacks)}</b></div></div>
   <p class="muted">Classic · Tournament · World Tour · Weekly — your own record, from settled hands only.</p>
   <button class="claim" onclick="closeModal();showPanel('proof')">REPLAY / VERIFY PROOF</button>`}
  else if(kind==='inbox'){b.innerHTML='<h2>INBOX</h2>'+
@@ -402,8 +403,8 @@ async function openModal(kind){drawer(false);document.body.style.overflow='hidde
  else if(kind==='vip'){const vip=S.v11?.vip||{};const tiers=[['Bronze','x1'],['Silver','x1.2'],['Gold','x1.5'],['Platinum','x2'],['Diamond','x2.5'],['Royal','x3']];
   b.innerHTML='<h2>VIP</h2><p style="text-align:center">Earned by play, proof and running a node — <b>never purchases</b>. Rakeback from a transparent dealer pool.</p>'+
   `<div class="podium">${tiers.map((t,i)=>`<div><div class="avatar" style="margin:auto">${t[0][0]}</div><b>${t[0]}</b><div>${t[1]}</div><div class="block" style="height:${34+i*12}px"></div></div>`).join('')}</div>
-  <p style="text-align:center">You: <b>${vip.title||'Railbird'}</b> · ${fmt(vip.xp||0)} XP · rakeback claimable ${fmt(vip.rakeback_claimable_sats?.play||0)} play sats</p>`}
- }catch(e){b.innerHTML='<h2>Could not load</h2><p>'+e.message+'</p><button class="claim" onclick="closeModal()">CLOSE</button>'}}
+  <p style="text-align:center">You: <b>${escHtml(vip.title||'Railbird')}</b> · ${fmt(vip.xp||0)} XP · rakeback claimable ${fmt(vip.rakeback_claimable_sats?.play||0)} play sats</p>`}
+ }catch(e){b.innerHTML='<h2>Could not load</h2><p>'+escHtml(e.message)+'</p><button class="claim" onclick="closeModal()">CLOSE</button>'}}
 async function claimMission(){try{await ensureGuest();await api('/api/faucet','POST',{});toast('Mission reward claimed: play sats added.');closeModal();load()}catch(e){toast(e.message)}}
 setMode(mode);load();setInterval(()=>{if(!busy)load()},4000);
 if(location.hash==='#cashier')setTimeout(()=>showPanel('cashier'),600);
@@ -476,7 +477,7 @@ h+=s.seats.map(x=>chip('Seat '+x.seat+' '+x.label+' · '+x.bet_sats+' '+x.curren
 h+='<p>Phase <b>'+esc(s.phase)+'</b> · seats '+s.seats_taken+'/'+s.max_seats+' · spectators '+s.spectators+' · rail aggregate '+esc(s.rail_aggregate.map(a=>'seat '+a.seat+' '+a.pick+' ×'+a.count+' ('+a.amount_sats+' sats)').join(', ')||'none')+'</p>';
 $('spec19View').innerHTML=h;}catch(e){$('spec19Status').textContent='Delayed rail unavailable: '+e.message;}}
 async function replays(){try{const d=await(await fetch('/api/spectator19/replays?limit=20')).json();
-$('spec19ReplaySel').innerHTML=d.replays.length?d.replays.map(r=>'<option value="'+r.hand_id+'">#'+r.hand_id+' '+esc(r.round_slug||'')+' · '+r.net_sats+' '+esc(r.currency)+' sats</option>').join(''):'<option value="">No settled replays yet</option>';
+$('spec19ReplaySel').innerHTML=d.replays.length?d.replays.map(r=>'<option value="'+fmt(r.hand_id)+'">#'+fmt(r.hand_id)+' '+esc(r.round_slug||'')+' · '+fmt(r.net_sats)+' '+esc(r.currency)+' sats</option>').join(''):'<option value="">No settled replays yet</option>';
 if(d.replays.length)loadReplay(d.replays[0].hand_id);}catch(e){}}
 async function loadReplay(id){if(!id)return;const d=await(await fetch('/api/spectator19/replay?hand_id='+encodeURIComponent(id))).json();
 steps=d.steps||[];step=0;share=(d.share_card||{}).text||'';showStep();}

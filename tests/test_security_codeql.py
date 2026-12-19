@@ -38,4 +38,39 @@ class SsrfGuard(unittest.TestCase):
         for bad in ("-"*5000, "a."+"-"*5000, "-bad.com", "bad-.com",
                     "example.c", "example.123", "exa mple.com", "localhost"):
             self.assertFalse(sv._valid_domain(bad), bad[:40])
+
+    def test_actual_live_7_dom_storage_tls_redos(self):
+        root=os.path.dirname(sv.__file__)
+        server_src=open(sv.__file__).read()
+        # TLS: verified only, pinned LND cert supported
+        self.assertNotIn("_create_unverified_context", server_src)
+        self.assertNotIn("CERT_NONE", server_src)
+        self.assertIn("ssl.create_default_context", server_src)
+        self.assertIn("LND_TLS_CERT", server_src)
+        for page in ("index.html","lobby.html"):
+            html=open(os.path.join(root,page)).read()
+            # clear-text storage: tokens never persisted in web storage
+            self.assertNotIn("localStorage.setItem('hgx_guest_token'", html)
+            self.assertNotIn("localStorage.setItem('hgx_session_token'", html)
+            self.assertNotIn("localStorage.getItem('hgx_guest_token'", html)
+            self.assertNotIn("localStorage.getItem('hgx_session_token'", html)
+            # DOM: no textContent reinterpreted as HTML
+            for line in html.splitlines():
+                if "innerHTML" in line and "textContent" in line:
+                    self.assertNotIn("pname", line)
+            self.assertIn("escHtml(r.player)", html) if page=="lobby.html" else None
+        self.assertIn("escHtml(seat.player)", open(os.path.join(root,"index.html")).read())
+        # HttpOnly cookie auth present
+        self.assertIn("HttpOnly; SameSite=Lax", server_src)
+        self.assertIn('queue_auth_cookies', server_src)
+        # ReDoS: evil inputs to former regex parsers return fast/false
+        import time, sovereign, bitcoin17
+        t0=time.time()
+        for bad in ("a"*100000, "a."*50000, "["+"1:"*50000):
+            try: sv._validate_endpoint(bad)
+            except ValueError: pass
+        self.assertFalse(bitcoin17.denomination("cascade decade europe")["flagged"])
+        self.assertIn("usd", bitcoin17.denomination("10 USD dollars")["flagged"])
+        self.assertFalse(sovereign.invoice("lnbc"+"9"*5000+"1qqqqqq")["valid"])
+        self.assertLess(time.time()-t0, 2.0)
 if __name__=="__main__": unittest.main()

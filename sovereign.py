@@ -326,8 +326,7 @@ def address(addr):
     if not isinstance(addr, str) or not addr.strip():
         return bad("empty or non-string address")
     a = addr.strip(); low = a.lower()
-    m = re.match(r"^(bc|tb|bcrt)1", low)
-    if m:
+    if low.startswith(("bc1", "tb1", "bcrt1")):
         if a != low and a != a.upper():
             return bad("mixed-case bech32 address")
         if len(a) > 90:
@@ -396,13 +395,27 @@ def invoice(inv):
     if len(s) > 4096:
         return bad("invoice too long")
     hrp, sep, data_part = s.rpartition("1")
-    m = re.fullmatch(r"ln(bcrt|tbs|bc|tb)(?:(\d+)([munp])?)?", hrp)
-    if not sep or not m:
+    # Linear-time HRP parse, no regex on user input (CodeQL ReDoS).
+    _net = _digits = _mult = None
+    if hrp.startswith("ln"):
+        _rest = hrp[2:]
+        for _cand in ("bcrt", "tbs", "bc", "tb"):
+            if _rest.startswith(_cand):
+                _net, _rest = _cand, _rest[len(_cand):]
+                break
+        if _net is not None:
+            if _rest and _rest[-1] in "munp":
+                _mult, _rest = _rest[-1], _rest[:-1]
+            if _rest.isdigit():
+                _digits = _rest
+            elif _rest:
+                _net = None
+    if not sep or _net is None:
         return bad("not a BOLT11 invoice prefix")
-    network = {"bc": "mainnet", "tb": "testnet", "bcrt": "regtest", "tbs": "signet"}[m.group(1)]
+    network = {"bc": "mainnet", "tb": "testnet", "bcrt": "regtest", "tbs": "signet"}[_net]
     msats = None
-    if m.group(2) is not None:
-        digits, mult = m.group(2), m.group(3)
+    if _digits is not None:
+        digits, mult = _digits, _mult
         if len(digits) > 1 and digits.startswith("0"):
             return bad("amount has leading zero", True, network)
         amount = int(digits)

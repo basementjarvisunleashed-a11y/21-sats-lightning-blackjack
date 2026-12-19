@@ -154,8 +154,21 @@ _DENOM_SYMBOLS = {"$": "$", "€": "eur", "£": "gbp", "¥": "jpy"}
 def denomination(text=""):
     if not isinstance(text, str):
         raise ValueError("text must be a string")
-    low = text.lower()
-    flagged = [w for w in _DENOM_TERMS if re.search(r"\b" + w + r"s?\b", low)]
+    if len(text) > 10000:
+        raise ValueError("text too long")
+    # Whole-word token match in linear time, no regex on user
+    # input (CodeQL ReDoS).
+    words = set()
+    _cur = []
+    for _ch in text.lower():
+        if _ch.isalpha():
+            _cur.append(_ch)
+        elif _cur:
+            words.add("".join(_cur)); _cur = []
+    if _cur:
+        words.add("".join(_cur))
+    flagged = [w for w in _DENOM_TERMS
+               if w in words or (w + "s") in words]
     for symbol, label in _DENOM_SYMBOLS.items():
         if symbol in text and label not in flagged:
             flagged.append(label)

@@ -27,3 +27,37 @@ sovereign.py still contains no subprocess/os.system/Popen/eval/exec
 with this reason if CodeQL re-flags it. Verification: full test suite +
 CodeQL re-run on the PR; zero open is claimed only from the Security tab
 after that re-run, never from local tests alone.
+
+## Actual live 7 (2026-12-19, correction)
+The section above assumed the 7 still-open high alerts were the
+logging/URL/command-line set. The live Security tab showed a
+different 7: DOM HTML reinterpretation, polynomial ReDoS,
+clear-text storage of auth tokens, and unverified TLS. All fixed
+in code, none dismissed:
+
+- **DOM HTML**: `textContent` is never reinterpreted as HTML
+  (lobby identity built with text nodes; profile/seat names come
+  from state and are escaped). Every API-derived string reaching
+  `innerHTML` (player/display names, standings, round names,
+  card rank/suit, heat-map labels, error messages, website
+  hi-scores) is HTML-escaped; numbers are coerced via `fmt()`.
+- **Clear-text storage**: guest/session tokens are no longer
+  written to or read from `localStorage`. The server sets them
+  as `HttpOnly; SameSite=Lax` cookies (`Secure` on HTTPS),
+  reuses the cookie identity on `/api/guest`, migrates the guest
+  cookie on Nostr login, and clears cookies on logout. Legacy
+  stored tokens are purged on page load. Non-browser API clients
+  may still use header tokens.
+- **TLS**: LND REST no longer uses an unverified context. TLS is
+  always verified; pin LND's self-signed cert with
+  `LND_TLS_CERT=/path/to/tls.cert`. The macaroon is never sent
+  over an unverified connection.
+- **ReDoS**: user-input regexes replaced with linear-time parsers
+  (guardian endpoint, table/onion host, announce ids, lud16 name,
+  web-push origin, splash/icon sizes, BOLT11 HRP, bech32 prefix,
+  denomination whole-word tokeniser with length cap, operator
+  table name, capacitor URL checks).
+
+Proof: `tests/test_security_codeql.py::test_actual_live_7_dom_storage_tls_redos`
+plus full suite. Zero open is claimed only from the Security tab
+after the CodeQL re-run on the merged PR.

@@ -156,18 +156,20 @@ document.getElementById("custom-form").addEventListener("submit",function(ev){
  err.textContent="";
  var raw=input.value.trim();
  if(!raw){err.textContent="Enter a dealer table URL first.";input.focus();return;}
- if(!/^https?:\/\//i.test(raw))raw="https://"+raw;
+ if(!raw.toLowerCase().startsWith("http://")&&!raw.toLowerCase().startsWith("https://"))raw="https://"+raw;
  var url;
  try{url=new URL(raw);}catch(e){
   err.textContent="That does not look like a valid URL.";input.focus();return;
  }
- if(/\.onion$/i.test(url.hostname)){
+ if(url.hostname.toLowerCase().endsWith(".onion")){
   err.textContent="WKWebView cannot load .onion addresses. Use the dealer's "+
    "HTTPS funnel address here, or open the onion table in Tor Browser.";
   input.focus();return;
  }
- var isLocal=/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(url.hostname)||
-  /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname);
+ var hn=url.hostname.toLowerCase();
+ var isLocal=hn==='localhost'||hn==='127.0.0.1'||hn==='[::1]'||
+  hn.startsWith('192.168.')||hn.startsWith('10.')||
+  (hn.startsWith('172.')&&Number(hn.split('.')[1])>=16&&Number(hn.split('.')[1])<=31);
  if(url.protocol!=="https:"&&!isLocal){
   err.textContent="Use an https:// address (plain http is only allowed for "+
    "localhost / LAN development tables).";

@@ -169,3 +169,16 @@ Issues #11 and #26–#29 are fixed: lobby design tokens, table aria-live/focus/k
 
 ## CodeQL remaining-7 + v20 rehearsal announcement seed (2026-12-19)
 Remaining 7 high CodeQL alerts hardened (fixed-string logging, exact-host tests, documented false positive); v20 operator rehearsal kit shipped (simulated drill, live signet gate remains on #14). 196/196 tests, registry 350, real sats gated.
+
+## CodeQL actual-live-7 announcement seed (2026-12-19)
+
+🔒 CodeQL follow-up, corrected: the 7 live high alerts were DOM
+HTML reinterpretation, polynomial ReDoS, clear-text storage of
+auth tokens, and unverified LND TLS. All fixed in code, none
+dismissed: text-node/escaped rendering everywhere API data meets
+innerHTML; guest/session tokens moved to HttpOnly SameSite=Lax
+cookies (Secure on HTTPS) and purged from localStorage; LND REST
+TLS always verified with LND_TLS_CERT pinning for the self-signed
+cert; user-input regexes replaced with linear-time parsers.
+197/197 tests. Zero open claimed only from the Security tab after
+the CodeQL re-run. Play sats fake, real sats gated.

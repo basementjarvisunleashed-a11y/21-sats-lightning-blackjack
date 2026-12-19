@@ -1,5 +1,14 @@
 # Changelog
 
+## Security correction — actual live CodeQL 7 (2026-12-19)
+- The live 7 high alerts were DOM HTML reinterpretation, ReDoS,
+  clear-text token storage, and unverified LND TLS — not the
+  logging set assumed earlier that day. All fixed in code:
+  escaped/text-node rendering, HttpOnly cookie auth (no tokens in
+  localStorage), verified TLS with `LND_TLS_CERT` pinning, and
+  linear-time parsers instead of user-input regexes.
+  See docs/CODEQL-AUDIT-40.md. 197/197 tests.
+
 ## Security + v20 rehearsal kit — 2026-12-19
 - Remaining 7 high CodeQL alerts hardened: every variable print sink in
   server.py is now a fixed string / fixed-shape JSON (no IP, path, query,

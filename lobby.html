@@ -177,11 +177,11 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 <div class="toast" id="toast" role="status"></div>
 <script>
 const $=id=>document.getElementById(id),fmt=n=>Number(n||0).toLocaleString();
-let guest=localStorage.getItem('hgx_guest_token'),session=localStorage.getItem('hgx_session_token');
-function headers(){const h={'Content-Type':'application/json'};if(guest)h['X-Guest-Token']=guest;if(session)h['X-Session-Token']=session;return h}
+let guest='',session='';try{localStorage.removeItem('hgx_guest_token');localStorage.removeItem('hgx_session_token')}catch(e){}/* auth tokens live in HttpOnly cookies, never web storage */
+function headers(){return{'Content-Type':'application/json'}}
 async function api(p,m='GET',b){const r=await fetch(p,{method:m,headers:headers(),body:b?JSON.stringify(b):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('Request failed '+r.status));return d}
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',4200)}
-async function ensureGuest(){if(guest||session)return;const d=await api('/api/guest','POST',{});guest=d.guest_token;localStorage.setItem('hgx_guest_token',guest)}
+async function ensureGuest(){if(guest||session)return;const d=await api('/api/guest','POST',{});if(d.authenticated)session='cookie';else guest='cookie'}
 const GAMES=[{id:'blackjack',name:'21 Sats Blackjack',sub:'Live · solo + table',ic:'21'},{id:'poker',name:'Poker',sub:'Coming soon',ic:'♠'},{id:'roulette',name:'Roulette',sub:'Coming soon',ic:'◎'},{id:'dice',name:'Dice',sub:'Coming soon',ic:'⚄'}];
 let favs=JSON.parse(localStorage.getItem('hgx_favs')||'["blackjack"]');
 function renderGames(){const q=($('search').value||'').toLowerCase();
@@ -210,20 +210,20 @@ document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>WIDGETS[+b.datase
 $('faucet').onclick=async()=>{try{await ensureGuest();await api('/api/faucet','POST',{});toast('Free play sats added.');load()}catch(e){toast(e.message)}};
 $('nip07').onclick=async()=>{if(!window.nostr){toast('No Nostr signer found. Install Alby or nos2x, or keep playing as guest.');return}
 try{const c=await api('/api/nostr/challenge');const ev=await window.nostr.signEvent({kind:22242,created_at:Math.floor(Date.now()/1000),tags:[],content:c.challenge});
-const d=await api('/api/nostr/login','POST',{event:ev,guest_token:guest});session=d.session_token||d.token;if(session)localStorage.setItem('hgx_session_token',session);toast('Logged in with Nostr.');load()}catch(e){toast('Nostr login failed: '+e.message)}};
+const d=await api('/api/nostr/login','POST',{event:ev});session='cookie';guest='';toast('Logged in with Nostr.');load()}catch(e){toast('Nostr login failed: '+e.message)}};
 async function load(){try{await ensureGuest();const s=await api('/api/state');
 $('bal').textContent=fmt(s.balances.play)+' sats';$('pbal').textContent=fmt(s.balances.play);$('rbal').textContent=fmt(s.balances.real);
 $('record').textContent=`${s.stats.wins}-${s.stats.losses}-${s.stats.pushes} · ${s.stats.hands} hands`;
 $('pname').textContent=s.player.display_name||s.player.label;$('avatar').textContent=($('pname').textContent[0]||'G').toUpperCase();
-$('ident').innerHTML=`${$('pname').textContent}<br><b>Play sats only — Real sats locked until the operator proof cycle</b>`;
+$('ident').textContent=$('pname').textContent;$('ident').appendChild(document.createElement('br'));const _ib=document.createElement('b');_ib.textContent='Play sats only — Real sats locked until the operator proof cycle';$('ident').appendChild(_ib);
 const vip=s.v11?.vip;if(vip){$('plevel').textContent=`LEVEL ${vip.level+1} · ${vip.title} · ${fmt(vip.xp)} XP`;$('xpfill').style.width=Math.min(100,8+vip.xp%100)+'%'}
 $('queue').textContent=`${s.seats.length} of ${s.max_seats} seats taken · phase: ${s.phase}`;
 $('last').textContent=localStorage.getItem('hgx_last_played')||'Not yet — today';
 const st=await api('/api/standings?window=week');
-$('hiscore').innerHTML=(st.standings||[]).slice(0,5).map(r=>`<div class="row"><span>#${r.rank} ${r.player}${r.you?' (you)':''}</span><b class="gold">${fmt(r.net)} sats</b></div>`).join('')||'No hands yet this week. Be first.';
-$('rankbox').innerHTML=(st.standings||[]).slice(0,3).map(r=>`#${r.rank} ${r.player} · ${fmt(r.net)}`).join('<br>')||'No rankings yet.';
+$('hiscore').innerHTML=(st.standings||[]).slice(0,5).map(r=>`<div class="row"><span>#${fmt(r.rank)} ${escHtml(r.player)}${r.you?' (you)':''}</span><b class="gold">${fmt(r.net)} sats</b></div>`).join('')||'No hands yet this week. Be first.';
+$('rankbox').innerHTML=(st.standings||[]).slice(0,3).map(r=>`#${fmt(r.rank)} ${escHtml(r.player)} · ${fmt(r.net)}`).join('<br>')||'No rankings yet.';
 const h=await api('/api/history');
-$('activity').innerHTML=(h.hands||[]).slice(0,5).map(x=>`<div class="row"><span>${x.round_name||'Hand'}</span><b class="${x.net>=0?'gold':''}">${x.net>=0?'+':''}${fmt(x.net)} sats</b></div>`).join('')||'No hands yet. Press PLAY SOLO.';
+$('activity').innerHTML=(h.hands||[]).slice(0,5).map(x=>`<div class="row"><span>${escHtml(x.round_name||'Hand')}</span><b class="${x.net>=0?'gold':''}">${x.net>=0?'+':''}${fmt(x.net)} sats</b></div>`).join('')||'No hands yet. Press PLAY SOLO.';
 }catch(e){$('next').innerHTML='Could not reach the table computer. <button class="btn" onclick="load()">Try again</button> Nothing is lost.'}}
 load();setInterval(load,15000);
 // #29: table-list states. Retry re-fetches only; it never retries a POST.
@@ -255,8 +255,8 @@ const chip=(l,v)=>'<span style="padding:8px 12px;border-radius:999px;background:
 const pc=x=>(x*100).toFixed(1)+'%';
 document.getElementById('heatOutcomes').innerHTML=chip('Next ten',pc(d.outcomes.p_next_ten))+chip('Next ace',pc(d.outcomes.p_next_ace))+chip('Blackjack next 2',pc(d.outcomes.p_blackjack_next_two))+chip('Dealer bust vs 6',pc(d.outcomes.rail_side.p_dealer_bust_vs_6))+chip('Dealer bust vs 10',pc(d.outcomes.rail_side.p_dealer_bust_vs_10))+chip('Insurance',d.outcomes.insurance.take?'TAKE':'decline')+chip('16 vs 10 best',d.hand.best_action)+chip('Hit bust 16',pc(d.hit_bust_probability['16']));
 const ranks=Object.entries(d.next_card.by_rank);const mx=Math.max(...ranks.map(r=>r[1]));
-document.getElementById('heatRanks').innerHTML=ranks.map(([r,p])=>'<span title="'+r+'" style="padding:8px;border-radius:10px;min-width:52px;text-align:center;background:rgba(247,147,26,'+(0.55+0.45*p/mx)+');color:#000"><b>'+r+'</b><br>'+pc(p)+'</span>').join('');
-const ups=d.stand_ev_heatmap.dealer_ups;let g='<table class="heat-table"><caption>Stand EV by player total (rows) and dealer upcard (columns)</caption><thead><tr><th scope="col">Total \\ Dealer</th>'+ups.map(u=>'<th scope="col" title="Dealer upcard '+u+'">'+u+'</th>').join('')+'</tr></thead><tbody>';
+document.getElementById('heatRanks').innerHTML=ranks.map(([r,p])=>'<span title="'+escHtml(r)+'" style="padding:8px;border-radius:10px;min-width:52px;text-align:center;background:rgba(247,147,26,'+(0.55+0.45*Number(p||0)/mx)+');color:#000"><b>'+escHtml(r)+'</b><br>'+pc(p)+'</span>').join('');
+const ups=d.stand_ev_heatmap.dealer_ups;let g='<table class="heat-table"><caption>Stand EV by player total (rows) and dealer upcard (columns)</caption><thead><tr><th scope="col">Total \\ Dealer</th>'+ups.map(u=>'<th scope="col" title="Dealer upcard '+escHtml(u)+'">'+escHtml(u)+'</th>').join('')+'</tr></thead><tbody>';
 for(const t of d.stand_ev_heatmap.player_totals){g+='<tr><th scope="row" title="Player total '+t+'">'+t+'</th>'+ups.map(u=>{const v=d.stand_ev_heatmap.ev[t][u];const col=v>=0?'rgba(46,204,113,'+Math.min(0.95,0.55+v)+')':'rgba(231,76,60,'+Math.min(0.95,0.55-v)+')';return '<td title="Stand EV '+v.toFixed(2)+' with player '+t+' versus dealer '+u+'" style="background:'+col+';color:#000">'+v.toFixed(2)+'</td>';}).join('')+'</tr>';}
 const heatEl=document.getElementById('heatGrid');const heatScroll=heatEl.scrollLeft;heatEl.innerHTML=g+'</tbody></table>';heatEl.scrollLeft=heatScroll;}catch(e){}}
 heatRefresh();setInterval(heatRefresh,5000);
@@ -286,7 +286,7 @@ h+=s.seats.map(x=>chip('Seat '+x.seat+' '+x.label+' · '+x.bet_sats+' '+x.curren
 h+='<p>Phase <b>'+esc(s.phase)+'</b> · seats '+s.seats_taken+'/'+s.max_seats+' · spectators '+s.spectators+' · rail aggregate '+esc(s.rail_aggregate.map(a=>'seat '+a.seat+' '+a.pick+' ×'+a.count+' ('+a.amount_sats+' sats)').join(', ')||'none')+'</p>';
 $('spec19View').innerHTML=h;}catch(e){$('spec19Status').textContent='Delayed rail unavailable: '+e.message;}}
 async function replays(){try{const d=await(await fetch('/api/spectator19/replays?limit=20')).json();
-$('spec19ReplaySel').innerHTML=d.replays.length?d.replays.map(r=>'<option value="'+r.hand_id+'">#'+r.hand_id+' '+esc(r.round_slug||'')+' · '+r.net_sats+' '+esc(r.currency)+' sats</option>').join(''):'<option value="">No settled replays yet</option>';
+$('spec19ReplaySel').innerHTML=d.replays.length?d.replays.map(r=>'<option value="'+fmt(r.hand_id)+'">#'+fmt(r.hand_id)+' '+esc(r.round_slug||'')+' · '+fmt(r.net_sats)+' '+esc(r.currency)+' sats</option>').join(''):'<option value="">No settled replays yet</option>';
 if(d.replays.length)loadReplay(d.replays[0].hand_id);}catch(e){}}
 async function loadReplay(id){if(!id)return;const d=await(await fetch('/api/spectator19/replay?hand_id='+encodeURIComponent(id))).json();
 steps=d.steps||[];step=0;share=(d.share_card||{}).text||'';showStep();}

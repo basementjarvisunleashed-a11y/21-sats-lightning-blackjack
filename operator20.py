@@ -65,7 +65,8 @@ def reconcile(ledger_sats, cashier_sats):
 
 def announcement_payload(table_name, network, block_height):
     """Unsigned Nostr announcement draft; signing stays in operator signer."""
-    name = re.sub(r"[^A-Za-z0-9 _\-]", "", str(table_name or "21 Sats"))[:60]
+    name = "".join(ch for ch in str(table_name or "21 Sats")
+                   if ch.isalnum() or ch in " _-")[:60]
     net = check_network(network)
     try:
         height = max(0, int(block_height))

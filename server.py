@@ -128,6 +128,10 @@ REQUIRE_DEALER_NODE = os.environ.get("REQUIRE_DEALER_NODE", "1") == "1"
 # never exposed in any response.
 LND_REST_URL = os.environ.get("LND_REST_URL", "").rstrip("/")
 LND_MACAROON_HEX = os.environ.get("LND_MACAROON_HEX", "")
+# LND REST serves a self-signed cert: pin it by pointing this at the
+# cert file (tls.cert from the LND data dir). TLS is always verified;
+# there is no unverified fallback (CodeQL TLS alert, 2026-12-19).
+LND_TLS_CERT = os.environ.get("LND_TLS_CERT", "")
 # Nostr: comma-separated relay URLs (ws:// or wss://). When set, settled
 # hands are published as kind-1 notes from the table's own keypair.
 NOSTR_RELAYS = [r.strip() for r in os.environ.get("NOSTR_RELAYS", "").split(",") if r.strip()]
@@ -3588,8 +3592,11 @@ def _lnd_direct_check():
             headers["Grpc-Metadata-macaroon"] = LND_MACAROON_HEX
         req = urllib.request.Request(LND_REST_URL + "/v1/getinfo",
                                      headers=headers)
-        # LND serves a self-signed cert on the dealer's own machine.
-        ctx = ssl._create_unverified_context()
+        # LND serves a self-signed cert on the dealer's own machine:
+        # verify against the pinned cert file when configured, else the
+        # system trust store. Never unverified (macaroon is in flight).
+        ctx = ssl.create_default_context(
+            cafile=LND_TLS_CERT or None)
         with urllib.request.urlopen(req, timeout=5, context=ctx) as r:
             info = json.loads(r.read().decode() or "{}")
         result.update(reachable=True,
@@ -3842,16 +3849,25 @@ def _validate_endpoint(endpoint):
     if not isinstance(endpoint, str):
         raise ValueError("guardian endpoint must be host:port text")
     endpoint = endpoint.strip()
-    m = re.fullmatch(r"([A-Za-z0-9._\-]+|\[[0-9A-Fa-f:]+\]):(\d{1,5})",
-                     endpoint)
-    if not m or not (1 <= int(m.group(2)) <= 65535):
+    # Linear-time parse, no regex on user input (CodeQL ReDoS).
+    host, sep, port = endpoint.rpartition(":")
+    host_ok = bool(host) and len(host) <= 253 and all(
+        ch.isalnum() or ch in "._-" for ch in host)
+    if host.startswith("[") and host.endswith("]"):
+        try:
+            ipaddress.IPv6Address(host[1:-1]); host_ok = True
+        except ValueError:
+            host_ok = False
+    if not sep or not host_ok or not port.isdigit() or len(port) > 5 \
+            or not (1 <= int(port) <= 65535):
         raise ValueError("guardian endpoint must be host:port "
                          "(e.g. guardian.example.com:8173)")
     return endpoint
 
 
 def _fedi_compose_snippet(name, slot):
-    gname = re.sub(r"[^a-z0-9\-]", "-", (name or f"guardian-{slot}").lower())
+    gname = "".join(ch if ch.isalnum() or ch == "-" else "-"
+                    for ch in (name or f"guardian-{slot}").lower())
     return (
         "# fedimintd for guardian slot %d (%s) - run on YOUR machine,\n"
         "# next to your Bitcoin Core. Fill the RPC placeholders locally;\n"
@@ -4462,9 +4478,11 @@ def validate_table_url(url):
         raise ValueError("table url must have a host and no credentials")
     if host.endswith(".onion"):
         label = host[:-6]
-        if not re.fullmatch(r"[a-z2-7]{16}|[a-z2-7]{56}", label):
+        if len(label) not in (16, 56) or not all(
+                ch in "abcdefghijklmnopqrstuvwxyz234567" for ch in label):
             raise ValueError("onion address is not a valid v2/v3 onion")
-    elif not re.fullmatch(r"[a-z0-9.-]+", host) or ".." in host:
+    elif ".." in host or len(host) > 253 or not all(
+            ch.isalnum() or ch in ".-" for ch in host):
         raise ValueError("table url host is not valid")
     if parsed.fragment:
         raise ValueError("table url must not carry a fragment")
@@ -4494,11 +4512,12 @@ def normalize_announce(body):
     if not isinstance(body, dict):
         raise ValueError("announce body must be an object")
     tid = body.get("table_id")
-    if not isinstance(tid, str) or \
-            not re.fullmatch(r"[A-Za-z0-9._-]{3,80}", tid.strip()):
+    if not isinstance(tid, str) or not 3 <= len(tid.strip()) <= 80 or \
+            not all(ch.isalnum() or ch in "._-" for ch in tid.strip()):
         raise ValueError("table_id must be 3-80 chars of [A-Za-z0-9._-]")
     game_id = str(body.get("game_id") or "blackjack").strip().lower()
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,31}", game_id):
+    if not 2 <= len(game_id) <= 32 or not game_id[0].isalnum() or \
+            not all(ch.isalnum() or ch == "-" for ch in game_id):
         raise ValueError("game_id must be a slug like 'blackjack'")
     access = str(body.get("access") or "").strip().lower()
     access = {"public": "anyone", "private": "invite"}.get(access, access)
@@ -5936,8 +5955,30 @@ def publish_round_proof(c):
     return True
 
 
+def _cookie(handler, name):
+    raw = handler.headers.get("Cookie", "") or ""
+    for part in raw.split(";"):
+        k, sep, v = part.strip().partition("=")
+        if sep and k == name:
+            return v.strip()
+    return ""
+
+
+def _auth_cookie(handler, name, value, max_age):
+    # HttpOnly: browser JS never reads or persists auth tokens
+    # (CodeQL clear-text storage, 2026-12-19). SameSite=Lax keeps
+    # cross-site POSTs from carrying it. Secure whenever the
+    # request arrived over HTTPS (funnel / reverse proxy).
+    proto = (handler.headers.get("X-Forwarded-Proto", "")
+             .split(",")[0].strip().lower())
+    secure = "; Secure" if proto == "https" else ""
+    return (f"{name}={value}; Path=/; HttpOnly; SameSite=Lax; "
+            f"Max-Age={max_age}{secure}")
+
+
 def current_player(handler, c):
-    token = handler.headers.get("X-Session-Token", "")
+    token = handler.headers.get("X-Session-Token", "") or \
+        _cookie(handler, "hgx_session")
     if token:
         token_hash = hashlib.sha256(token.encode()).hexdigest()
         row = c.execute(
@@ -5954,7 +5995,8 @@ def current_player(handler, c):
     if nip98:
         return nip98
     guest_player = _guest_player_for_token(
-        c, handler.headers.get("X-Guest-Token", ""))
+        c, handler.headers.get("X-Guest-Token", "") or
+        _cookie(handler, "hgx_guest"))
     return guest_player or GUEST
 
 
@@ -6209,7 +6251,8 @@ def nostr_readonly_login(c, value):
     return result
 
 def session_signer(handler, c):
-    token = handler.headers.get("X-Session-Token", "")
+    token = handler.headers.get("X-Session-Token", "") or \
+        _cookie(handler, "hgx_session")
     if not token:
         return None
     return kv_get(c, "session_signer:" +
@@ -6448,7 +6491,8 @@ def nostr_zap(c, to_value, amount_sats, lud16="", comment="", player=GUEST):
                 "gate": "recipient has no lud16 Lightning address on relays; "
                         "zap cannot settle - use tip/nutzap instead"}
     name, domain = lud16.split("@", 1)
-    if len(name) > 64 or not re.fullmatch(r"[A-Za-z0-9._%+-]+", name) or not _valid_domain(domain):
+    if not name or len(name) > 64 or not all(
+            ch.isalnum() or ch in "._%+-" for ch in name) or not _valid_domain(domain):
         return {"zap_request_event_id": request["id"], "settled": False, "gate": "invalid Lightning address"}
     try:
         with _safe_urlopen(
@@ -9001,7 +9045,8 @@ def webpush_send(c, sub, payload):
     body = salt + (4096).to_bytes(4, "big") + bytes([65]) + eph_pub + \
         _aes_gcm_encrypt(cek, nonce, payload + b"\x02")
     d, pub = vapid_keys(c)
-    origin = re.match(r"https://[^/]+", endpoint).group(0)
+    _ep = urlparse(endpoint)
+    origin = f"{_ep.scheme}://{_ep.netloc}"
     header = _b64u(json.dumps({"typ": "JWT", "alg": "ES256"}).encode())
     claims = _b64u(json.dumps({"aud": origin,
                                "exp": int(time.time()) + 3600,
@@ -9541,8 +9586,30 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for cookie in getattr(self, "_pending_cookies", []):
+            self.send_header("Set-Cookie", cookie)
+        self._pending_cookies = []
         self.end_headers()
         self.wfile.write(body)
+
+    def queue_auth_cookies(self, result):
+        # Any result carrying a fresh token also sets it as an
+        # HttpOnly cookie, so browsers never store tokens in
+        # localStorage. Non-browser API clients may still use the
+        # token from the JSON body / headers.
+        if not isinstance(result, dict):
+            return
+        pending = getattr(self, "_pending_cookies", [])
+        if result.get("session_token"):
+            pending.append(_auth_cookie(
+                self, "hgx_session", result["session_token"],
+                30 * 24 * 3600))
+            pending.append(_auth_cookie(self, "hgx_guest", "", 0))
+        elif result.get("guest_token"):
+            pending.append(_auth_cookie(
+                self, "hgx_guest", result["guest_token"],
+                180 * 24 * 3600))
+        self._pending_cookies = pending
 
     def read_json(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -9791,25 +9858,25 @@ class Handler(BaseHTTPRequestHandler):
                 elif path in ("/icon-180.png", "/icon-192.png",
                               "/icon-512.png", "/icon-maskable-512.png",
                               "/favicon-32.png", "/apple-touch-icon.png"):
+                    _digits = "".join(
+                        ch for ch in path if ch.isdigit())
                     size = {"180": 180, "192": 192, "512": 512,
-                            "32": 32}.get(
-                                re.search(r"(\d+)\.png", path).group(1)
-                                if re.search(r"(\d+)\.png", path) else "180",
-                                180)
+                            "32": 32}.get(_digits, 180)
                     self.send_bytes(_coin_png(
                         size, size, maskable="maskable" in path),
                         "image/png")
                 elif path.startswith("/splash/") and \
                         path.endswith(".png"):
-                    m = re.match(r"/splash/(\d+)x(\d+)\.png", path)
-                    if not m or (int(m.group(1)), int(m.group(2))) \
-                            not in SPLASH_SIZES and \
-                            (int(m.group(2)), int(m.group(1))) \
-                            not in SPLASH_SIZES:
+                    _dims = path[len("/splash/"):-len(".png")] \
+                        .split("x")
+                    if len(_dims) != 2 or not all(
+                            d.isdigit() and len(d) <= 5 for d in _dims):
                         raise ValueError("unknown splash size")
-                    self.send_bytes(_coin_png(int(m.group(1)),
-                                              int(m.group(2))),
-                                    "image/png")
+                    _w, _h = int(_dims[0]), int(_dims[1])
+                    if (_w, _h) not in SPLASH_SIZES and \
+                            (_h, _w) not in SPLASH_SIZES:
+                        raise ValueError("unknown splash size")
+                    self.send_bytes(_coin_png(_w, _h), "image/png")
                 elif path == "/api/ios":
                     self.send_json(ios_info())
                 elif path == "/api/push/vapid":
@@ -10128,7 +10195,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(result)
                 elif path == "/api/nostr/login/nip46/status":
                     q = parse_qs(urlparse(self.path).query)
-                    self.send_json(nip46_status(q.get("pending_id", [""])[0]))
+                    _st = nip46_status(q.get("pending_id", [""])[0])
+                    if isinstance(_st.get("result"), dict):
+                        self.queue_auth_cookies(_st["result"])
+                    self.send_json(_st)
                 elif path == "/api/nostr/challenge":
                     with db() as c:
                         result = nostr_challenge(c)
@@ -10350,7 +10420,20 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == "/api/entropy":
                     result = contribute_entropy(c, body.get("seed"), player)
                 elif path == "/api/guest":
-                    result = create_guest_token(c)
+                    if _cookie(self, "hgx_session") and \
+                            player != GUEST and \
+                            not str(player).startswith("guest:"):
+                        result = {"authenticated": True,
+                                  "player": player,
+                                  "balances": balances(c, player)}
+                    elif _cookie(self, "hgx_guest") and \
+                            str(player).startswith("guest:"):
+                        result = {"guest_token":
+                                  _cookie(self, "hgx_guest"),
+                                  "player": player, "existing": True,
+                                  "balances": balances(c, player)}
+                    else:
+                        result = create_guest_token(c)
                 elif path == "/api/session/handoff":
                     result = session_handoff_create(c, player)
                 elif path == "/api/session/redeem":
@@ -10390,9 +10473,13 @@ class Handler(BaseHTTPRequestHandler):
                     result = nostr_login(
                         c, body.get("event"),
                         body.get("guest_token") or
-                        self.headers.get("X-Guest-Token", ""))
+                        self.headers.get("X-Guest-Token", "") or
+                        _cookie(self, "hgx_guest"))
                 elif path == "/api/nostr/logout":
-                    token = self.headers.get("X-Session-Token", "")
+                    token = self.headers.get("X-Session-Token", "") or \
+                        _cookie(self, "hgx_session")
+                    self._pending_cookies = [_auth_cookie(
+                        self, "hgx_session", "", 0)]
                     c.execute("DELETE FROM sessions WHERE token_hash=?",
                               (hashlib.sha256(token.encode()).hexdigest(),))
                     result = {"ok": True}
@@ -10518,7 +10605,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = nostr_readonly_login(c, body.get("npub") or body.get("pubkey"))
                 elif path == "/api/nostr/login/nip46":
                     result = nip46_start(c, body.get("bunker_uri") or body.get("uri"),
-                                         body.get("guest_token", ""))
+                                         body.get("guest_token", "") or
+                                         _cookie(self, "hgx_guest"))
                 elif path == "/api/nostr/login/nip55":
                     result = nip55_intent(c, body.get("callback", ""))
                 elif path == "/api/nostr/dm-invite":
@@ -10583,6 +10671,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"error": "not found"}, 404)
                     return
                 c.commit()
+            self.queue_auth_cookies(result)
             self.send_json(result)
         except RegistryRateLimited as e:
             self.send_json({"error": str(e)}, 429)

@@ -182,3 +182,9 @@ TLS always verified with LND_TLS_CERT pinning for the self-signed
 cert; user-input regexes replaced with linear-time parsers.
 197/197 tests. Zero open claimed only from the Security tab after
 the CodeQL re-run. Play sats fake, real sats gated.
+
+## CodeQL live 5 + only-way real sats announcement seed (2026-12-19)
+Clear-text storage / TLS / response splitting / cookie fixed in code.
+Real sats enforcement: the only way real sats run is dealer Bitcoin
+node (Core RPC verified) + LND (direct REST verified) locally. No
+bypass, no cashier-only, no public-tip, no mock. Play sats fake.

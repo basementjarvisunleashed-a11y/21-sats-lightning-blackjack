@@ -14,6 +14,7 @@ import json
 import os
 import socket
 import ssl
+import ipaddress
 import struct
 import time
 from urllib.parse import urlparse
@@ -243,9 +244,21 @@ def _ws_recv(sock):
     return payload.decode(errors="replace")
 
 
+def _require_secure_relay(parsed):
+    host=(parsed.hostname or "").lower()
+    local=host in ("localhost","host.docker.internal") or host.endswith((".local",".internal"))
+    if not local:
+        try:
+            ip=ipaddress.ip_address(host); local=ip.is_loopback or ip.is_private or ip.is_link_local
+        except ValueError: pass
+    if parsed.scheme=="wss" and host: return
+    if parsed.scheme=="ws" and local: return
+    raise ValueError("relay must use wss:// (ws only for local relays)")
+
 def publish_to_relay(relay_url, event, timeout=10):
     """Publish one event; return the relay's OK response text."""
     parsed = urlparse(relay_url)
+    _require_secure_relay(parsed)
     host = parsed.hostname
     port = parsed.port or (443 if parsed.scheme == "wss" else 80)
     path = parsed.path or "/"
@@ -439,6 +452,7 @@ def entity_decode(s):
 # relay client: query/count/auth + pool health
 def _ws_connect(relay_url, timeout=8):
     parsed = urlparse(relay_url)
+    _require_secure_relay(parsed)
     host, port = parsed.hostname, parsed.port or (443 if parsed.scheme == "wss" else 80)
     path = parsed.path or "/"
     raw = socket.create_connection((host, port), timeout=timeout)

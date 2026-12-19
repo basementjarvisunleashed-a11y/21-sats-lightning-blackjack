@@ -1569,18 +1569,21 @@ class V8UnitTest(unittest.TestCase):
             self.assertFalse(check["real_sats_allowed"])
             with self.assertRaises(ValueError):
                 sv.require_real_sats()
-            # local tip source but no cashier/LND -> still locked
+            # local tip URL + env-override height is a test pin, not
+            # live Core evidence -> core leg honestly does not pass
             sv.BLOCK_TIP_URL = "http://localhost/api"
             sv._NODE_CACHE.update(at=0, key=None, value=None)
             check = sv.dealer_node_check()
-            self.assertTrue(check["core"]["pass"])
+            self.assertFalse(check["core"]["pass"])
+            self.assertFalse(check["core"]["rpc_verified"])
             self.assertFalse(check["lnd"]["pass"])
             with self.assertRaises(ValueError):
                 sv.require_real_sats()
-            # operator escape hatch
+            # no escape hatch: REQUIRE_DEALER_NODE cannot bypass
             sv.REQUIRE_DEALER_NODE = False
             sv._NODE_CACHE.update(at=0, key=None, value=None)
-            sv.require_real_sats()
+            with self.assertRaises(ValueError):
+                sv.require_real_sats()
         finally:
             (sv.BLOCK_TIP_URL, sv.MOCK_LNBITS,
              sv.REQUIRE_DEALER_NODE, sv.ALLOW_REAL_SATS) = saved
@@ -1718,11 +1721,12 @@ class V8HttpTest(unittest.TestCase):
                 time.sleep(0.2)
             self.assertEqual(health["version"], 19)
             self.assertEqual(health["access"]["mode"], "anyone")
-            # node-check public summary: local tip + mock LND passes
+            # node-check honesty: mock + env tip never passes real sats
             status, check = call("/api/dealer/node-check")
             self.assertEqual(status, 200)
-            self.assertTrue(check["dealer_runs_core_and_lnd_locally"])
-            self.assertTrue(check["real_sats_allowed"])
+            self.assertFalse(check["dealer_runs_core_and_lnd_locally"])
+            self.assertFalse(check["real_sats_allowed"])
+            self.assertTrue(check["mock_simulated_sats"])
             # dealer auth: no token and wrong token are 403
             status, _ = call("/api/dealer/access", {"mode": "invite"})
             self.assertEqual(status, 403)

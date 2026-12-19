@@ -130,7 +130,7 @@ body{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 <div class="hero"><div class="cards-art" aria-hidden="true"><div class="pc a">A<small>♠</small></div><div class="pc j red">J<small>♥</small></div><div class="chip21">21</div></div>
 <h1>BLACKJACK<br><span class="goldtxt">CHAMPIONSHIP</span></h1>
 <p>Bitcoin blackjack on your own node. Your keys, your sats, proof you can verify. No fiat, no KYC, no accounts.</p>
-<p><span class="verbadge">v18.0</span> <b>Play sats only.</b> Real sats stay locked until this earns it.</p>
+<p><span class="verbadge">v18.0</span> <b>Play sats only.</b> Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions.</p>
 <div class="playrow"><button class="play" onclick="location.href='/blackjack?solo=1'">▶ PLAY SOLO</button>
 <button class="play2" onclick="location.href='/blackjack'">PLAY AT TABLE</button>
 <div class="stat">Last played<b id="last">—</b></div><div class="stat">Your record<b id="record">—</b></div><div class="stat">Balance<b id="bal">— sats</b></div></div>
@@ -191,7 +191,7 @@ $('fav').innerHTML=GAMES.filter(g=>favs.includes(g.id)).map(row).join('')||'<p c
 function pick(id){if(id==='blackjack')location.href='/blackjack?solo=1';else toast('Coming soon — Blackjack is live. Press PLAY SOLO.')}
 function fav(id){favs=favs.includes(id)?favs.filter(x=>x!==id):[...favs,id];localStorage.setItem('hgx_favs',JSON.stringify(favs));renderGames()}
 $('search').oninput=renderGames;renderGames();
-$('notes').value=localStorage.getItem('hgx_notes')||'';$('notes').oninput=e=>localStorage.setItem('hgx_notes',e.target.value);
+/* notes are session-only: never persisted to web storage */
 const WIDGETS=[
 ['Who you are','Guest or Nostr identity. Balance follows your npub after login.','Log in with Nostr',()=>$('nip07').click()],
 ['Your money','Play sats now. Real sats locked until the operator proof cycle.','Open cashier',()=>location.href='/blackjack#cashier'],
@@ -236,7 +236,7 @@ async function loadTables(){const status=$('tableStatus');
  try{const d=await api('/api/registry/games');const tables=Array.isArray(d.games)?d.games:[];
   tablesLoaded=true;lastGoodTables=tables;
   if(!tables.length){$('tableList').innerHTML='';status.className='state-box';status.innerHTML='<b>No tables yet.</b> Next action: press PLAY SOLO above, or create/join the Genesis table when it appears here.';return}
-  renderTables(tables);status.className='state-box';status.textContent=tables.length+' table'+(tables.length===1?'':'s')+' available. Play sats are fake; real sats remain locked.';
+  renderTables(tables);status.className='state-box';status.textContent=tables.length+' table'+(tables.length===1?'':'s')+' available. Play sats are fake. Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. No bypass, no cashier-only, no public-tip, no mock.';
  }catch(e){status.className='state-box error';status.innerHTML='<b>Tables could not be loaded.</b> '+escHtml(e.message||'The table computer did not answer.')+(lastGoodTables&&lastGoodTables.length?' Showing the last good list below.':'')+' <button class="btn" type="button" id="tableRetry">Retry</button>';
   $('tableRetry').onclick=loadTables;if(lastGoodTables)renderTables(lastGoodTables)}}
 loadTables();setInterval(loadTables,15000);
@@ -265,7 +265,7 @@ heatRefresh();setInterval(heatRefresh,5000);
 <section id="spectator19" aria-labelledby="spec19Title" style="margin:18px;padding:16px;border:2px solid #2ecc71;border-radius:16px;background:#071a12;color:#fff;overflow-x:auto">
 <style>#spectator19 button{min-height:48px;padding:10px 16px;border-radius:999px;cursor:pointer}#spectator19 button:focus-visible,#spectator19 select:focus-visible{outline:3px solid #f5c542;outline-offset:2px}@media (prefers-reduced-motion:reduce){#spectator19 *{transition:none!important;animation:none!important}}</style>
 <h2 id="spec19Title">👀 Spectator Rail v19 — delayed, hole-card hidden</h2>
-<p><b>84 live / 16 roadmap</b> spectator features. <span id="spec19Delay">30s delay</span> · guests welcome · no pressure, exits open · play sats fake, real sats gated.</p>
+<p><b>84 live / 16 roadmap</b> spectator features. <span id="spec19Delay">30s delay</span> · guests welcome · no pressure, exits open · play sats fake. Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. No bypass, no cashier-only, no public-tip, no mock.</p>
 <p id="spec19Status" role="status" aria-live="polite">Loading delayed rail…</p>
 <div id="spec19View" aria-live="polite"></div>
 <p><button type="button" id="spec19Refresh">Refresh delayed view</button> <button type="button" id="spec19Pause" aria-pressed="false">Pause refresh</button>

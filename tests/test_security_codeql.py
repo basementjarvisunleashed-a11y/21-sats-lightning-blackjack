@@ -61,7 +61,7 @@ class SsrfGuard(unittest.TestCase):
             self.assertIn("escHtml(r.player)", html) if page=="lobby.html" else None
         self.assertIn("escHtml(seat.player)", open(os.path.join(root,"index.html")).read())
         # HttpOnly cookie auth present
-        self.assertIn("HttpOnly; SameSite=Lax", server_src)
+        self.assertIn("HttpOnly; Secure;", server_src)
         self.assertIn('queue_auth_cookies', server_src)
         # ReDoS: evil inputs to former regex parsers return fast/false
         import time, sovereign, bitcoin17
@@ -73,4 +73,58 @@ class SsrfGuard(unittest.TestCase):
         self.assertIn("usd", bitcoin17.denomination("10 USD dollars")["flagged"])
         self.assertFalse(sovereign.invoice("lnbc"+"9"*5000+"1qqqqqq")["valid"])
         self.assertLess(time.time()-t0, 2.0)
+    def test_live5_storage_tls_splitting_cookie_node_audit(self):
+        root=os.path.dirname(sv.__file__)
+        src=open(sv.__file__).read()
+        # clear-text storage: generated table secret never written;
+        # Cashu bearer material encrypted at rest, fail-closed real
+        self.assertNotIn('path.write_text(json.dumps({"secret"', src)
+        self.assertIn("encrypt_at_rest(json.dumps(change_proofs))", src)
+        self.assertIn("encrypt_at_rest(token)", src)
+        enc=sv.encrypt_at_rest("cashu-secret-material")
+        self.assertTrue(enc.startswith("enc:v1:"))
+        self.assertNotIn("cashu-secret-material", enc)
+        self.assertEqual(sv.decrypt_at_rest(enc), "cashu-secret-material")
+        with self.assertRaises(ValueError):
+            sv.decrypt_at_rest(enc[:-4]+"AAAA")
+        # TLS / insecure protocol: public https only, local http only
+        self.assertEqual(sv._require_secure_endpoint(
+            "https://example.com", "x"), "https://example.com")
+        self.assertEqual(sv._require_secure_endpoint(
+            "http://127.0.0.1:5000", "x"), "http://127.0.0.1:5000")
+        for bad in ("http://example.com", "https://u:p@example.com",
+                    "ftp://example.com"):
+            with self.assertRaises(ValueError): sv._require_secure_endpoint(bad,"x")
+        with self.assertRaises(ValueError):
+            sv._assert_public_url("http://example.com/")
+        import nostr as nl
+        from urllib.parse import urlparse
+        with self.assertRaises(ValueError):
+            nl._require_secure_relay(urlparse("ws://relay.example.com"))
+        nl._require_secure_relay(urlparse("wss://relay.example.com"))
+        nl._require_secure_relay(urlparse("ws://127.0.0.1:7777"))
+        # cookie + response splitting
+        class H: headers={}
+        cookie=sv._auth_cookie(H(), "hgx_session", "abc-DEF_123", 3600)
+        self.assertIn("HttpOnly; Secure; SameSite=Lax", cookie)
+        for bad in ("x\r\nSet-Cookie: evil=1", "x; Secure", "x y"):
+            with self.assertRaises(ValueError):
+                sv._auth_cookie(H(), "hgx_session", bad, 3600)
+        self.assertIn("safe_name", src)
+        self.assertIn('cookie.startswith(("hgx_session=", "hgx_guest="))', src)
+        # node/LND audit honesty
+        self.assertIn("_core_rpc_check", src)
+        self.assertIn("env-override pin, LNbits cashier", open(os.path.join(root,"docs/REAL-SATS-RUNBOOK.md")).read())
+        self.assertIn('direct["macaroon_configured"]', src)
+        self.assertIn('direct["url_https"]', src)
+        # only way real sats: Core RPC + direct LND, no bypass
+        self.assertIn("REQUIRE_DEALER_NODE = True", src)
+        self.assertNotIn("not REQUIRE_DEALER_NODE or node_pass", src)
+        self.assertIn("only_way_real_sats", src)
+        self.assertIn("cashier alone never passes", src)
+        # lobby notes / capacitor URL storage
+        self.assertNotIn("hgx_notes", open(os.path.join(root,"lobby.html")).read())
+        cap=open(os.path.join(root,"capacitor/www/index.html")).read()
+        self.assertIn("url.origin+url.pathname", cap)
+        self.assertNotIn("setItem(KEY,url.href)", cap)
 if __name__=="__main__": unittest.main()

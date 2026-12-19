@@ -71,7 +71,7 @@ the rail; a signer only proves replay ownership. Lobby + table panels
 with aria-live narration, colour+number totals, keyboard controls.
 API `/api/spectator19/*` · docs
 [FEATURES-100-SPECTATOR.md](docs/FEATURES-100-SPECTATOR.md).
-Play sats fake; real sats gated.
+Play sats fake. **Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. No bypass, no cashier-only, no public-tip, no mock.**
 
 ## Call for frontend contributors - help fix the front end
 
@@ -95,7 +95,7 @@ No blank tabs, no ignored menus — start anywhere:
 - **[Wiki](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki)** — guided tour: Getting Started, Counting, Heatmap, Responsible Play, FAQ, Glossary, Frontend Overhaul (14 pages)
 - **[Social preview](https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/21-sats-social-preview.png)** - repo Settings preview + website og:image/twitter:image; announcement in [Discussions #22](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions/22), audit in [#11](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/11)
 - **[Frontend overhaul](docs/FRONTEND-OVERHAUL.md)** - fork/fix readiness: architecture, API contracts, design system; completed first slices [#26](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/26)-[#29](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/29); start at [CONTRIBUTING](CONTRIBUTING.md)
-- **Backend Bitcoin roadmap continues** - [#14 Sovereign operator](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/14) + [#13 Rail side](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/13); 79 live / 21 roadmap, real sats gated until LND funded + proof cycle
+- **Backend Bitcoin roadmap continues** - [#14 Sovereign operator](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/14) + [#13 Rail side](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/issues/13); 79 live / 21 roadmap, only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions
 - **[Security](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/security)** — private vulnerability reporting, Dependabot, CodeQL, secret scanning (see [`SECURITY.md`](SECURITY.md))
 - **[Releases](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases)** — versioned downloads
 
@@ -437,7 +437,7 @@ Open source (MIT) in every format — full matrix and honest gates in
   [docs/PACKAGING.md](docs/PACKAGING.md#steam-deck--every-screen)).
   No AppImage/Flatpak yet.
 
-## v18.0.0 final — play sats now, real sats gated
+## v18.0.0 final — play sats now, only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions
 
 **Play on the website with fake (play) sats:** https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/ — embedded playable table, no real sats. Live Genesis Table: https://hgx.tailde0a74.ts.net/blackjack?solo=1
 

@@ -2,7 +2,7 @@
 
 Thesis: incentivize everyone to run a Bitcoin node + LND + Nostr.
 Self-sovereign degeneracy / betting / gambling. Play/fake sats first;
-real sats gated everywhere below until the operator proof cycle.
+only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions everywhere below until the operator proof cycle.
 
 > **Release status (2026-12-17): `v18.0.0` final is the current
 > release** (no longer beta) with Windows
@@ -33,7 +33,7 @@ ALLOW_REAL_SATS=0, data in ~/.hgx-arcade, browser opens lobby.
 
 Verify a package: launch it, lobby loads, PLAY SOLO, chip, BET & DEAL,
 stand, settle, REBET & DEAL. That is the core loop; anything else is
-final v18.0.0 surface; real sats gated, labelled as such.
+final v18.0.0 surface; only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions, labelled as such.
 
 ## Steam Deck + every screen
 

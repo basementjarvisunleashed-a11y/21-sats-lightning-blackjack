@@ -61,3 +61,20 @@ in code, none dismissed:
 Proof: `tests/test_security_codeql.py::test_actual_live_7_dom_storage_tls_redos`
 plus full suite. Zero open is claimed only from the Security tab
 after the CodeQL re-run on the merged PR.
+
+## Live 5 + node/LND enforcement (2026-12-19 follow-up)
+Clear-text storage: generated table Nostr secret is never written to
+disk (operator env/pre-existing file only, else ephemeral); Cashu
+change proofs and withdrawal bearer tokens are authenticated-
+encrypted at rest (`AT_REST_ENCRYPTION_KEY`, fail closed for real
+Cashu); lobby notes session-only; Capacitor stores origin+path only.
+TLS/insecure protocol: public fetches https-only; credentialed
+endpoints (LNbits, Fedimint, LND, Core RPC, registry) https or
+operator-local only; Nostr relays wss public / ws local only.
+Response splitting: cookie name/value and download filename/content
+type allowlist-validated; unvalidated Set-Cookie never emitted.
+Cookie: HttpOnly + Secure always + SameSite=Lax.
+Backend node/LND audit: only way real sats run is Core RPC verified
++ direct LND REST verified locally; tip source/cashier/mock/env
+override/REQUIRE_DEALER_NODE never pass. Zero open claimed only from
+Security tab after CodeQL re-run on merged PR.

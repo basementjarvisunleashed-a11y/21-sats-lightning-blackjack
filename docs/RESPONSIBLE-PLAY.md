@@ -2,7 +2,7 @@
 
 21 Sats is built for self-sovereign degeneracy — and sovereignty
 includes the right to stop. Play sats are free and unlimited to
-learn on; real sats are locked until the operator proof cycle. If gambling stops being fun,
+learn on; Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions. If gambling stops being fun,
 help is free, confidential, and not judgemental.
 
 ## Get help now

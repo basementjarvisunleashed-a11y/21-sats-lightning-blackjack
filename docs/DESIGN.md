@@ -1,8 +1,6 @@
 # Design standard — HGX Arcade
 
-**Status: v18.0.0 final.** Play sats ship now. Real sats stay locked until the
-frontend quality bar, dealer node and Lightning liquidity are all
-proven. The frontend was rebuilt from scratch (lobby + table) around
+**Status: v18.0.0 final.** Play sats ship now. Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions. The frontend was rebuilt from scratch (lobby + table) around
 one perfect core loop: lobby -> play solo/table -> chips -> animated
 deal -> hit/stand/double/split/surrender/insurance -> settle
 celebration -> own record/balance -> rebet. Advanced features live

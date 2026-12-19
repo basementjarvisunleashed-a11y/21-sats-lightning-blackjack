@@ -1,6 +1,6 @@
 # Real-sats runbook — funding day
 
-Status: v18.0.0 final, real sats gated. Real sats stay locked until the operator funds LND, opens a
+Status: v18.0.0 final, only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions. Real sats stay locked until the operator funds LND, opens a
 channel, proves a small deposit **and** withdraw, and explicitly lifts the
 gate. Play sats never convert to real sats.
 
@@ -11,8 +11,16 @@ gate. Play sats never convert to real sats.
   credited exactly once (idempotent, mock-tested).
 - Withdraw: `POST /api/withdraw {bolt11, confirm:true}` -> escrow ->
   auto-refund on failure. Exits are never gated.
-- Node-check gate: real-sats play requires dealer Core + LND synced
-  (own mempool tip + cashier reachable); play sats unaffected.
+- Node-check gate, enforced with no bypass: the ONLY way real sats
+  run is dealer Bitcoin node (Core RPC `getblockchaininfo` verified:
+  main chain, not IBD, blocks==headers, tip hash matches) + LND
+  (direct REST `getinfo` verified: local, https with pinned/system
+  TLS, macaroon configured, synced to chain, height within 6 of
+  Core). A local/public tip source, env-override pin, LNbits cashier
+  answering, mock mode, or `REQUIRE_DEALER_NODE=0` NEVER passes.
+  Configure `BITCOIN_RPC_URL` + `BITCOIN_RPC_USER`/`PASSWORD` or
+  `BITCOIN_RPC_COOKIE_FILE`, and `LND_REST_URL` + `LND_MACAROON_HEX`
+  + `LND_TLS_CERT`. Play sats unaffected; exits never gated.
 - Caps: bet 21-21,000 sats; deposit/withdraw <= 210,000 sats.
 
 ## Channel maths (recalculate live on funding day)

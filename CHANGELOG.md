@@ -1,3 +1,9 @@
+## Everywhere audit fixes (2026-12-19 evening)
+
+- Website counts synced to registry 350 / 203 tests / CodeQL zero-open;
+  table+lobby badges v19.0. Proof + honest gaps:
+  docs/AUDIT-2026-12-19-EVERYWHERE.md. Real sats gated, #14 open.
+
 # Changelog
 
 ## Local frontend GUI surface — /gui (2026-12-19)

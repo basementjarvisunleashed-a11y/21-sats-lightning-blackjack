@@ -206,3 +206,10 @@ Play sats are fake; exits are never gated.
 
 Fork it, fix a surface, open a PR. @basementjarvisu ·
 basementjarvisunleashed@gmail.com
+
+## Seed post — Announcements: "Everywhere audit 2026-12-19"
+
+Website/repo counts synced (350 registry, 203/203 tests, CodeQL 0 open /
+16 closed), badges v19.0, Genesis files deployed. Gaps named in
+docs/AUDIT-2026-12-19-EVERYWHERE.md: stack down at audit, #14 signet
+drill, LND unfunded, history purge, unsigned binaries. No perfect claim.

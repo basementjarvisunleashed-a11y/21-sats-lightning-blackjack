@@ -228,6 +228,10 @@ class V3Scenarios(unittest.TestCase):
 class V5RailScenarios(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # Isolate from other suites that restore server.DATA_DIR to a
+        # shared/real directory: rail bettors must start at the fresh
+        # 21,000 play-sats balance or escrow can fail spuriously.
+        server.DATA_DIR = Path(tempfile.mkdtemp())
         server.init_db()
 
     def balance(self, player):

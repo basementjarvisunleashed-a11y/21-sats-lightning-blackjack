@@ -19,6 +19,13 @@ import struct
 import time
 from urllib.parse import urlparse
 
+def _tls_context():
+    # Explicit TLS 1.2 floor for relay wss sockets (CodeQL #5/#6).
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    return ctx
+
+
 # --- secp256k1 -------------------------------------------------------------
 P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F
 N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
@@ -265,7 +272,7 @@ def publish_to_relay(relay_url, event, timeout=10):
     raw = socket.create_connection((host, port), timeout=timeout)
     sock = raw
     if parsed.scheme == "wss":
-        sock = ssl.create_default_context().wrap_socket(raw, server_hostname=host)
+        sock = _tls_context().wrap_socket(raw, server_hostname=host)
     sock.settimeout(timeout)
     try:
         key = base64.b64encode(os.urandom(16)).decode()
@@ -456,7 +463,7 @@ def _ws_connect(relay_url, timeout=8):
     host, port = parsed.hostname, parsed.port or (443 if parsed.scheme == "wss" else 80)
     path = parsed.path or "/"
     raw = socket.create_connection((host, port), timeout=timeout)
-    sock = ssl.create_default_context().wrap_socket(raw, server_hostname=host) if parsed.scheme == "wss" else raw
+    sock = _tls_context().wrap_socket(raw, server_hostname=host) if parsed.scheme == "wss" else raw
     sock.settimeout(timeout)
     key = base64.b64encode(os.urandom(16)).decode()
     sock.sendall((f"GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nUpgrade: websocket\r\n"

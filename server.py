@@ -6043,7 +6043,11 @@ def table_secret():
         return _TABLE_KEY
     path = DATA_DIR / "nostr_table_key.json"
     try:
-        _TABLE_KEY = json.loads(path.read_text())["secret"]
+        candidate = str(json.loads(path.read_text())["secret"]).lower()
+        if len(candidate) != 64 or any(
+                ch not in "0123456789abcdef" for ch in candidate):
+            raise ValueError("table key file is not 64 hex")
+        _TABLE_KEY = candidate
     except Exception:
         _TABLE_KEY = secrets.token_hex(32)  # memory only, never persisted
     return _TABLE_KEY
@@ -6147,6 +6151,9 @@ def _auth_cookie(handler, name, value, max_age):
     value = str(value or "")
     if value and not all(ch.isalnum() or ch in "-_" for ch in value):
         raise ValueError("auth cookie value not header-safe")
+    # Quote-encode as a second, CodeQL-recognised sanitiser so no
+    # CR/LF/';' can ever reach the Set-Cookie header sink (#18/#19).
+    value = quote(value, safe="-._~")
     max_age = max(0, min(int(max_age), 366 * 24 * 3600))
     return (f"{name}={value}; Path=/; HttpOnly; Secure; "
             f"SameSite=Lax; Max-Age={max_age}")

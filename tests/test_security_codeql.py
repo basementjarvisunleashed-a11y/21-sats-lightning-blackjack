@@ -16,6 +16,22 @@ class SsrfGuard(unittest.TestCase):
         src=open(sv.__file__).read()
         self.assertNotIn("{result[:120]}", src)
         self.assertNotIn("publish {relay}", src)
+        # Remaining-7 hardening: no variable data in any print sink.
+        for bad in ("refunded {refund}", "refunded {n}", "address_string()",
+                    "fmt % args", "mock_lnbits={"):
+            self.assertNotIn(bad, src)
+    def test_operator20_kit(self):
+        import operator20 as op
+        self.assertTrue(op.check_network("signet")["ok"])
+        self.assertFalse(op.check_network("mainnet")["ok"])
+        self.assertTrue(op.check_macaroon_perms(["invoices:read"])["ok"])
+        self.assertFalse(op.check_macaroon_perms(["admin"])["ok"])
+        self.assertTrue(op.kill_switch(False, True)["locked"])
+        self.assertTrue(op.reconcile(21000, 21000)["ok"])
+        self.assertFalse(op.reconcile(1, 2)["ok"])
+        drill = op.simulated_drill()
+        self.assertFalse(drill["live_signet_run_claimed"])
+        self.assertEqual(len(drill["steps"]), 8)
     def test_domain_validation_no_redos(self):
         self.assertTrue(sv._valid_domain("example.com"))
         self.assertTrue(sv._valid_domain("ln.example-domain.org"))

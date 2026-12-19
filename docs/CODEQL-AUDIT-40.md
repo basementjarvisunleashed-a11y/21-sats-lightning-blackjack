@@ -13,3 +13,17 @@ Proof: `tests/test_security_codeql.py` (SSRF blocks 127.0.0.1, 169.254.169.254, 
 
 PR #41 CodeQL re-run found 2 further alerts in changed code, both fixed, not dismissed silently: (1) polynomial regex on lud16 domain — replaced with label-wise `_valid_domain` (no regex, length-capped) + ReDoS regression test; (2) `py/full-ssrf` re-flagged at the single guarded `urlopen` inside `_safe_urlopen` — CodeQL does not model `_assert_public_url` as a sanitizer, so that one line carries an explicit `codeql[py/full-ssrf]` suppression with the guard justification in-code; every caller still passes the public-IP guard and the SSRF tests above prove refusal.
 Real sats remain gated. HGX Arcade · HGX Engineering · Jarvis
+
+## Remaining 7 high alerts (2026-12-19 follow-up)
+The 7 still-open high alerts were the non-SSRF set above (4 clear-text
+logging, 2 incomplete URL substring sanitization in tests, 1 uncontrolled
+command line in sovereign.py). Fixes from PR #41 are now hardened further:
+every remaining variable print sink in server.py is a fixed string or a
+fixed-shape JSON line (timestamp + event + allowlisted action/status code;
+no IP, path, query, amounts, relay URLs, exceptions, or tokens logged).
+Test URL assertions parse and compare scheme/hostname/path exactly.
+sovereign.py still contains no subprocess/os.system/Popen/eval/exec
+(regression-tested) — that alert is a documented false positive to dismiss
+with this reason if CodeQL re-flags it. Verification: full test suite +
+CodeQL re-run on the PR; zero open is claimed only from the Security tab
+after that re-run, never from local tests alone.

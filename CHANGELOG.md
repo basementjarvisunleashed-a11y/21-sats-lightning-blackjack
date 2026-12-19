@@ -1,5 +1,17 @@
 # Changelog
 
+## Security + v20 rehearsal kit — 2026-12-19
+- Remaining 7 high CodeQL alerts hardened: every variable print sink in
+  server.py is now a fixed string / fixed-shape JSON (no IP, path, query,
+  amounts, relay URLs, exceptions, tokens); exact-host test assertions;
+  sovereign command-line alert documented false positive (no exec exists).
+  See docs/CODEQL-AUDIT-40.md. 196/196 tests.
+- v20 operator rehearsal kit (Issue #14): operator20.py +
+  /api/operator20/* (network guard, least-privilege macaroon check, SCB
+  fingerprint, kill switch, reconciliation, unsigned Nostr draft,
+  simulated drill honestly labelled; live signet drill = remaining gate).
+  Registry 340 -> 350. Real sats gated.
+
 ## v19.0.0 — 2026-12-18 (spectator rail, Issue #13)
 - 100 spectator features: **84 live / 16 roadmap, honest**.
   `spectator19.py` + `/api/spectator19/*` (view/replays/replay/

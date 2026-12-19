@@ -6143,8 +6143,8 @@ def _auth_cookie(handler, name, value, max_age):
     value = quote(str(value), safe="-._~"); name = quote(str(name), safe="-_"); proto = (handler.headers.get("X-Forwarded-Proto", "")
              .split(",")[0].strip().lower())
     secure = "; Secure" if proto == "https" else ""
-    return (f"{name}={value}; Path=/; HttpOnly; SameSite=Lax; "
-            f"Max-Age={max_age}{secure}")
+    return (f"{name}={value}; Path=/; HttpOnly; Secure; SameSite=Lax; "
+            f"Max-Age={max_age}")
 
 
 def current_player(handler, c):

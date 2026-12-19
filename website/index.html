@@ -251,7 +251,7 @@ footer b{color:var(--text)}
 <p>Set your bet with the chips, then press BET &amp; DEAL. That's it.</p>
 <iframe src="https://hgx.tailde0a74.ts.net/blackjack?solo=1" title="21 Sats Blackjack — play fake sats at the Genesis Table" style="width:100%;height:min(760px,92dvh);border:2px solid #f5c542;border-radius:18px;background:#062a5e" loading="lazy"></iframe>
 <p class="fine">Table not loading (dealer laptop asleep)? <a href="play-offline.html">Play the offline version</a> — same fake sats, no server.</p>
-<p class="fine">Everything else — proof, GitHub, run your own node, docs — is below. Real sats stay locked until the operator proof cycle. Genesis Table over Tor while the dealer's laptop is up: <a href="http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion/blackjack">onion link</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">GitHub — start here</a></p></section>
+<p class="fine">Everything else — proof, GitHub, run your own node, docs — is below. Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions. Genesis Table over Tor while the dealer's laptop is up: <a href="http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion/blackjack">onion link</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack">GitHub — start here</a></p></section>
 </div>
 
 <section id="games" aria-labelledby="games-h">
@@ -725,7 +725,7 @@ var idle;function arm(){clearTimeout(idle);idle=setTimeout(function(){pop('INSER
 <section id="explain" style="max-width:960px;margin:40px auto;padding:24px;font-family:system-ui;line-height:1.6">
 <h2>21 Sats — HGX Arcade, explained to the dot</h2>
 <p><b>Self-sovereign degeneracy. Self-sovereign betting. Self-sovereign gambling.</b> The thesis: incentivize everyone to run their own Bitcoin node + LND + Nostr. The house is you.</p>
-<h3>Play</h3><p>Fake/play sats playable above and at the Genesis Table. Solo vs dealer or multiplayer table, bet timer, seat select, blue felt. Real sats are locked (gated) until the operator funds LND and passes the proof cycle — withdrawals are never gated.</p>
+<h3>Play</h3><p>Fake/play sats playable above and at the Genesis Table. Solo vs dealer or multiplayer table, bet timer, seat select, blue felt. Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions. — withdrawals are never gated.</p>
 <h3>Run your own</h3><p>One-command install, Docker, Windows EXE/ZIP, macOS, Linux, browser extension, installable app (iPhone/iPad/Android PWA), Steam Deck. Own Core, own LND, own BTCPay Server, own watchtower, own Fedimint. Games verifiable on Nostr + HGX Arcade: committed shoe, hash chains, signed standings.</p>
 <h3>Controllers</h3><p>Logitech, PlayStation, Xbox, Switch Pro/Joy-Con, Steam Deck — D-pad navigate, confirm/back, triggers adjust bet.</p>
 <h3>Future-proof</h3><p>Timelock scripts (CLTV/CSV/HTLC/vaults), honest quantum roadmap, Bitcoin tools survey — see GitHub docs FUTURE-PROOF, TIMELOCKS, QUANTUM.</p>

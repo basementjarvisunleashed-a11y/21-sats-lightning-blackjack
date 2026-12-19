@@ -4447,7 +4447,7 @@ _FEATURE_ROWS = (
     ("anyone_invite", "Anyone / invite-only per game", 1, 1, 1, 1, 1, 1,
      "lobby+table", "dealer setting; redeem from lobby or table"),
     ("dealer_node_gate", "Dealer Core+LND node gate", 1, 1, 1, 1, 1, 1,
-     "lobby+table", "real sats locked until PASS; play never locked"),
+     "lobby+table", "only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally, absolutely no exceptions; play never locked"),
     ("fedi_founding", "Fedi founding (4 guardians)", 1, 1, 0, 1, 1, 1,
      "table", "guardians are trusted NIP-07 npubs by design"),
     ("lobby_registry", "Lobby / registry / catalog", 1, 1, 1, 1, 1, 1,

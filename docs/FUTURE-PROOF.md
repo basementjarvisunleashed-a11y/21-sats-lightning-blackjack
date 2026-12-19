@@ -37,8 +37,7 @@ Status words are honest: **live** (running on Genesis), **ready**
    gated by node checks, limits, or operator mood.
 3. **Small hot float.** Table wallets hold working float only;
    treasury is cold, multisig, timelocked (TIMELOCKS.md).
-4. **Honest labels.** Final is final, gated is gated. Real sats stay locked until the
-   funded proof cycle passes (REAL-SATS-RUNBOOK.md).
+4. **Honest labels.** Final is final, gated is gated. Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions. (REAL-SATS-RUNBOOK.md).
 5. **Open source everything.** MIT, every version accessible,
    GitHub is the front door.
 

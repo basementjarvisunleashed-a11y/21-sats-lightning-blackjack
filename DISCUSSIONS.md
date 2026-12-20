@@ -312,3 +312,23 @@ Your keys. Your node. Your table. Your model.
 
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed — Announcements: "GUI link contrast fixed — live-rendering proof"
+
+Local Qwen4-35B-A3B in Unsloth proved /gui in real Chromium
+(Playwright, live server): desktop + 375px no overflow, tab switching
+clean, button sweep honest (disabled during betting), live HTTP sweep
+clean, health gate real_sats_allowed:false. One failure found and
+fixed: responsible-play link at 1.5:1 (browser-default anchor on dark
+felt) -> gold anchor rule, 5.97-9.14:1 computed (AA), regression test
+added. Jarvis fetched the fix read-only from the Acer sandbox,
+hash/diff-verified (exactly 4 lines vs main), shipped via branch + PR
++ checks. Gaps named: post-fix in-browser re-measurement not run by
+the local LLM; CI suite is the proof on the PR.
+
+Real sats LOCKED: only way is dealer Bitcoin node (Core RPC verified)
++ LND (direct REST verified) locally — absolutely no exceptions.
+Exits never gated. Play sats fake and free.
+
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

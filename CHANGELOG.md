@@ -1,5 +1,25 @@
 # Changelog
 
+## GUI link contrast fix — live-rendering proof (2026-12-20)
+- Local Qwen4-35B-A3B in Unsloth proved /gui in real Chromium
+  (Playwright, live server :2121): desktop + 375px no overflow, tabs
+  clean, 23-button sweep (disabled = betting phase, not dead), live
+  HTTP sweep clean, /api/health dealer_node pass:false /
+  real_sats_allowed:false. One genuine failure: "Full
+  responsible-play policy" link 1.5:1 — gui.html had no global anchor
+  rule, browser default on dark felt.
+- Fix fetched read-only from Acer sandbox (gui.html 53,845 B,
+  sha256 af384df7..., CRLF-normalized diff vs main = exactly 4 lines):
+  `a{color:var(--gold)}` + `a:hover{color:var(--ink)}`. Gold #e8b33c
+  computes 5.97-9.14:1 on felt/panel backgrounds (AA), hover ink
+  10.33-15.84:1. Regression test added. Honest gaps from the pass:
+  post-fix in-browser re-measurement and full local suite were not
+  run by the local LLM (tool budget); Jarvis verified diff/contrast/
+  secret scan and CI runs the suite on the PR.
+- Real sats unchanged and LOCKED: only way is dealer Bitcoin node
+  (Core RPC verified) + LND (direct REST verified) locally,
+  absolutely no exceptions; exits never gated.
+
 ## Epic update — local Qwen4/Unsloth buildout + Dec 20 status (2026-12-20)
 - Front door rebuilt to current truth: v19.0.0-beta Spectator Rail
   current, v18.0.0 latest final, registry 350, health v19, tests

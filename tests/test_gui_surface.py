@@ -78,5 +78,12 @@ class GuiSurface(unittest.TestCase):
         off=pathlib.Path(ROOT,"play-offline.html").read_text() if pathlib.Path(ROOT,"play-offline.html").exists() else ""
         if off: self.assertIn("free, offline (fake sats)",off)
 
+    def test_link_contrast_no_browser_default(self):
+        # Live-rendering proof 2026-12-20: responsible-play link measured
+        # 1.5:1 (browser-default anchor on dark felt). Gold #e8b33c on
+        # felt/panel backgrounds computes 5.97-9.14:1 (AA); hover ink higher.
+        self.assertIn("a{color:var(--gold)}", self.gui)
+        self.assertIn("a:hover{color:var(--ink)}", self.gui)
+
 if __name__ == "__main__":
     unittest.main()

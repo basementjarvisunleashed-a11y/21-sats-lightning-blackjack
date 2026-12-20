@@ -1,5 +1,22 @@
 # Changelog
 
+## Signet drill readiness — PR #84 merged (2026-12-20)
+- PR #84 merged 331f88a, checks 10/10 green: Pass 4 live signet
+  drill readiness on the Acer. Tor SOCKS 9050 up; binaries present
+  all along (Bitcoin Core v31.0.0, LND/lncli 0.21.8-beta; the
+  earlier "missing" blocker was a sandbox/PATH miss).
+- Signet Core RUNNING Tor-only: chain signet, RPC 38332,
+  P2P 38333, 10 peers all via Tor proxy, header pre-sync
+  ~79% (266k/~336k at 23:06:57Z), IBD in progress. LND a/b/c
+  not started; ports free; configs staged, no secrets.
+- Runbook defects fixed in this publish update: listen=1 required
+  with onlynet=onion; ZMQ 38334/38335 -> 38336/38337 (38334 =
+  signet onion bind), resolving deviation 1 from PR #84.
+  Deviation 2 remains: verify the orphan 127.0.0.1:38334 listener
+  before Phase 2.
+- No funding this pass. Issue #14 stays open until IBD completes
+  and live drill evidence lands. Real sats LOCKED, exits never gated.
+
 ## STATUS idle — Pass 5 complete (2026-12-20)
 - PR #81 merged 3075c9f, checks 10/10 green: STATUS.json
   ready_for_handover -> idle after Pass 5 frontend polish

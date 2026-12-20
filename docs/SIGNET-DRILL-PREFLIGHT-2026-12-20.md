@@ -37,6 +37,22 @@ pass does not close it.
 configs contain no secrets (no cookies, no seeds, no invoices).
 
 
+## Update — Tor/binaries ready, signet Core syncing (2026-12-20 evening ET)
+
+Earlier the same evening, Jarvis verified on the Acer that the two
+blockers above were a PATH/sandbox miss, not missing software, and
+started Tor + signet Core: Tor SOCKS 9050 up persistent (detached
+via WMI; an SSH-session start dies on disconnect), onion Tor 9150
+also up; Core v31.0.0 and LND/lncli 0.21.8-beta at the runbook
+paths; drill ports free before start; table guard locked; signet
+Core running Tor-only with 6 outbound onion peers and headers
+presyncing (presynced_headers 18000 at first check). Two runbook
+defects were found and fixed in the staged configs (backups kept
+as `*.pre-*-fix.bak` on the Acer): `listen=1` required with
+`onlynet=onion` + `listenonion=1`, and ZMQ moved 38334/38335 ->
+38336/38337 because 38334 is Core's signet onion bind port.
+Peer/IBD figures are superseded by §2-LIVE below.
+
 ## §2-LIVE Acer re-preflight (2026-12-20 ~23:07 UTC) — supersedes 21:32 run
 
 The 21:32 run recorded "Tor down / binaries missing" — that was the
@@ -61,6 +77,12 @@ sandbox container, NOT the Acer. Live Acer results:
    bind ("Failed to listen on any port", evidence/core-out.txt); running
    instance loaded 8s later with staged config. An orphan 127.0.0.1:38334
    listener remains — verify before Phase 2 (only one bitcoind process).
+
+**Resolution (publish update after PR #84 merged 331f88a):**
+deviation 1 is resolved — `ISSUE14-SIGNET-DRILL-RUNBOOK.md` now
+uses ZMQ 38336/38337 throughout and includes `listen=1` with the
+verified-on-Acer note. Deviation 2 (orphan 127.0.0.1:38334
+listener) remains open and must be verified before Phase 2.
 
 ### Abort conditions §0 — verified this pass
 - chain != signet → abort: N/A, chain=signet confirmed via RPC ✓

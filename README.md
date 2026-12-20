@@ -96,7 +96,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 | Feature registry | **350** enumerated features |
 | Tests | **244/244** (betting lockdown) |
 | Code scanning | **CodeQL 0 open / 16 closed** |
-| Main head at this update | `3075c9f` (PR #81 merged, STATUS idle) |
+| Main head at this update | `331f88a` (PR #84 merged, signet drill readiness) |
 | Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |
 | Real sats | **🔒 LOCKED** — see the law below |
 
@@ -123,7 +123,9 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
   repo `gui.html` single source of truth · **#78** frontend polish
   (Deal dead-end on phase=done fixed) + Genesis proof + signet
   preflight, evidence screenshots in docs/assets/ · **#79**
-  publish · **#81** STATUS idle — Pass 5 complete, builder idle
+  publish · **#81** STATUS idle — Pass 5 complete · **#82** publish
+  · **#84** Pass 4 live signet drill readiness (Tor up, Core signet
+  IBD ~79%, LND staged, deviations recorded)
 
 ### 🔒 The real-sats law (unchanged, absolute)
 
@@ -138,7 +140,9 @@ fake, free, and never convert.
 
 ### Honest gaps (named before anyone has to find them)
 
-- Issue #14 signet drill **runbook merged, drill not run** — it gates v20.
+- Issue #14 signet drill **readiness merged (PR #84), drill not run**:
+  Tor up, signet Core syncing Tor-only (~79% header pre-sync), LND
+  staged; IBD completion + live drill evidence still gate v20.
 - Genesis `/gui` deployed, but the dealer stack was down at last audit
   (funnel 502) — live `/gui` on Genesis is **not yet verified** until the
   manual Tor → Core → LND unlock → Docker routine runs.

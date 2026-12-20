@@ -46,7 +46,7 @@ operator machine (Windows / PowerShell shown; paths are drill-only):
 
 | Piece | Directory | Ports (loopback only) |
 |---|---|---|
-| Bitcoin Core (signet) | `E:\Bitcoin-Stack\Signet-Drill\core` | RPC 38332, P2P 38333, ZMQ 38334/38335 |
+| Bitcoin Core (signet) | `E:\Bitcoin-Stack\Signet-Drill\core` | RPC 38332, P2P 38333, ZMQ 38336/38337 |
 | LND A (table-side node) | `E:\Bitcoin-Stack\Signet-Drill\lnd-a` | gRPC 10010, REST 8081, P2P 9736 |
 | LND B (peer + watchtower) | `E:\Bitcoin-Stack\Signet-Drill\lnd-b` | gRPC 10011, REST 8082, P2P 9737, tower 9911 |
 | LND C (restore target, §10) | `E:\Bitcoin-Stack\Signet-Drill\lnd-c` | gRPC 10012, REST 8083, P2P 9738 |
@@ -67,7 +67,7 @@ bitcoind --version; bitcoin-cli --version; lnd --version; lncli --version
 lncli create --help; lncli bakemacaroon --help; lncli exportchanbackup --help
 lncli restorechanbackup --help; lncli tower --help; lncli wtclient --help
 # Drill ports must be free (production stack keeps its own ports):
-38332,38333,38334,38335,10010,8081,9736,10011,8082,9737,9911 |
+38332,38333,38336,38337,10010,8081,9736,10011,8082,9737,9911 |
   ForEach-Object { "$_ listening: $([bool](Get-NetTCPConnection -LocalPort $_ -State Listen -ErrorAction SilentlyContinue))" }
 # Tor must be up for the Core-over-Tor step:
 Test-NetConnection 127.0.0.1 -Port 9050
@@ -98,12 +98,19 @@ txindex=1
 rpcbind=127.0.0.1
 rpcport=38332
 port=38333
-zmqpubrawblock=tcp://127.0.0.1:38334
-zmqpubrawtx=tcp://127.0.0.1:38335
+zmqpubrawblock=tcp://127.0.0.1:38336
+zmqpubrawtx=tcp://127.0.0.1:38337
 proxy=127.0.0.1:9050
 listenonion=1
 onlynet=onion
+listen=1
 ```
+
+> Verified on the Acer 2026-12-20: `listen=1` is required
+> (`onlynet=onion` otherwise implies `-listen=0`, which Core
+> rejects together with `listenonion=1`), and ZMQ must not use
+> 38334 — that is Core's signet onion bind port (P2P 38333 + 1);
+> binding ZMQ there fails with "Failed to listen on any port".
 
 ```powershell
 bitcoind -datadir="$Drill\core" -daemon
@@ -139,8 +146,8 @@ bitcoin.signet=true
 bitcoin.node=bitcoind
 [bitcoind]
 bitcoind.rpchost=127.0.0.1:38332
-bitcoind.zmqpubrawblock=tcp://127.0.0.1:38334
-bitcoind.zmqpubrawtx=tcp://127.0.0.1:38335
+bitcoind.zmqpubrawblock=tcp://127.0.0.1:38336
+bitcoind.zmqpubrawtx=tcp://127.0.0.1:38337
 bitcoind.rpccookiepath=E:\Bitcoin-Stack\Signet-Drill\core\signet\.cookie
 [wtclient]
 wtclient.active=true

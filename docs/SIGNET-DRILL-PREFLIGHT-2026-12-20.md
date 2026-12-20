@@ -35,3 +35,50 @@ pass does not close it.
 
 §11 template to be filled on Issue #14 at live drill time. Staged
 configs contain no secrets (no cookies, no seeds, no invoices).
+
+
+## §2-LIVE Acer re-preflight (2026-12-20 ~23:07 UTC) — supersedes 21:32 run
+
+The 21:32 run recorded "Tor down / binaries missing" — that was the
+sandbox container, NOT the Acer. Live Acer results:
+
+| Check | Result |
+|---|---|
+| Tor | RUNNING (service, tor.exe). torrc: SocksPort 9050, ControlPort 9051, CookieAuth 1, DataDir E:\Tor\Data. End-to-end proof: drill Core peers all via proxy 127.0.0.1:9050. Started earlier; this pass started nothing |
+| bitcoind/bitcoin-cli | E:\Bitcoin\daemon\ v31.0.0 ✓ (runbook §1 path verified) |
+| lnd/lncli | E:\LND\lnd-windows-amd64-v0.21.8-beta\ v0.21.8-beta ✓ |
+| Drill Core | ALREADY RUNNING (PID 5252, started 22:58:09Z by operator, not by this pass). datadir E:\Bitcoin-Stack\Signet-Drill\core\signet. chain=signet ✓. IBD true — blockheader pre-sync 266,000/~336k ≈ 79% @ 23:06:57Z. 10 connections, all via Tor. RPC 38332 (loopback), P2P 38333 |
+| LND a/b/c | NOT started. Ports 10010-12 / 8081-83 / 9736-38 / 9911 all free ✓. Configs staged §4/§10, no secrets (cookie-path refs only; cookie contents never logged) |
+| Table guard | /api/operator20: kill_switch locked=true, real_sats_allowed=false, dealer_node_pass=false ✓ (ALLOW_REAL_SATS=0 satisfied). mainnet refused ✓ / signet ok ✓ |
+| Prod collision | No prod bitcoind/lnd/docker running ✓. Drill ports held only by drill Core (expected mid-drill) |
+
+### Deviations (written, never silent — §0/§3 rule)
+1. Staged bitcoin.conf + lnd-a/b/c.conf use ZMQ 38336/38337; runbook §3
+   table says 38334/38335. Running node matches the STAGED config (log
+   "Config file arg: zmqpubrawblock=...38336"). Resolve before Phase 2:
+   update runbook table OR record written deviation on Issue #14.
+2. 22:58:01Z start attempt with old ZMQ 38334/38335 config failed to
+   bind ("Failed to listen on any port", evidence/core-out.txt); running
+   instance loaded 8s later with staged config. An orphan 127.0.0.1:38334
+   listener remains — verify before Phase 2 (only one bitcoind process).
+
+### Abort conditions §0 — verified this pass
+- chain != signet → abort: N/A, chain=signet confirmed via RPC ✓
+- ALLOW_REAL_SATS != 0 → abort: satisfied (locked, false) ✓
+- mainnet seed/secret staged → abort: none staged; grep of configs clean ✓
+- drill dir/port collision with prod → abort: no prod stack running ✓
+- LND getinfo chain / tb1-lntbs prefix / SCB restore checks: N/A until
+  Phase 2+ (not run this pass)
+
+### Faucet plan (§5 — NO funding this pass)
+External dependency = signet faucet (signetfaucet.com), the ONLY one.
+At drill funding time: target ≥300k sats; fallback channel-balance-50k;
+min 50k; record faucet txid + amount + UTC in §11. Faucet down → record
+blocker on Issue #14; NEVER substitute network (mutinynet is not a
+substitute). No funding executed; no mainnet; no secrets.
+
+### Verdict
+READY for Phase 1 completion (await IBD: blocks==headers, peers ≥3, then
+record height/hash/peers/times in §11). Phase 2 blocked on: LND start
+decision + faucet funding. Issue #14 stays OPEN — closes only on live
+drill proof.

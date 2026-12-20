@@ -346,3 +346,15 @@ LOCKED: only way dealer Bitcoin node (Core RPC verified) + LND
 (direct REST verified) locally, absolutely no exceptions; exits
 never gated. HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed — Announcements: "Mirror cleanup — single source of truth (PR #73 merged)"
+
+Pass 2 done: the stale `21-sats-gui/gui.html` sandbox mirror
+(44,775 B, Dec 19, pre-dating the contrast + betting-lockdown
+fixes) is deleted; repo `gui.html` is the single source of truth
+and the handshake docs now say so. PR #73 merged 5795a08, checks
+10/10 green, docs-only. Real sats LOCKED: only way dealer Bitcoin
+node (Core RPC verified) + LND (direct REST verified) locally,
+absolutely no exceptions; exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

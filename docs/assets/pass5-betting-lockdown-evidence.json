@@ -1,0 +1,20 @@
+{
+ "balPlay_start": "21,000",
+ "deal_enabled_after_wait": true,
+ "sidePairs_pressed": "true",
+ "side213_pressed": "true",
+ "betPreview_sides_on": "Escrow before deal: bet 100, Any Pair +21, 21+3 +21 = 142 sats total. Blackjack pays 3:2, floored to whole sats.",
+ "deal_status": "guest-dbb840 side bet: coloured pair pays 273. guest-dbb840 to act: 12.",
+ "hands_after_deal": "9\n\u2660\n9",
+ "balPlay_after_deal": "21,131",
+ "status_after_stand": "guest-dbb840: dealer busts, win 100 sats. guest-dbb840 net +331.",
+ "balPlay_after_settle": "21,331",
+ "balDeltaPlay": "+200",
+ "sessSummary": "Session: 1 hand settled \u2014 1W / 0L / 0P, 0 blackjacks. Net hands: +1.",
+ "ledger_rows": "play+200 \u2192 21,331 (win payout)\nplay+273 \u2192 21,131 (perfect pairs payout (coloured pair))\nplay-21 \u2192 20,858 (side bet escrow (21+3))\nplay-21 \u2192 20,879 (side bet escrow (perfect pairs))\nplay-100 \u2192 20,900 (bet escrow)",
+ "mobile_deal_enabled": true,
+ "mobile_overflow": 0,
+ "mobile_betPreview": "Escrow before deal: bet 50, 21+3 +21 = 71 sats total. Blackjack pays 3:2, floored to whole sats.",
+ "mobile_deal_status": "guest-dc9dc7 to act: 16.",
+ "console_errors": []
+}

@@ -869,7 +869,9 @@ function render(st) {
   $("curReal").classList.toggle("on", cur === "real");
   // controls
   const yourTurn = !!(st.player && st.player.is_turn_player) && st.phase === "player";
-  const betting = st.phase === "idle" || st.phase === "betting" || !st.hands || !st.hands.length;
+  // "done" tables can open the next round: the server's /api/deal clears a
+  // finished table and starts a fresh round, so Deal must not dead-end there.
+  const betting = st.phase === "idle" || st.phase === "betting" || st.phase === "done" || !st.hands || !st.hands.length;
   $("btnDeal").disabled = S.busy || !betting;
   for (const [id, act] of [["btnHit","hit"],["btnStand","stand"],["btnDouble","double"],["btnSplit","split"],["btnSurrender","surrender"]]) {
     $(id).disabled = S.busy || !yourTurn;

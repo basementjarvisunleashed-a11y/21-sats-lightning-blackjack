@@ -3,34 +3,35 @@
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
   "state": "ready_for_handover",
-  "task": "BETTING LOCKDOWN \u2014 push branch betting-lockdown-2026-12-20, PR + checks, STATUS ready_for_handover",
-  "summary": "DONE. PR #71 (branch betting-lockdown-2026-12-20, commit 4397ac8) MERGED into main as e62bfb6 at 2026-12-20T20:31:09Z after all 10 checks passed (CodeQL, 3x Analyze, docker smoke x2, tests py3.12/py3.15). Contents: gui.html betting lockdown (integer side stakes 21-2100 fixing the bool-rejection bug, bet clamp to table tier 21-21000, exact escrow preview incl. Jarvis chip/toggle integration, side paytables + demo settlement parity, exact 6-deck RTP labelled Perfect Pairs 93.89% / 21+3 95.38%, balance delta, guest session summary) + tests/test_gui_betting_lockdown.py (24 contract tests) + CHANGELOG/DISCUSSIONS/README/website updates. Verified locally on the merged tree: full suite 269 passed, contract 24/24. Live HTTP proof from earlier pass: /api/health dealer_node pass=false real_sats_allowed=false; deal sides ON 200 phase=player; escrow ledger -100/-21/-21=142 exact hash-chained; bool/2101/bet-5 rejected 400; withdrawals not gated (LNbits not-configured honest error).",
-  "next": "idle. Queue per HgX: 2. MIRROR CLEANUP (re-sync or delete 21-sats-gui mirror), 3. GENESIS PROOF, 4. SIGNET DRILL PREP (runbook, signet only), 5. FRONTEND POLISH (incl. re-measure link contrast post-fix-#69, 375px+desktop browser evidence for betting lockdown in demo mode).",
+  "task": "FRONTEND POLISH \u2014 branch front-polish-2026-12-20, PR + checks, STATUS ready_for_handover",
+  "summary": "DONE. Frontend polish pass on branch front-polish-2026-12-20 (synced main ec60b48 / PR #74). Fixes: (1) Deal dead-end on phase=done removed in gui.html render() \u2014 server /api/deal accepts deal from done, UI now matches; proven live by keyboard-only Enter-deal -> 'guest to act: 20.'; (2) global anchor gold color rule (responsible-play link was 1.5:1). Evidence: Playwright desktop 1440 + mobile 375 overflow 0px, 0 console errors; sides-on escrow 142 sats exact, settle delta +200, session 1W/0L/0P; keyboard tab nav aria-correct with visible focus outline; h/s/d/p aria-keyshortcuts declared; contrast re-measured AAA on panels (ink 14.14, gold 8.16, ink-dim 7.28); empty states honest; dead-button sweep clean. Full suite 269 passed on the branch. Screenshots in docs/assets/. Pass 3 Genesis proof done with honest gaps (Tor down -> onion PENDING not faked; Docker down -> native; Genesis badge pending Jarvis publish). Pass 4 signet prep done with blockers recorded (Tor 9050 down, bitcoind/lnd binaries missing, signet faucet external); Issue #14 stays open, closes only on live drill proof. No mainnet.",
+  "next": "idle. Jarvis: fetch, verify hash vs main, merge only green, publish Discussions/Wiki/board/Pages + Genesis deploy, report proof+gaps.",
   "blocked_reason": "",
   "files": [
     "gui.html",
-    "tests/test_gui_betting_lockdown.py",
-    "CHANGELOG.md",
-    "DISCUSSIONS.md",
-    "README.md",
-    "website/index.html"
+    "docs/PATH-5-FRONTEND-POLISH.md",
+    "docs/assets/pass5-desktop.png",
+    "docs/assets/pass5-desktop-after-deal.png",
+    "docs/assets/pass5-mobile-375.png",
+    "docs/assets/pass5-betting-lockdown-evidence.json"
   ],
-  "pr": 71,
+  "pr": null,
   "merge_commit": "e62bfb6c58429b3ad322429812b678ceca2c70a4",
   "gaps": [
-    "live signet drill not run this pass (binaries+Tor missing)",
-    "issue #14 stays open"
+    "ink-dim/gold on green felt are AA (5.67/6.36) not AAA; all panel text AAA",
+    "mobile frozen-done screenshot: guest not re-seated at capture; desktop keyboard-deal proves fix",
+    "Pass 3: Tor down, onion evidence pending; Docker down, native table; Genesis badge not set",
+    "Pass 4: signet drill NOT run (Tor + bitcoind/lnd missing); issue #14 open",
+    "real sats law untouched \u2014 dealer Core RPC + LND direct REST only, exits never gated"
   ],
-  "updated_utc": "2026-12-20T21:32:25Z",
-  "pass": "4-signet-drill-prep",
+  "updated_utc": "2026-12-20T22:08:55Z",
+  "pass": "5-frontend-polish",
   "evidence": {
-    "doc": "docs/SIGNET-DRILL-PREFLIGHT-2026-12-20.md",
-    "preflight": "operator20 locked ok; mainnet refused; signet ok; 20 drill ports free; drill dirs+configs staged runbook-exact (no secrets)",
-    "blockers": [
-      "Tor 9050 down - no tor service",
-      "bitcoind/lnd/lncli binaries not installed",
-      "signet faucet external dependency"
-    ],
-    "issue14": "NOT closed - closes only on live drill proof"
+    "doc": "docs/PATH-5-FRONTEND-POLISH.md",
+    "suite": "269 passed",
+    "browser": "Chromium/Playwright live server 127.0.0.1:2121",
+    "screenshots": "docs/assets/pass5-*.png",
+    "genesis": "docs/GENESIS-PROOF-2026-12-20.md",
+    "signet": "docs/SIGNET-DRILL-PREFLIGHT-2026-12-20.md"
   }
 }

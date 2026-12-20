@@ -386,3 +386,21 @@ node (Core RPC verified) + LND (direct REST verified) locally,
 absolutely no exceptions; exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed — Announcements: "Signet drill readiness — PR #84 merged"
+
+Pass 4 live signet drill readiness is merged (PR #84, 331f88a,
+checks 10/10 green). Tor 9050 is up on the Acer and the binaries
+were present all along (Core v31.0.0, LND 0.21.8-beta). Signet
+Core is running Tor-only: chain signet, 10 peers all via Tor,
+header pre-sync ~79%, IBD in progress; LND a/b/c staged, not
+started, no secrets, no funding. The publish update fixes the
+runbook (listen=1 with onlynet=onion; ZMQ moved off Core's onion
+bind port 38334 to 38336/38337), resolving deviation 1; the
+orphan 38334 listener still needs verification before Phase 2.
+Issue #14 stays open until IBD completes and the live drill
+evidence lands. Real sats LOCKED: only way is dealer Bitcoin
+node (Core RPC verified) + LND (direct REST verified) locally,
+absolutely no exceptions; exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

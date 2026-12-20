@@ -121,7 +121,7 @@ No blank tabs, no ignored menus — start anywhere:
 
 - **World lobby (games list first):** https://hgx.tailde0a74.ts.net/
 - **Genesis Table (blackjack):** https://hgx.tailde0a74.ts.net/blackjack
-- **Alternative GUI table:** `/gui` (single-file `gui.html`, same API + HttpOnly-cookie auth; play sats fake, real sats only via dealer Bitcoin node + LND locally — absolutely no exceptions)
+- **Alternative GUI table:** `/gui` (single-file `gui.html` with Wallet tab — faucet/ledger/withdraw, responsible-play panel; same API + HttpOnly-cookie auth; play sats fake, real sats only via dealer Bitcoin node + LND locally — absolutely no exceptions)
 - **Genesis Table over Tor:** http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion/blackjack
 - **Play straight off GitHub (offline, play sats):**
   [`play-offline.html`](play-offline.html) — download it and open it in

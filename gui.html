@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#082744">
 <title>21 Sats Lightning Blackjack (GUI) - HGX Arcade</title>
 <meta name="description" content="21 Sats Lightning Blackjack GUI — play sats are fake. Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions.">
 <style>
@@ -27,6 +28,16 @@ body{
 button{font:inherit;cursor:pointer}
 button:disabled{cursor:not-allowed;opacity:.45}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;left:-9999px;top:0;z-index:99;background:var(--gold);color:#1a1a1a;font-weight:700;padding:.6rem 1rem;border-radius:0 0 8px 0;text-decoration:none}
+.skip:focus{left:0}
+@media (prefers-contrast: more){
+  :root{--ink:#ffffff;--ink-dim:#d7e3f0;--line:#3d6ea5;--panel:#0b2440;--panel-2:#102f52}
+  button{border-width:2px}
+}
+@media (forced-colors: active){
+  .btn,.panel,button{forced-color-adjust:none}
+  :focus-visible{outline:3px solid Highlight}
+}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
 /* ---------- header ---------- */
@@ -214,6 +225,7 @@ footer a{color:var(--ink-dim)}
 </style>
 </head>
 <body>
+<a class="skip" href="#tableMain">Skip to table</a>
 <header>
   <div class="brand">
     <svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#f7931a"/><path d="M13.2 3.5 7 13.4h3.9l-1.3 7.1 6.4-10.2h-4z" fill="#fff"/></svg>
@@ -234,7 +246,7 @@ footer a{color:var(--ink-dim)}
 <div id="modeBanner" role="status"></div>
 
 <div class="wrap">
-  <main class="table" aria-label="Blackjack table">
+  <main class="table" id="tableMain" tabindex="-1" aria-label="Blackjack table">
     <div class="dealer-row">
       <div>
         <div class="zone-label">Dealer <span id="dealerScore" class="score" style="font-size:.78rem;font-weight:700;border-radius:999px;padding:.14rem .55rem;background:rgba(0,0,0,.4);border:1px solid var(--line)"></span></div>
@@ -289,6 +301,7 @@ footer a{color:var(--ink-dim)}
         <button role="tab" aria-selected="true" data-tab="chat" id="tabChat" type="button">Chat</button>
         <button role="tab" aria-selected="false" data-tab="board" id="tabBoard" type="button">Leaderboard</button>
         <button role="tab" aria-selected="false" data-tab="count" id="tabCount" type="button">Count&nbsp;18</button>
+        <button role="tab" aria-selected="false" data-tab="wallet" id="tabWallet" type="button">Wallet</button>
       </div>
       <div class="tabbody" id="paneChat" role="tabpanel" aria-labelledby="tabChat">
         <div id="chatList"><div class="empty">No messages yet.</div></div>
@@ -305,6 +318,19 @@ footer a{color:var(--ink-dim)}
         <div class="heat" id="heatGrid" aria-label="Count 18 heatmap"></div>
         <div class="legend"><span>cold</span><span id="heatNote">high/low prediction heat</span><span>hot</span></div>
       </div>
+      <div class="tabbody" id="paneWallet" role="tabpanel" aria-labelledby="tabWallet" hidden>
+        <p class="muted" style="margin:.2rem 0 .5rem;font-size:.82rem">Wallet &amp; faucet — integer sats only. Play sats are fake. Real sats move only through your own Bitcoin node + LND. Withdrawals/exits are never gated.</p>
+        <button type="button" class="hdr-btn" id="btnFaucet" style="width:100%;margin-bottom:.6rem">Get free play sats</button>
+        <div style="font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);margin:.2rem 0 .3rem">Ledger</div>
+        <div id="ledgerList" style="max-height:9rem;overflow-y:auto" aria-live="polite"><div class="empty">Open this tab to load your ledger.</div></div>
+        <form id="withdrawForm" style="margin-top:.6rem">
+          <div style="font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:.3rem">Withdraw real sats (never gated)</div>
+          <input id="withdrawBolt11" placeholder="lnbc… invoice" autocomplete="off" style="width:100%;margin-bottom:.4rem" aria-label="Bolt11 invoice">
+          <label style="display:flex;gap:.4rem;align-items:center;font-size:.8rem;margin-bottom:.4rem"><input type="checkbox" id="withdrawConfirm" style="width:auto"> I confirm this withdrawal</label>
+          <button type="submit" class="hdr-btn" style="width:100%">Withdraw</button>
+        </form>
+        <p class="muted" style="margin:.5rem 0 0;font-size:.78rem">Real-sats deposits stay locked until the operator proof cycle — honest gate, not a bug.</p>
+      </div>
     </div>
 
     <div class="panel">
@@ -315,12 +341,25 @@ footer a{color:var(--ink-dim)}
         <p id="strategyOut" style="margin:.6rem 0 0;font-size:.86rem" aria-live="polite"></p>
       </div>
     </div>
+    <div class="panel" id="responsiblePanel" aria-label="Responsible play">
+      <h2>Responsible play</h2>
+      <p style="font-size:.86rem;margin:.4rem 0">If gambling stops being fun, help is free, confidential, and not judgemental.</p>
+      <ul style="font-size:.84rem;margin:.3rem 0;padding-left:1.1rem;line-height:1.5">
+        <li><b>Canada:</b> ConnexOntario — 1-866-531-2600 (24/7) · responsiblegambling.org</li>
+        <li><b>USA:</b> National Problem Gambling Helpline — 1-800-GAMBLER (call or text, 24/7)</li>
+        <li><b>Worldwide:</b> gamblersanonymous.org · gamblingtherapy.org (multilingual)</li>
+        <li>In crisis: call your local emergency number · Canada Suicide Prevention 988</li>
+      </ul>
+      <p style="font-size:.84rem;margin:.4rem 0">Built into the platform: deposit/wager/loss limits you set (increases take 24h, decreases instant), reality checks at intervals you choose, time-out for hours-to-weeks, and server-enforced self-exclusion (1 day–10 years). Withdrawals are <b>never</b> blocked — your sats can always leave.</p>
+      <p style="margin:.4rem 0"><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/RESPONSIBLE-PLAY.md" target="_blank" rel="noopener">Full responsible-play policy</a></p>
+    </div>
   </aside>
 </div>
 
 <footer>
   <span>Game truth lives on the server. This GUI renders state and sends intents — it never deals or settles.</span>
   <span>Money is integer sats. Play sats are fake. <b>Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions.</b> Exits are never gated.</span>
+  <span>More surfaces: <a href="/blackjack">full arcade</a> · <a href="/blackjack?solo=1">solo</a> · <a href="/lobby">lobby</a> · <a href="/offline">offline play</a></span>
   <span>@basementjarvisu · basementjarvisunleashed@gmail.com</span>
 </footer>
 
@@ -627,6 +666,48 @@ function renderSeats(st) {
   }
 }
 
+async function loadLedger() {
+  const box = $("ledgerList");
+  if (S.mode === "demo") { box.innerHTML = '<div class="empty">Demo mode: no real ledger here.</div>'; return; }
+  try {
+    const data = await api("/api/history");
+    const rows = Array.isArray(data) ? data : (data && data.ledger) || [];
+    box.innerHTML = rows.slice(0, 30) /* server returns newest first */.map((r) => {
+      const sign = Number(r.delta) >= 0 ? "+" : "";
+      return '<div class="msg"><span class="who">' + escapeHTML(String(r.currency || "?")) + '</span>' +
+        sign + fmt(r.delta) + ' &rarr; ' + fmt(r.balance_after) +
+        ' <span class="muted">(' + escapeHTML(String(r.reason || "")) + ')</span></div>';
+    }).join("") || '<div class="empty">No ledger entries yet.</div>';
+  } catch (e) { box.innerHTML = '<div class="error-note">Ledger unavailable: ' + escapeHTML(e.message) + '</div>'; }
+}
+
+async function faucet() {
+  if (S.mode === "demo") { setStatus("Demo mode: fake sats are unlimited — faucet not needed."); return; }
+  try {
+    await api("/api/faucet", { method: "POST", body: "{}" });
+    setStatus("Free play sats added.");
+    await pollState();
+    if (!$("paneWallet").hidden) loadLedger();
+  } catch (e) { setStatus("Faucet: " + e.message, true); }
+}
+
+async function withdrawSubmit(ev) {
+  ev.preventDefault();
+  if (S.mode === "demo") { setStatus("Demo mode: nothing real to withdraw."); return; }
+  const bolt11 = $("withdrawBolt11").value.trim();
+  const confirm = $("withdrawConfirm").checked;
+  if (!bolt11) { setStatus("Paste a bolt11 invoice first.", true); return; }
+  if (!confirm) { setStatus("Tick the confirm box — withdrawals are never gated, but we double-check.", true); return; }
+  try {
+    await api("/api/withdraw", { method: "POST", body: JSON.stringify({ bolt11, confirm: true }) });
+    setStatus("Withdrawal sent. Exits are never gated.");
+    $("withdrawBolt11").value = "";
+    $("withdrawConfirm").checked = false;
+    await pollState();
+    loadLedger();
+  } catch (e) { setStatus("Withdraw: " + e.message, true); }
+}
+
 function escapeHTML(s) {
   return s.replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 }
@@ -725,7 +806,7 @@ const FAKE_BOARD = [
 ];
 
 function switchTab(name) {
-  const map = { chat: ["tabChat", "paneChat"], board: ["tabBoard", "paneBoard"], count: ["tabCount", "paneCount"] };
+  const map = { chat: ["tabChat", "paneChat"], board: ["tabBoard", "paneBoard"], count: ["tabCount", "paneCount"], wallet: ["tabWallet", "paneWallet"] };
   for (const [key, [tabId, paneId]] of Object.entries(map)) {
     const on = key === name;
     $(tabId).classList.toggle("active", on);
@@ -733,6 +814,7 @@ function switchTab(name) {
     $(paneId).hidden = !on;
   }
   if (name === "chat") loadChat();
+  if (name === "wallet") loadLedger();
   if (name === "board") loadBoard();
   if (name === "count") loadHeat();
 }
@@ -928,6 +1010,8 @@ function wire() {
   $("connPill").addEventListener("click", async () => { if (await health()) { await pollState(); setStatus("Reconnected to live table."); } });
   document.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
   $("chatForm").addEventListener("submit", sendChat);
+  $("btnFaucet").addEventListener("click", faucet);
+  $("withdrawForm").addEventListener("submit", withdrawSubmit);
   document.addEventListener("keydown", (e) => {
     if (e.target.matches("input,textarea")) return;
     const map = { h: "btnHit", s: "btnStand", d: "btnDouble", p: "btnSplit" };

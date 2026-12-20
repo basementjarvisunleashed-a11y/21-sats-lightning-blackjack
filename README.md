@@ -96,7 +96,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 | Feature registry | **350** enumerated features |
 | Tests | **244/244** (betting lockdown) |
 | Code scanning | **CodeQL 0 open / 16 closed** |
-| Main head at this update | `1f93c63` (PR #65 merged) |
+| Main head at this update | `5795a08` (PR #73 merged) |
 | Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |
 | Real sats | **🔒 LOCKED** — see the law below |
 
@@ -118,6 +118,9 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 - **#62** full-house audit fixes (local model audited everything, HIGH:
   none; 219/219 tests) · **#63** Issue #14 exact signet drill runbook ·
   **#65** signet runbook published everywhere
+- **#67** epic Dec 20 local-Qwen buildout · **#69** GUI link contrast
+  · **#71** betting lockdown (244/244) · **#73** mirror cleanup —
+  repo `gui.html` single source of truth
 
 ### 🔒 The real-sats law (unchanged, absolute)
 

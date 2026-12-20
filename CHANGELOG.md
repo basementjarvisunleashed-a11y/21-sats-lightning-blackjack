@@ -1,5 +1,17 @@
 # Changelog
 
+## Mirror cleanup — single source of truth for gui.html (2026-12-20)
+- Pass 2 of the local-Qwen queue: stale sandbox mirror
+  `21-sats-gui/gui.html` (44,775 B, 2026-12-19, pre-PR #69/#71)
+  deleted on the Acer; repo `gui.html` is the single source of
+  truth. Handshake + status-sync docs updated so Jarvis fetches
+  only the repo copy. Historical CHANGELOG mirror line kept.
+- PR #73 merged 5795a08, checks 10/10 green (tests 3.12/3.15,
+  docker smoke, CodeQL, Analyze). Docs-only; no code change.
+- Real sats unchanged and LOCKED: only way is dealer Bitcoin node
+  (Core RPC verified) + LND (direct REST verified) locally,
+  absolutely no exceptions; exits never gated.
+
 ## Betting lockdown — side-bet bool bug fixed, exact escrow/RTP (2026-12-20)
 - Local Qwen4-35B-A3B in Unsloth audited every betting feature.
   Critical find: gui.html sent side_pairs/side_21_3 as JSON booleans;

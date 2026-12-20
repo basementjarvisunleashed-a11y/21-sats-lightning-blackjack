@@ -358,3 +358,17 @@ node (Core RPC verified) + LND (direct REST verified) locally,
 absolutely no exceptions; exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed — Announcements: "Frontend polish — Deal dead-end fixed (PR #78 merged)"
+
+Passes 3-5 of the local-Qwen queue are merged (PR #78, ca448d3,
+checks 10/10). The GUI Deal button no longer dead-ends on a finished
+table (phase=done): the server clears it and opens the next round.
+Playwright evidence: sides-on escrow 142 sats exact, deal/settle,
+balance delta, session summary, keyboard tablist, 0px overflow at
+1440 and 375, contrast ink 14.14:1 / gold 8.16:1 on panel, suite
+269 passed on the Acer. Genesis proof and signet preflight docs
+landed with honest gaps: onion pending Tor, Docker down, signet
+live drill not run (Issue #14 open, no mainnet). Real sats LOCKED:
+only way is dealer Bitcoin node (Core RPC verified) + LND (direct
+REST verified) locally, absolutely no exceptions; exits never gated.

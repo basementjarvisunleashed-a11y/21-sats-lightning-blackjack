@@ -86,6 +86,9 @@ HGX Arcade · HGX Engineering · Jarvis ·
 | [UNSLOTH-STATUS-SYNC.md](UNSLOTH-STATUS-SYNC.md) | STATUS.json contract (working/ready_for_handover/blocked/idle), decision gates, no unattended merges |
 | [FULL-HOUSE-AUDIT-2026-12-20.md](FULL-HOUSE-AUDIT-2026-12-20.md) | Local-model full-house audit + PR #62 fixes, 219/219 tests |
 | [ISSUE14-SIGNET-DRILL-RUNBOOK.md](ISSUE14-SIGNET-DRILL-RUNBOOK.md) | Issue #14 exact signet checklist (PR #63/#65); drill not run, real sats LOCKED |
+| [PATH-5-FRONTEND-POLISH.md](PATH-5-FRONTEND-POLISH.md) | Pass 5: Deal dead-end fix, Playwright/contrast/keyboard evidence (PR #78) |
+| [GENESIS-PROOF-2026-12-20.md](GENESIS-PROOF-2026-12-20.md) | Pass 3: live Genesis table evidence; onion pending Tor, Docker down |
+| [SIGNET-DRILL-PREFLIGHT-2026-12-20.md](SIGNET-DRILL-PREFLIGHT-2026-12-20.md) | Pass 4: signet preflight, blockers Tor/binaries; Issue #14 open |
 | [../STATUS.json](../STATUS.json) | Published mirror of the local model's status file |
 | [../CHANGELOG.md](../CHANGELOG.md) | Epic Dec 20 entry: v19.0.0-beta current, v18.0.0 final, registry 350, CodeQL 0/16 |
 

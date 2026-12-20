@@ -93,7 +93,7 @@ is honest — a stale "ready" is treated as STALE, not trusted.
 | Status file (canonical) | `<sandbox>\STATUS.json` — live, maintained by local LLM, fetched read-only |
 | Status file (published mirror) | `STATUS.json` at repo root on GitHub `main` (first published `0f6fa3f`, 2026-12-20) |
 | GUI deliverable | `<sandbox>\21-sats-lightning-blackjack-main\gui.html` |
-| Standalone GUI copy | `<sandbox>\21-sats-gui\gui.html` |
+| Standalone GUI copy | ~~`<sandbox>\21-sats-gui\gui.html`~~ deleted 2026-12-20 (stale mirror); repo `gui.html` is the single source of truth |
 | PR draft / handover | `<sandbox>\PR-description*.md`, `<sandbox>\…\MUSE-HANDOVER.md`, `gui-push-kit.zip` if newest |
 | Not the GUI | `D:\unsloth models` = model weights only |
 | Jarvis staging | `~/workspace/bitcoin-bot/lightning-blackjack-repo/` |

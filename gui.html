@@ -214,6 +214,10 @@ table.lb td{padding:.32rem .4rem;border-bottom:1px solid rgba(29,74,119,.4);font
 .empty{color:var(--ink-dim);text-align:center;padding:1.2rem .5rem;font-size:.85rem}
 .error-note{color:var(--danger);font-size:.82rem;padding:.4rem}
 
+/* links: never fall back to browser default (fails contrast on dark felt) */
+a{color:var(--gold)}
+a:hover{color:var(--ink)}
+
 /* footer */
 footer{max-width:1400px;margin:0 auto;padding:.6rem 1rem 1.4rem;color:var(--ink-dim);font-size:.75rem;display:flex;gap:1rem;flex-wrap:wrap;justify-content:center}
 footer a{color:var(--ink-dim)}

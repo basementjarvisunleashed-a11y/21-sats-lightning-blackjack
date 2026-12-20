@@ -1,5 +1,8 @@
 # Changelog
 
+## Issue #14 signet drill runbook merged (2026-12-20)
+- PR #63 merged as `55657e1` after 10/10 checks green: docs/ISSUE14-SIGNET-DRILL-RUNBOOK.md exact copy-paste checklist (signet only, hard abort conditions, throwaway Core + LND A/B/C on offset loopback ports, faucet/reserve maths, A->B channel + 2,100 signet-sat payments both ways, least-privilege macaroon, watchtower, kill switch, zero-drift reconciliation, SCB restore to node C, evidence template for Issue #14). Docs only; drill NOT run, Issue #14 stays open, real sats LOCKED. Only way real sats run: dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally, absolutely no exceptions; exits never gated.
+
 ## Full house audit fixes (2026-12-20)
 - Unsloth audit ready_for_handover verified; HIGH none. Fixed M2 website /gui link, M1 Windows test teardown flake, L1 tablist arrows, L2 table-code URL strip, L3 offline copy, L5 aria-keyshortcuts. M3 mirror drift noted (repo gui.html is source of truth). See docs/FULL-HOUSE-AUDIT-2026-12-20.md. Real sats unchanged: only way dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally, no exceptions; exits never gated.
 

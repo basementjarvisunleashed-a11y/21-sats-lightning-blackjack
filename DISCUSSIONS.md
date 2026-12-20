@@ -271,3 +271,15 @@ real sats run is dealer Bitcoin node (Core RPC verified) + LND
 ## Seed — Full house audit 2026-12-20
 
 Local LLM audited everything, HIGH none found. Jarvis verified STATUS ready and fixed website /gui link, Windows test teardown flake, tablist arrow keys, table-code URL leak, offline copy, keyboard shortcut hints. Mirror drift noted, repo gui.html is source of truth. Only way real sats run: dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally, absolutely no exceptions; exits never gated.
+
+## Seed — Issue #14 signet drill runbook (PR #63 merged, 2026-12-20)
+
+PR #63 merged as 55657e1, checks 10/10 green. The exact signet drill
+runbook is live: docs/ISSUE14-SIGNET-DRILL-RUNBOOK.md — signet only,
+hard abort conditions, throwaway Core + LND A/B/C, 2,100 signet-sat
+payments both ways, least-privilege macaroon, watchtower, kill switch,
+zero-drift reconciliation, SCB restore to node C, evidence template.
+Honest gate: drill not run yet, Issue #14 stays open, real sats
+LOCKED. Only way real sats run: dealer Bitcoin node (Core RPC
+verified) + LND (direct REST verified) locally, absolutely no
+exceptions; exits never gated.

@@ -43,7 +43,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 ![features](https://img.shields.io/badge/features-350%20live-f7931a)
 
 > **Status 2026-12-17: v18.0.0 final — counting + prediction engine live** on
-> Genesis Table, GitHub and Pages — health version 19, registry 350 (v20 operator rehearsal kit, Issue #14).
+> Genesis Table, GitHub and Pages — health version 19, registry 350 (v20 operator rehearsal kit + Issue #14 signet drill runbook, PR #63 merged 2026-12-20; live drill not run, real sats locked).
 > Hi-Lo/KO/Omega II/Wong Halves, exact next-card odds, exact dealer
 > distribution + EV, Illustrious 18, Kelly ramp, calibration scoring:
 > [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.md),

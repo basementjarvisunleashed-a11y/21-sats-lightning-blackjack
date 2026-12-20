@@ -1,0 +1,14 @@
+{
+  "schema": "unsloth-status-file/1",
+  "project": "21 Sats (frontend)",
+  "model": "Qwen4-35B-A3B-GGUF",
+  "state": "idle",
+  "task": "No GUI pass running. Last completed: GitHub auth (gh CLI, logged in as basementjarvisunleashed-a11y) and local repo synced to origin/main (0213e1b, PR #53 merged).",
+  "summary": "Verified remote gui.html on main passes all 11 GUI checks (wallet tab, responsible-play, a11y). Local folder reset --hard to origin/main, zero drift. gh CLI installed and authenticated; push/PR capability from this machine confirmed available but not yet exercised on a live push.",
+  "next": "Awaiting next GUI pass. When one starts, this file moves to 'working' immediately. Jarvis may merge prior work (PR #53 already merged). gh auth refreshable token is in place for direct branch/commit/push/PR.",
+  "blocked_reason": "",
+  "files": [
+    "21-sats-lightning-blackjack-main/gui.html"
+  ],
+  "updated_utc": "2026-12-20T15:47:09+00:00"
+}

@@ -31,6 +31,7 @@ Real Sats Runbook gate is green.
 10. Monitoring: /api/health + /api/audit watched; incident runbook
     (docs/REAL-SATS-RUNBOOK.md) walked once end to end.
 Record evidence (heights, hashes, timings — never secrets) on Issue #14.
+Exact copy-paste checklist: [ISSUE14-SIGNET-DRILL-RUNBOOK.md](ISSUE14-SIGNET-DRILL-RUNBOOK.md).
 Acceptance closes only when steps 1-10 evidence is posted.
 
 HGX Arcade · HGX Engineering · Jarvis

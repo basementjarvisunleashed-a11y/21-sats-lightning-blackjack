@@ -76,3 +76,4 @@ HGX Arcade · HGX Engineering · Jarvis ·
 | [Release v19.0.0-beta](https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/releases/tag/v19.0.0-beta) | Prerelease notes |
 | [CODEQL-AUDIT-40.md](CODEQL-AUDIT-40.md) | Issue #40: 9 CodeQL alerts triaged + remaining-7 hardening — SSRF guard, fixed-string logging, exact-host tests, 1 documented false positive |
 | [V20-OPERATOR-REHEARSAL.md](V20-OPERATOR-REHEARSAL.md) | Issue #14: v20 operator rehearsal kit + simulated drill; live signet drill is the remaining gate |
+| [ISSUE14-SIGNET-DRILL-RUNBOOK.md](ISSUE14-SIGNET-DRILL-RUNBOOK.md) | Issue #14: exact signet drill runbook/checklist (Core+LND A/B/C, SCB restore, evidence template); signet only, real sats locked |

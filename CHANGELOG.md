@@ -1,5 +1,20 @@
 # Changelog
 
+## Unsloth 24/7 status sync (2026-12-19 night)
+- HgX order: Unsloth runs 24/7 locally; Jarvis fetches a status
+  profile (JSON) and updates Git/website/project/everything as the
+  local LLM works. Implemented: STATUS.json contract for the sandbox,
+  tools/unsloth_status.py (template/validate/profile/check; decisions
+  NO-CHANGE/WATCH/SYNC/BLOCKED/STALE with exit codes; secret-looking
+  keys refused; no STATUS.json = WATCH, never SYNC; gui == main =
+  no regression merge), docs/UNSLOTH-STATUS-SYNC.md (designations,
+  exact paths, fetch-decide-update loop, cadence, debounce).
+  Live proof 2026-12-19 22:07 ET: Acer fetched read-only, no
+  STATUS.json yet, sandbox gui.html CRLF-normalized hash equals main,
+  decision WATCH. 218/218 tests. Real sats unchanged: only way is dealer Bitcoin
+  node (Core RPC verified) + LND (direct REST verified) locally,
+  absolutely no exceptions; exits never gated.
+
 ## Unsloth GUI handshake — standing protocol (2026-12-19)
 - HgX standing order: local LLM in Unsloth Studio makes the GUI;
   Jarvis does the handshake every time — fetch from Acer sandbox,

@@ -82,6 +82,20 @@ Bitcoin node (Core RPC verified) + LND (direct REST verified) locally,
 absolutely no exceptions; exits never gated; #14 live signet drill
 still gates real sats.
 
+## Seed post — Announcements: "Unsloth 24/7 status sync — Jarvis fetches the profile"
+
+🔄 **Unsloth runs 24/7; Jarvis fetches the status profile.** The local
+LLM maintains one STATUS.json in its sandbox (working /
+ready_for_handover / blocked / idle); Jarvis fetches it read-only with
+a SHA-256 manifest, builds a status profile, and decides: NO-CHANGE
+(silent), WATCH (still working — never merge half-written work), SYNC
+(ready + hash changed + gui differs from main → full handshake PR),
+BLOCKED/STALE (surfaced, never guessed). Tool:
+tools/unsloth_status.py; design: docs/UNSLOTH-STATUS-SYNC.md. Real
+sats unchanged: only way is dealer Bitcoin node (Core RPC verified) +
+LND (direct REST verified) locally, absolutely no exceptions; exits
+never gated; #14 live signet drill still gates real sats.
+
 ## House rules
 
 - No seeds, private keys, macaroons, xpubs, or passwords — ever, anywhere.

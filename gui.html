@@ -226,6 +226,13 @@ footer a{color:var(--ink-dim)}
   .card .r{font-size:.9rem}
   header{padding:.6rem}
 }
+.delta{font-size:.72rem;margin-left:.3rem;opacity:.95}
+.delta.up{color:#4ade80}.delta.down{color:#f87171}
+@keyframes flashBal{0%{background:rgba(74,222,128,.35)}100%{background:transparent}}
+@keyframes flashBalD{0%{background:rgba(248,113,113,.35)}100%{background:transparent}}
+.bal.flashUp{animation:flashBal 1.2s ease-out}
+.bal.flashDown{animation:flashBalD 1.2s ease-out}
+.toggle .amt{color:var(--ink-dim);font-size:.72rem;margin-left:.25rem}
 </style>
 </head>
 <body>
@@ -239,8 +246,8 @@ footer a{color:var(--ink-dim)}
   <span class="pill" id="verPill" hidden><b id="verText"></b></span>
   <div class="spacer"></div>
   <div class="balances" aria-label="Balances">
-    <span class="bal">Play <b id="balPlay">—</b> sats</span>
-    <span class="bal real">Real <b id="balReal">—</b> sats</span>
+    <span class="bal">Play <b id="balPlay">—</b> sats <span class="delta" id="balDeltaPlay" aria-live="polite"></span></span>
+    <span class="bal real">Real <b id="balReal">—</b> sats <span class="delta" id="balDeltaReal" aria-live="polite"></span></span>
   </div>
   <button class="hdr-btn" id="authGuest" type="button">Guest</button>
   <button class="hdr-btn primary" id="authNostr" type="button">Nostr login</button>
@@ -277,12 +284,15 @@ footer a{color:var(--ink-dim)}
         <button type="button" class="chip" data-bet="500">500</button>
         <button type="button" class="chip" data-bet="2100">2,100</button>
         <label class="sr-only" for="betInput">Custom bet in sats</label>
-        <input class="bet-input" id="betInput" type="number" min="1" step="1" inputmode="numeric" placeholder="custom sats">
+        <input class="bet-input" id="betInput" type="number" min="21" max="21000" step="1" inputmode="numeric" placeholder="custom sats" aria-describedby="betPreview">
       </div>
       <div class="side-toggles">
-        <button type="button" class="toggle" id="sidePairs" aria-pressed="false"><span class="box"></span>Side bet: Any Pair</button>
-        <button type="button" class="toggle" id="side213" aria-pressed="false"><span class="box"></span>Side bet: 21 &amp; 3</button>
+        <button type="button" class="toggle" id="sidePairs" aria-pressed="false" title="Perfect Pairs pays 25:1 perfect pair, 12:1 coloured pair, 6:1 mixed pair"><span class="box"></span>Side bet: Any Pair <span class="amt">+21</span></button>
+        <button type="button" class="toggle" id="side213" aria-pressed="false" title="21+3 pays 100:1 suited three of a kind, 40:1 straight flush, 30:1 three of a kind, 10:1 straight, 5:1 flush"><span class="box"></span>Side bet: 21 &amp; 3 <span class="amt">+21</span></button>
       </div>
+      <div id="betPreview" aria-live="polite" style="font-size:.78rem;color:var(--ink-dim);margin:.3rem 0 .5rem">Escrow before deal: bet 100 sats.</div>
+<div id="betLimits" style="font-size:.72rem;color:var(--ink-dim);margin:.15rem 0 .3rem"></div>
+<p class="muted" style="font-size:.7rem;margin:.1rem 0 .4rem">Side-bet RTP (6-deck theoretical): Perfect Pairs ≈93.89%, 21+3 ≈95.38%. Estimates only — demo values carry no real sats.</p>
       <div class="action-row" id="actionRow">
         <button type="button" class="act deal" id="btnDeal">Deal</button>
         <button type="button" class="act" id="btnHit" aria-keyshortcuts="h" disabled>Hit</button>
@@ -325,6 +335,7 @@ footer a{color:var(--ink-dim)}
       <div class="tabbody" id="paneWallet" role="tabpanel" aria-labelledby="tabWallet" hidden>
         <p class="muted" style="margin:.2rem 0 .5rem;font-size:.82rem">Wallet &amp; faucet — integer sats only. Play sats are fake. Real sats move only through your own Bitcoin node + LND. Withdrawals/exits are never gated.</p>
         <button type="button" class="hdr-btn" id="btnFaucet" style="width:100%;margin-bottom:.6rem">Get free play sats</button>
+        <p id="sessSummary" title="Tracked by the local server for this table. Demo values carry no real sats." style="font-size:.8rem;margin:.1rem 0 .5rem">Session: no hands settled yet.</p>
         <div style="font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);margin:.2rem 0 .3rem">Ledger</div>
         <div id="ledgerList" style="max-height:9rem;overflow-y:auto" aria-live="polite"><div class="empty">Open this tab to load your ledger.</div></div>
         <form id="withdrawForm" style="margin-top:.6rem">
@@ -397,6 +408,7 @@ const S = {
   currency: "play",
   sidePairs: false,
   side213: false,
+  limits: null,
   session: false,               // UI flag only — auth lives in HttpOnly cookies, never web storage
   pollTimer: null,
   busy: false,
@@ -462,6 +474,7 @@ const Demo = (() => {
   let shoe = [], phase = "betting", dealer = [], hands = [], active = 0;
   let play = 21000, real = 0, message = "Demo table. Press Deal to start.", round = 0;
   let insuranceBet = 0, insOffered = false;
+  let sideBets = { pairs: 0, t213: 0 };
 
   function refill() {
     shoe = [];
@@ -486,11 +499,15 @@ const Demo = (() => {
   }
   const isBJ = (h) => h.cards.length === 2 && val(h.cards).total === 21;
 
-  function deal(bet, currency) {
+  function deal(bet, currency, sides) {
     if (phase !== "betting") return "A round is already in play.";
-    if (currency === "play" && play < bet) return "Not enough play sats.";
-    if (currency === "real" && real < bet) return "Not enough real sats (demo real balance is 0).";
-    if (currency === "play") play -= bet; else real -= bet;
+    const sp = sides && sides.pairs ? Math.floor(sides.pairs) : 0;
+    const st3 = sides && sides.t213 ? Math.floor(sides.t213) : 0;
+    const escrow = bet + sp + st3;
+    if (currency === "play" && play < escrow) return "Not enough play sats.";
+    if (currency === "real" && real < escrow) return "Not enough real sats (demo real balance is 0).";
+    if (currency === "play") play -= escrow; else real -= escrow;
+    sideBets = { pairs: sp, t213: st3, currency };
     round++;
     dealer = [draw(), draw()];
     hands = [{ cards: [draw(), draw()], bet, currency, doubled: false, stood: false, surrendered: false, result: null }];
@@ -576,6 +593,46 @@ const Demo = (() => {
       if (h.currency === "play") play += payout; else real += payout;
       net += payout - h.bet;
       h.result = label;
+    }
+    // Side bets settle with the exact integer odds table the server uses.
+    {
+      const cur = sideBets.currency || (hands[0] && hands[0].currency) || "play";
+      const credit = (amt) => { if (cur === "play") play += amt; else real += amt; };
+      const rnum = (r) => ({ A: 1, J: 11, Q: 12, K: 13 })[r] || parseInt(r, 10);
+      const ppPay = (cs) => {
+        const a = cs[0], b = cs[1];
+        if (a.rank !== b.rank) return 0;
+        if (a.suit === b.suit) return 25;
+        if (a.red === b.red) return 12;
+        return 6;
+      };
+      const t3Pay = (cs, up) => {
+        const all = cs.concat([up]);
+        const ranks = all.map((c) => rnum(c.rank)).sort((x, y) => x - y);
+        const suits = all.map((c) => c.suit);
+        const flush = suits[0] === suits[1] && suits[1] === suits[2];
+        const trips = ranks[0] === ranks[2];
+        const uniq = Array.from(new Set(ranks));
+        const straight = (ranks[2] - ranks[0] === 2 && uniq.length === 3) ||
+          (ranks[0] === 1 && ranks[1] === 12 && ranks[2] === 13);
+        if (trips && flush) return 100;
+        if (straight && flush) return 40;
+        if (trips) return 30;
+        if (straight) return 10;
+        if (flush) return 5;
+        return 0;
+      };
+      if (hands[0] && sideBets.pairs) {
+        const num = ppPay(hands[0].cards);
+        if (num) { credit(sideBets.pairs * (1 + num)); net += sideBets.pairs * num; }
+        else net -= sideBets.pairs;
+      }
+      if (hands[0] && sideBets.t213 && dealer[0]) {
+        const num = t3Pay(hands[0].cards, dealer[0]);
+        if (num) { credit(sideBets.t213 * (1 + num)); net += sideBets.t213 * num; }
+        else net -= sideBets.t213;
+      }
+      sideBets = { pairs: 0, t213: 0, currency: null };
     }
     if (insuranceBet) {
       if (dBJ) { const back = insuranceBet * 3; if (hands[0].currency === "play") play += back; else real += back; net += back - insuranceBet; }
@@ -721,14 +778,82 @@ function escapeHTML(s) {
   return s.replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 }
 
+/* ---- betting lockdown helpers ------------------------------------ */
+const SIDE_MIN = 21, SIDE_MAX = 2100;
+function tableLimits() {
+  const l = S.limits || {};
+  return {
+    min: Number(l.min_bet) || 21,
+    max: Number(l.max_bet) || 21000,
+    sideMin: Number(l.min_side_bet) || SIDE_MIN,
+    sideMax: Number(l.max_side_bet) || SIDE_MAX,
+  };
+}
+function sideStake() {
+  const t = tableLimits();
+  const want = Math.max(t.min, SIDE_MIN);
+  return Math.min(want, t.sideMax, SIDE_MAX);
+}
+function clampBet(v) {
+  const t = tableLimits();
+  v = Math.floor(Number(v) || 0);
+  if (v < t.min) return t.min;
+  if (v > t.max) return t.max;
+  return v;
+}
+function escrowPreview() {
+  const bet = clampBet($("betInput").value);
+  const sides = (S.sidePairs ? sideStake() : 0) + (S.side213 ? sideStake() : 0);
+  const total = bet + sides;
+  const parts = ["bet " + fmt(bet)];
+  if (S.sidePairs) parts.push("Any Pair +" + fmt(sideStake()));
+  if (S.side213) parts.push("21+3 +" + fmt(sideStake()));
+  $("betPreview").textContent = "Escrow before deal: " + parts.join(", ") +
+    " = " + fmt(total) + " sats total. Blackjack pays 3:2, floored to whole sats.";
+  const t = tableLimits();
+  $("betLimits").textContent = "Table limits: " + fmt(t.min) + "–" + fmt(t.max) +
+    " sats per hand; side bets " + fmt(t.sideMin) + "–" + fmt(t.sideMax) + " sats each.";
+}
+function renderSession(st) {
+  const el = $("sessSummary");
+  if (!el) return;
+  const s = st.stats || {};
+  if (!s.hands) { el.textContent = "Session: no hands settled yet."; return; }
+  const net = (s.wins || 0) - (s.losses || 0);
+  el.textContent = "Session: " + s.hands + " hand" + (s.hands === 1 ? "" : "s") +
+    " settled — " + (s.wins || 0) + "W / " + (s.losses || 0) + "L / " +
+    (s.pushes || 0) + "P, " + (s.blackjacks || 0) + " blackjack" +
+    (s.blackjacks === 1 ? "" : "s") + ". Net hands: " + (net > 0 ? "+" : "") + net + ".";
+}
+
+let lastBal = null;
 function renderBalances(st) {
   const b = st.balances || {};
-  $("balPlay").textContent = fmt(b.play);
-  $("balReal").textContent = fmt(b.real != null ? b.real : 0);
+  const play = Number(b.play) || 0, real = Number(b.real) || 0;
+  $("balPlay").textContent = fmt(play);
+  $("balReal").textContent = fmt(real != null ? b.real : 0);
+  if (lastBal && (play !== lastBal.play || real !== lastBal.real)) {
+    const dPlay = play - lastBal.play, dReal = real - lastBal.real;
+    const set = (id, d) => {
+      const el = $(id);
+      el.textContent = d === 0 ? "" : (d > 0 ? "+" : "") + fmt(d);
+      el.className = "delta " + (d > 0 ? "up" : "down");
+      const wrap = el.parentElement;
+      wrap.classList.remove("flashUp", "flashDown");
+      void wrap.offsetWidth;
+      wrap.classList.add(d > 0 ? "flashUp" : "flashDown");
+    };
+    if (dPlay !== 0) set("balDeltaPlay", dPlay);
+    if (dReal !== 0) set("balDeltaReal", dReal);
+  }
+  lastBal = { play, real };
 }
 
 function render(st) {
   S.state = st;
+  if (st.limits) S.limits = st.limits;
+  renderSession(st);
+  escrowPreview();
   // dealer
   $("dealerHand").innerHTML = (st.dealer || []).map(cardHTML).join("") ||
     '<div class="empty">No cards dealt</div>';
@@ -768,16 +893,16 @@ function setBusy(b) {
 async function doDeal(e) {
   if (e) e.preventDefault();
   if (S.busy) return;
-  const bet = Math.max(1, Math.floor(Number($("betInput").value) || S.bet));
+  const bet = clampBet($("betInput").value || S.bet);
   setBusy(true);
   try {
     if (S.mode === "demo") {
-      const err = Demo.deal(bet, S.currency);
+      const err = Demo.deal(bet, S.currency, { pairs: S.sidePairs ? sideStake() : 0, t213: S.side213 ? sideStake() : 0 });
       if (err) throw new Error(err);
       setStatus("Dealt " + fmt(bet) + " sats (demo).");
     } else {
       await api("/api/deal", { method: "POST", body: JSON.stringify({
-        bet, currency: S.currency, side_pairs: S.sidePairs, side_21_3: S.side213 }) });
+        bet, currency: S.currency, side_pairs: S.sidePairs ? sideStake() : 0, side_21_3: S.side213 ? sideStake() : 0 }) });
       setStatus("Bet escrowed, cards dealt.");
     }
     await pollState();
@@ -999,13 +1124,13 @@ function wire() {
   document.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
     S.bet = Number(b.dataset.bet);
     $("betInput").value = S.bet;
-    document.querySelectorAll(".chip").forEach((x) => x.classList.toggle("sel", x === b));
+    document.querySelectorAll(".chip").forEach((x) => x.classList.toggle("sel", x === b)); escrowPreview();
   }));
-  $("betInput").addEventListener("input", () => { S.bet = Math.max(1, Math.floor(Number($("betInput").value) || 0)); });
+  $("betInput").addEventListener("input", () => { S.bet = clampBet($("betInput").value); escrowPreview(); });
   $("curPlay").addEventListener("click", () => { S.currency = "play"; });
   $("curReal").addEventListener("click", () => { if (!$("curReal").disabled) S.currency = "real"; });
-  $("sidePairs").addEventListener("click", () => { S.sidePairs = !S.sidePairs; $("sidePairs").setAttribute("aria-pressed", String(S.sidePairs)); });
-  $("side213").addEventListener("click", () => { S.side213 = !S.side213; $("side213").setAttribute("aria-pressed", String(S.side213)); });
+  $("sidePairs").addEventListener("click", () => { S.sidePairs = !S.sidePairs; $("sidePairs").setAttribute("aria-pressed", String(S.sidePairs)); escrowPreview(); });
+  $("side213").addEventListener("click", () => { S.side213 = !S.side213; $("side213").setAttribute("aria-pressed", String(S.side213)); escrowPreview(); });
   $("btnHit").addEventListener("click", () => doAction("hit"));
   $("btnStand").addEventListener("click", () => doAction("stand"));
   $("btnDouble").addEventListener("click", () => doAction("double"));

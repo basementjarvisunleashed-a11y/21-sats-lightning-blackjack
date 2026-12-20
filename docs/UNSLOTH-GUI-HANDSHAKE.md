@@ -27,7 +27,6 @@ Unsloth sandbox (path segment may change per session — search, don't assume):
 
 ```text
 E:\unsloth\studio\Unsloth\studio\sandbox\<LOCALID>\21-sats-lightning-blackjack-main\gui.html
-E:\unsloth\studio\Unsloth\studio\sandbox\<LOCALID>\21-sats-gui\gui.html        (standalone source copy)
 E:\unsloth\studio\Unsloth\studio\sandbox\<LOCALID>\PR-description*.md
 E:\unsloth\studio\Unsloth\studio\sandbox\<LOCALID>\MUSE-HANDOVER.md
 ```
@@ -40,7 +39,8 @@ needs no announcement beyond the report.
 
 ## The handshake, step by step
 
-1. **Fetch.** Pull `gui.html` (both copies), `server.py` if present,
+1. **Fetch.** Pull `gui.html` (repo copy — single source of truth; the
+   standalone `21-sats-gui` mirror was deleted 2026-12-20), `server.py` if present,
    `PR-description*.md`, `MUSE-HANDOVER.md`, and any push-kit zip.
    Record size, mtime, SHA-256 for each.
 2. **Compare against main.** CRLF-normalized diff vs the repo `gui.html`.
@@ -145,7 +145,7 @@ Sandbox root (LOCALID verified 2026-12-19; re-search if it changes):
 | `21-sats-lightning-blackjack-main\server.py` | Server copy; diff vs main must be only intended hunks (`STATIC_GUI` + `/gui` route) | 515,667 B, sha256 `7c210d59…` |
 | `21-sats-lightning-blackjack-main\PR-description.md` | Draft PR body, first pass | 2,418 B, 18:19 ET |
 | `21-sats-lightning-blackjack-main\MUSE-HANDOVER.md` | Local LLM handover note | 2,845 B, 19:59 ET |
-| `21-sats-gui\gui.html` | Standalone GUI source copy | 44,775 B, sha256 `897c9048…`, 13:56 ET |
+| `21-sats-gui\gui.html` | ~~Standalone GUI source copy~~ **DELETED 2026-12-20** — stale (pre-PR #71); repo `gui.html` is the single source of truth | was 44,775 B, sha256 `897c9048…` |
 | `PR-description-gui-features.md` | Draft PR body, Wallet-tab pass | 4,004 B, 19:55 ET |
 | `gui-push-kit.zip` | Push bundle; check mtime — may be newest | 149,772 B, 21:31 ET |
 | `21-sats\` | Stale snapshot — never rebase main onto it | 13:17 ET |

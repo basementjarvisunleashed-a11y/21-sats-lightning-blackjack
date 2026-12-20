@@ -113,6 +113,139 @@ needs no announcement beyond the report.
   from them.
 - One core loop working in HgX's hands beats any feature count.
 
+
+## Exact designation + path map (verified 2026-12-19 21:46 ET)
+
+### Designations
+
+| Designation | Exact name |
+|---|---|
+| Unsloth project / chat | `21 Sats (frontend)` |
+| Local model (2026-12-19 passes) | `Qwen4-35B-A3B-GGUF` in Unsloth Studio |
+| Game | 21 Sats Lightning Blackjack |
+| Division / parent | HGX Arcade · HGX Engineering · Jarvis |
+| GitHub repo | `basementjarvisunleashed-a11y/21-sats-lightning-blackjack` |
+| Genesis installation | Genesis Table — Acer `blackjack-server` container, `127.0.0.1:2121` |
+| GUI surface | `/gui` (alias `/gui.html`), repo-root `gui.html` |
+
+### Acer — Unsloth sandbox (source of truth for new GUI work)
+
+Sandbox root (LOCALID verified 2026-12-19; re-search if it changes):
+`E:\unsloth\studio\Unsloth\studio\sandbox\__LOCALID_3hfavln\`
+
+| Path (relative to sandbox root) | Role | Verified 2026-12-19 |
+|---|---|---|
+| `21-sats-lightning-blackjack-main\gui.html` | **Edited repo copy — the one that matters for the PR** | 52,493 B, sha256 `fb80e791…`, 19:55 ET (PR #53 source) |
+| `21-sats-lightning-blackjack-main\server.py` | Server copy; diff vs main must be only intended hunks (`STATIC_GUI` + `/gui` route) | 515,667 B, sha256 `7c210d59…` |
+| `21-sats-lightning-blackjack-main\PR-description.md` | Draft PR body, first pass | 2,418 B, 18:19 ET |
+| `21-sats-lightning-blackjack-main\MUSE-HANDOVER.md` | Local LLM handover note | 2,845 B, 19:59 ET |
+| `21-sats-gui\gui.html` | Standalone GUI source copy | 44,775 B, sha256 `897c9048…`, 13:56 ET |
+| `PR-description-gui-features.md` | Draft PR body, Wallet-tab pass | 4,004 B, 19:55 ET |
+| `gui-push-kit.zip` | Push bundle; check mtime — may be newest | 149,772 B, 21:31 ET |
+| `21-sats\` | Stale snapshot — never rebase main onto it | 13:17 ET |
+| `latest_gui.html` / `latest_server.py` / `latest_index.html` | Scratch snapshots, not deliverables | 19:22–19:28 ET |
+
+Not the GUI: `D:\unsloth models` = model weights only (70.48 GB,
+2026-12-19). Second sandbox `__LOCALID_XqG2Vd4` is unrelated scratch.
+
+### Jarvis staging (integration)
+
+| Path | Role |
+|---|---|
+| `~/workspace/bitcoin-bot/lightning-blackjack-repo/` | Repo staging tree; integrate + test here |
+| `~/workspace/bitcoin-bot/lightning-blackjack-repo.muse-github-snapshot-sync.json` | Snapshot sync record (never pushed) |
+| `~/workspace/bitcoin-bot/unsloth-gui-handshake-memory-note.md` | Memory note for the standing order |
+| `~/workspace/jarvis-ssh/connect.py` | Acer tailnet SSH ProxyCommand (`hgx@hgx.tailde0a74.ts.net`, key-only) |
+
+### GitHub (publish)
+
+| Surface | Exact location |
+|---|---|
+| Repo | https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack |
+| GUI file | `gui.html` at repo root → served `/gui` + `/gui.html` |
+| Protocol | `docs/UNSLOTH-GUI-HANDSHAKE.md` |
+| Handover | `MUSE-HANDOVER.md` (repo root) |
+| Agent instructions | `.github/muse-instructions.md` |
+| Manifest tool | `tools/gui_handover_manifest.py` + `tests/test_gui_handover_manifest.py` |
+| Discussions | https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/discussions (#50 gui, #52 audit, #54 wallet) |
+| Wiki | https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/wiki |
+| Board | https://github.com/users/basementjarvisunleashed-a11y/projects/2 |
+
+### Website (GitHub Pages)
+
+| Surface | Exact location |
+|---|---|
+| Site | https://basementjarvisunleashed-a11y.github.io/21-sats-lightning-blackjack/ |
+| Source | `website/index.html` in repo |
+| GUI sections | `#gui-pr49`, `#gui-wallet-tab`, `#unsloth-gui-handshake` |
+
+### Genesis installation (deploy target)
+
+| Path / endpoint | Role | Verified 2026-12-19 |
+|---|---|---|
+| `E:\Bitcoin-Stack\Lightning-Blackjack\` | Install dir (backups `*.pre-*.bak` kept) | gui.html 45,463 B sha256 `2efcb29b…` (PR #49 era — Wallet-tab deploy pending stack-up) |
+| `E:\Bitcoin-Stack\Lightning-Blackjack\server\data\` | SQLite + table Nostr key — never fetch/push | — |
+| `E:\Bitcoin-Stack\Lightning-Blackjack\server\config\cashier.json` | LNbits keys, ACL HgX+SYSTEM — never print | — |
+| Container `blackjack-server` | `127.0.0.1:2121`, restart `no` | down at audit; manual routine required |
+| Funnel | https://hgx.tailde0a74.ts.net/ → 127.0.0.1:2121 | 502 while stack down |
+| Onion | `2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion` → 127.0.0.1:2121 | Tor SocksPort 9150 |
+
+## Synchronization path — manifest, hash, trigger
+
+Design goal: Jarvis syncs a new GUI **only when it actually changed**,
+never regresses main, and every sync is reproducible from hashes.
+
+```text
+Unsloth local LLM writes sandbox files
+        │  (gui.html, server.py, PR-description*.md, MUSE-HANDOVER.md, zip)
+        ▼
+TRIGGER ── HgX says "go get the gui" / sends screenshot / path
+        │  (manual trigger is canonical; no silent polling of the Acer
+        │   without HgX's word — a scheduled hash-check may be added
+        │   only on his explicit order, read-only, silent on no-change)
+        ▼
+FETCH ──── SSH read-only: list sandbox, record size/mtime/SHA-256
+        ▼
+MANIFEST ─ tools/gui_handover_manifest.py build <sandbox>
+        │  schema unsloth-gui-handover/1: per-file path, size,
+        │  mtime_utc, sha256 (raw), sha256_normalized (CRLF→LF);
+        │  manifest_hash = sha256 of sorted "path:normalized" lines
+        ▼
+HASH GATE  check <new> <last-synced>  → NO-CHANGE (exit 3): stop, report
+        │                               TRIGGER (exit 0): continue
+        │  + gui_changed_vs_main: normalized gui.html hash vs main;
+        │    identical/older → no merge, report proof (no regression)
+        ▼
+VERIFY ─── non-negotiables + diff additive/clean + secret scan
+        ▼
+FIX + INTEGRATE staging → tests/smoke proof
+        ▼
+PR → checks → MERGE → verify main head
+        ▼
+PUBLISH ── Discussions / Wiki / board / website (Pages fetch-verified)
+        ▼
+GENESIS ── deploy + SHA-256 verify on Acer; live only when stack up
+        ▼
+RECORD ─── save manifest as last-synced; update MUSE-HANDOVER.md,
+           CHANGELOG, this doc's passes table; report proof + gaps
+```
+
+Rules:
+- **Hash beats mtime.** Touching a file does not trigger a merge;
+  only a normalized-content change does. CRLF normalization means the
+  Windows sandbox copy and the repo copy hash equal when identical.
+- **Manifest carries no secrets** — paths, sizes, hashes only. It is
+  safe to commit alongside the PR or attach to the Discussion.
+- **Last-synced manifest** lives with the sync record in Jarvis
+  staging (never pushed as-is; the PR body quotes its hash).
+- **Trigger honesty:** manual trigger today. Any future scheduled
+  hash-check is read-only, announces only on TRIGGER, and still needs
+  HgX's approval card for the GitHub write — automation never merges
+  unattended.
+- **Rollback:** every Genesis deploy keeps `*.pre-<date>.bak`;
+  every merge is a PR, revertible; sandbox originals are never
+  modified by Jarvis (fetch is read-only).
+
 ## Passes completed under this protocol
 
 | Date | Pass | PR | Proof |

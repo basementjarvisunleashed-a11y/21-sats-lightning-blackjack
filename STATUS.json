@@ -2,10 +2,10 @@
   "schema": "unsloth-status-file/1",
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
-  "state": "ready_for_handover",
-  "task": "FRONTEND POLISH \u2014 branch front-polish-2026-12-20, PR + checks, STATUS ready_for_handover",
-  "summary": "DONE. Branch front-polish-2026-12-20 (commit fb16158), PR #78 OPEN, checks running. Contents: gui.html Deal dead-end fix (betting condition now includes phase=done; server /api/deal clears finished tables so Deal must be enabled there), docs/PATH-5-FRONTEND-POLISH.md evidence table, docs/assets/ 10 evidence screenshots + evidence.json. Evidence: bg-8my55pte browser run exit 0 (sides ON escrow preview 142 sats exact, deal ok, balance delta +200/+331, session summary 1W/0L/0P, ledger hash rows, 0 console errors); keyboard-only tablist ArrowRight moves focus + aria-selected + roving tabIndex verified in Chromium; h/s/d/p aria-keyshortcuts present; focus-visible gold 3px outline; forced-colors override present; 0px horizontal overflow desktop 1440 and mobile 375; empty states honest (ledger/chat/heatmap/strategy); contrast measured: ink 14.14:1 panel / 11.02:1 felt, ink-dim 7.28/5.67, gold 8.16/6.36 (all >=4.5 AA, most AAA; the earlier 1.5:1 policy-link defect fixed with a{color:gold}); full suite 269 passed (py3.12, this machine). PASS 3 GENESIS (honest): table live, /api/health 200, hash-chained history, wallet ok, operator20 kill_switch locked + real_sats_allowed false; Genesis badge registry.genesis=false (Jarvis publish step), onion probe PENDING Tor 9050 down, Docker daemon down so table runs natively. Not faked. PASS 4 SIGNET (honest): preflight done, runbook-exact configs staged, NO live drill - blockers Tor 9050 down + bitcoind/lnd/lncli binaries missing + signet faucet external. Issue #14 stays OPEN, closes only on live drill proof. No mainnet anywhere.",
-  "next": "idle. Jarvis: fetch, verify hash vs main (base ec60b48), merge PR #78 only if checks green, publish Discussions/Wiki/board/Pages, deploy Genesis. Signet drill remains blocked on Tor + node binaries; Genesis badge pending Jarvis publish.",
+  "state": "idle",
+  "task": "PASS 5 FRONTEND POLISH — COMPLETE. PR #78 merged green by Jarvis (ca448d3). Idle.",
+  "summary": "Pass 5 done and merged. PR #78 (front-polish-2026-12-20, fb16158+1f6d914) merged by Jarvis at ca448d3 after all checks SUCCESS (tests py3.12+py3.15, CodeQL x3, docker smoke x2). Verified locally on synced main ca448d3: full suite 269 passed. bg-8my55pte browser run exit 0: sides-ON escrow preview exact (bet 100 + Any Pair 21 + 21&3 21 = 142), deal ok, side payouts 273/coloured pair, settle net +331, session summary 1W/0L/0P, ledger hash rows, mobile 375px deal enabled 0px overflow, 0 console errors. Keyboard/focus: ArrowRight tablist roving focus + aria-selected verified, aria-keyshortcuts on h/s/d/p, focus-visible gold outline. Dead-button audit: only betting-phase-disabled buttons, no dead controls. Empty states honest (ledger/chat/heatmap/strategy). Contrast: ink 14.14:1, gold 8.16:1 on panel, policy-link 1.5:1 defect fixed with a{color:gold} (merged). PASS 3 GENESIS (honest): stack DOWN — Docker daemon not running, Tor 9050 dead, onion unreachable; table proved natively on 127.0.0.1:2121 (health ok, hash-chained ledger, wallet ok, real_sats_allowed=false); genesis badge pending Jarvis publish; not faked. PASS 4 SIGNET (honest): preflight done, runbook-exact configs staged; NO live drill — blockers Tor 9050 down + bitcoind/lnd/lncli binaries missing + signet faucet external; issue #14 stays OPEN, closes only on live drill proof. No mainnet anywhere.",
+  "next": "idle. Jarvis: publish (Discussions/Wiki/board/Pages), deploy Genesis when stack is up. Pass 3 full proof needs stack routine (Tor -> Core -> LND unlock -> Docker). Signet drill needs Tor + node binaries. Nothing else queued for the builder.",
   "blocked_reason": "",
   "files": [
     "gui.html",
@@ -16,16 +16,15 @@
     "docs/assets/pass5-betting-lockdown-evidence.json"
   ],
   "pr": 78,
-  "merge_commit": "e62bfb6c58429b3ad322429812b678ceca2c70a4",
+  "merge_commit": "ca448d3d2118815716f04dfcf4bce1226420b5b1",
   "gaps": [
     "onion reachability unproven (Tor 9050 down)",
-    "Genesis badge not set in registry (Jarvis step)",
+    "Genesis badge not set in registry (Jarvis publish step)",
     "Docker daemon down; table native",
     "signet live drill not run (binaries+Tor missing)",
-    "issue #14 open",
-    "PR #78 checks still running at handover"
+    "issue #14 open"
   ],
-  "updated_utc": "2026-12-20T22:12:47Z",
+  "updated_utc": "2026-12-20T22:24:25+00:00",
   "pass": "5-frontend-polish",
   "evidence": {
     "doc": "docs/PATH-5-FRONTEND-POLISH.md",

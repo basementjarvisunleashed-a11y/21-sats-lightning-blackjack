@@ -42,7 +42,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
 ![features](https://img.shields.io/badge/registry-350-f7931a)
 ![current](https://img.shields.io/badge/current-v19.0.0--beta%20Spectator%20Rail-8a2be2)
-![tests](https://img.shields.io/badge/tests-219%2F219-brightgreen)
+![tests](https://img.shields.io/badge/tests-244%2F244-brightgreen)
 ![codeql](https://img.shields.io/badge/CodeQL-0%20open%20%2F%2016%20closed-brightgreen)
 ![local-llm](https://img.shields.io/badge/local%20buildout-Qwen4--35B%20in%20Unsloth-orange)
 ![real-sats](https://img.shields.io/badge/real%20sats-LOCKED-red)
@@ -94,7 +94,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 | Current build | **v19.0.0-beta Spectator Rail** · health version 19 |
 | Latest final | **v18.0.0** — counting + prediction engine |
 | Feature registry | **350** enumerated features |
-| Tests | **219/219** (PR #62) |
+| Tests | **244/244** (betting lockdown) |
 | Code scanning | **CodeQL 0 open / 16 closed** |
 | Main head at this update | `1f93c63` (PR #65 merged) |
 | Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |

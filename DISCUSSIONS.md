@@ -332,3 +332,17 @@ Exits never gated. Play sats fake and free.
 
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed — Announcements: "Betting lockdown — side-bet bug fixed, exact escrow + RTP"
+
+Local Qwen4-35B-A3B in Unsloth audited every betting feature and found
+a critical bug: the GUI sent side bets as booleans the server rightly
+rejects, so side-bet deals failed. Fixed with integer stakes
+21-2,100, tier-clamped bets, exact escrow preview, labelled exact
+6-deck RTP (Perfect Pairs 93.89%, 21+3 95.38%), demo settlement
+parity, balance deltas, session summary. Live HTTP proof: escrow
+142 exact in the hash-chained ledger. 244/244 tests. Real sats
+LOCKED: only way dealer Bitcoin node (Core RPC verified) + LND
+(direct REST verified) locally, absolutely no exceptions; exits
+never gated. HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

@@ -1,5 +1,29 @@
 # Changelog
 
+## Betting lockdown — side-bet bool bug fixed, exact escrow/RTP (2026-12-20)
+- Local Qwen4-35B-A3B in Unsloth audited every betting feature.
+  Critical find: gui.html sent side_pairs/side_21_3 as JSON booleans;
+  server _validate_side rejects all bools, so deals with side toggles
+  failed. Now integer stakes 21-2,100 via sideStake(); bet clamped
+  to table tier 21-21,000; exact escrow preview (bet + sides) with
+  3:2 floored wording (server profit = bet*3//2); side-bet paytables
+  in toggle titles; exact 6-deck RTP labelled Perfect Pairs 93.89%,
+  21+3 95.38% (enumeration over server payout functions, MC-checked);
+  demo side-bet settlement parity (25/12/6, 100/40/30/10/5 floored);
+  balance delta flash; guest session summary.
+- Live HTTP proof on Acer (server :2121): deal sides ON 200, escrow
+  ledger -100/-21/-21 = 142 exact hash-chained, bool/2101/bet-5 all
+  400 honest, withdrawals not gated, real_sats_allowed:false.
+  Playwright: gui loads zero console errors, preview renders; browser
+  deal screenshots NOT captured (live table phase done) - honest gap.
+- Fetched read-only from Acer sandbox (gui.html 59,121 B sha256
+  df9f3bae..., tests 9,515 B), Jarvis integration fix chip/toggle
+  escrowPreview() immediate. tests/test_gui_betting_lockdown.py
+  24/24; full suite 244/244 locally.
+- Real sats unchanged and LOCKED: only way is dealer Bitcoin node
+  (Core RPC verified) + LND (direct REST verified) locally,
+  absolutely no exceptions; exits never gated.
+
 ## GUI link contrast fix — live-rendering proof (2026-12-20)
 - Local Qwen4-35B-A3B in Unsloth proved /gui in real Chromium
   (Playwright, live server :2121): desktop + 375px no overflow, tabs

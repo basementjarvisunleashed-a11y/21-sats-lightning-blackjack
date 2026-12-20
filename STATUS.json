@@ -18,10 +18,17 @@
   "pr": 71,
   "merge_commit": "e62bfb6c58429b3ad322429812b678ceca2c70a4",
   "gaps": [
-    "Playwright browser deal/escrow/delta/session screenshots not captured (live table stuck phase=done; pw_evidence.py ready, run in demo mode next pass)",
-    "375px+desktop screenshots of the new betting UI not captured this pass (earlier-pass screenshots pre-date the side-stake ints)",
-    "local commit 4d34ccc (superseded subset of merged 4397ac8, missing Jarvis escrowPreview integration) discarded locally via reset; nothing lost, remote is canonical",
-    "custom side-bet amount input still future work (side stake fixed at table min 21)"
+    "Docker daemon down (native run)",
+    "Tor down - onion unproven",
+    "Genesis badge/deploy pending Jarvis"
   ],
-  "updated_utc": "2026-12-20T20:36:40+00:00"
+  "updated_utc": "2026-12-20T21:29:50Z",
+  "pass": "3-genesis-proof",
+  "evidence": {
+    "doc": "docs/GENESIS-PROOF-2026-12-20.md",
+    "endpoints": "gui/lobby/games/leaderboard/heatmap/history/guest/faucet/withdraw/operator20 all live",
+    "health": "ok true, block 980976, round 14, chains 74 hands + 209 payments",
+    "real_sats": "dealer_node pass false -> locked; exits never gated; no secrets",
+    "onion": "probe failed - Tor 9050 down; PENDING, not claimed"
+  }
 }

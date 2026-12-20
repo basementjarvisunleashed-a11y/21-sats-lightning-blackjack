@@ -1,5 +1,33 @@
 # Changelog
 
+## Epic update — local Qwen4/Unsloth buildout + Dec 20 status (2026-12-20)
+- Front door rebuilt to current truth: v19.0.0-beta Spectator Rail
+  current, v18.0.0 latest final, registry 350, health v19, tests
+  219/219 (PR #62), CodeQL 0 open / 16 closed, main head 1f93c63
+  (PR #65), Issue #14 the sole open issue (signet drill runbook merged
+  via #63/#65, live drill NOT run).
+- Local buildout made prominent everywhere: Qwen4-35B-A3B-GGUF in
+  Unsloth Studio (project "21 Sats (frontend)") builds the frontend
+  locally 24/7; Jarvis handshake fetches read-only, hash-verifies vs
+  main (never merge if not newer), fixes/integrates, tests, ships via
+  branch + PR + green checks only, publishes website/GitHub/
+  Discussions/Wiki/board, deploys Genesis, reports proof + gaps.
+  STATUS.json states working/ready_for_handover/blocked/idle govern
+  sync; automation never merges unattended. Last verified local state
+  idle after the full-house audit handover — no further GUI pass is
+  claimed done or deployed without ready_for_handover + hash proof.
+- Honest counts restated in README + website: spectator 84/16,
+  rail-side 35/65, sovereign 79/21, Bitcoin-only 79/21. Stale website
+  registry/test figures (340, 203) corrected to 350 / 219 in current
+  sections; historical version sections keep their era figures.
+- Real sats unchanged and LOCKED: only way is dealer Bitcoin node
+  (Core RPC verified) + LND (direct REST verified) locally, absolutely
+  no exceptions; deposits locked until LND funded (30k on-chain,
+  0 channels) + inbound + 2,100-sat proof; exits never gated.
+- Gaps named: Genesis live /gui unverified while stack down, binaries
+  unsigned, physical tap-through owed, protect-main sudo pending,
+  rotated-key history purge pending.
+
 ## Issue #14 signet drill runbook merged (2026-12-20)
 - PR #63 merged as `55657e1` after 10/10 checks green: docs/ISSUE14-SIGNET-DRILL-RUNBOOK.md exact copy-paste checklist (signet only, hard abort conditions, throwaway Core + LND A/B/C on offset loopback ports, faucet/reserve maths, A->B channel + 2,100 signet-sat payments both ways, least-privilege macaroon, watchtower, kill switch, zero-drift reconciliation, SCB restore to node C, evidence template for Issue #14). Docs only; drill NOT run, Issue #14 stays open, real sats LOCKED. Only way real sats run: dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally, absolutely no exceptions; exits never gated.
 

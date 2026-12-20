@@ -12,6 +12,12 @@ HGX Arcade. Bitcoin-only, provably fair, counting + prediction + heatmap, Nostr,
 > Studio on the Acer goes through `docs/UNSLOTH-GUI-HANDSHAKE.md` — Jarvis
 > fetches, verifies, fixes, PRs, merges, publishes website/GitHub/Discussions/
 > Wiki/board, deploys Genesis. No merge if the Acer file is not newer than main.
+>
+> **24/7 status sync (2026-12-19):** Unsloth runs 24/7; the local LLM maintains
+> `STATUS.json` in its sandbox root and Jarvis fetches it + a hash manifest,
+> builds a status profile (`tools/unsloth_status.py`), and syncs only on
+> ready_for_handover + hash changed + gui differs from main. Design:
+> `docs/UNSLOTH-STATUS-SYNC.md`. No STATUS.json = WATCH, never merge.
 
 ## Non-negotiables
 - Fake sats by default; real sats GATED. Never open real-sats paths, never add custody, never handle seeds/nsec/macaroons.

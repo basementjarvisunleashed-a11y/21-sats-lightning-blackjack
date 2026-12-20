@@ -7,6 +7,12 @@ LLM make a GUI, Jarvis updates the website, GitHub, and everything else.
 This document is that protocol. It applies to every future GUI pass, not
 just the two already shipped (PR #49 `/gui` surface, PR #53 Wallet tab).
 
+> **24/7 status sync (2026-12-19 21:47 ET):** Unsloth runs 24/7; how
+> Jarvis knows a pass is ready/blocked — STATUS.json contract, status
+> profile, decision gates, cadence — is
+> [UNSLOTH-STATUS-SYNC.md](UNSLOTH-STATUS-SYNC.md), implemented in
+> `tools/unsloth_status.py`.
+
 ## Roles
 
 | Party | Job |

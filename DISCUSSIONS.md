@@ -372,3 +372,17 @@ landed with honest gaps: onion pending Tor, Docker down, signet
 live drill not run (Issue #14 open, no mainnet). Real sats LOCKED:
 only way is dealer Bitcoin node (Core RPC verified) + LND (direct
 REST verified) locally, absolutely no exceptions; exits never gated.
+
+## Seed — Announcements: "STATUS idle — Pass 5 complete (PR #81 merged)"
+
+The local-Qwen queue is idle: Pass 5 frontend polish merged
+(PR #78, ca448d3) and STATUS.json flipped ready_for_handover ->
+idle via PR #81 (3075c9f, checks 10/10 green). Suite 269 passed
+on the Acer; Playwright escrow 142 exact, 0 console errors.
+Honest gates: Genesis stack down (Docker/Tor, onion unreachable,
+table proven natively), signet live drill not run (Issue #14
+open, no mainnet). Real sats LOCKED: only way is dealer Bitcoin
+node (Core RPC verified) + LND (direct REST verified) locally,
+absolutely no exceptions; exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

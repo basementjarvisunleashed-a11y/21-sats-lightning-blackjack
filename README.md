@@ -96,7 +96,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 | Feature registry | **350** enumerated features |
 | Tests | **244/244** (betting lockdown) |
 | Code scanning | **CodeQL 0 open / 16 closed** |
-| Main head at this update | `ca448d3` (PR #78 merged) |
+| Main head at this update | `3075c9f` (PR #81 merged, STATUS idle) |
 | Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |
 | Real sats | **🔒 LOCKED** — see the law below |
 
@@ -122,7 +122,8 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
   · **#71** betting lockdown (244/244) · **#73** mirror cleanup —
   repo `gui.html` single source of truth · **#78** frontend polish
   (Deal dead-end on phase=done fixed) + Genesis proof + signet
-  preflight, evidence screenshots in docs/assets/
+  preflight, evidence screenshots in docs/assets/ · **#79**
+  publish · **#81** STATUS idle — Pass 5 complete, builder idle
 
 ### 🔒 The real-sats law (unchanged, absolute)
 

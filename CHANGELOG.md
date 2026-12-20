@@ -1,5 +1,16 @@
 # Changelog
 
+## STATUS idle — Pass 5 complete (2026-12-20)
+- PR #81 merged 3075c9f, checks 10/10 green: STATUS.json
+  ready_for_handover -> idle after Pass 5 frontend polish
+  (PR #78 merged ca448d3, suite 269 passed on the Acer).
+- Honest gates carried in STATUS: Pass 3 Genesis stack DOWN
+  (Docker/Tor down, onion unreachable, table proven natively);
+  Pass 4 signet preflight only, NO live drill, Issue #14 open.
+- Real sats unchanged and LOCKED: only way is dealer Bitcoin node
+  (Core RPC verified) + LND (direct REST verified) locally,
+  absolutely no exceptions; exits never gated.
+
 ## Frontend polish + Genesis proof + signet preflight (2026-12-20)
 - Passes 3-5 of the local-Qwen queue, PR #78 merged ca448d3,
   checks 10/10 green. Deal dead-end fixed: gui.html betting now

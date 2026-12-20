@@ -1,5 +1,12 @@
 # Changelog
 
+## Everywhere audit fixes (2026-12-19 evening)
+
+- Website counts synced to registry 350 / 203 tests / CodeQL zero-open;
+  table+lobby badges v19.0. Proof + honest gaps:
+  docs/AUDIT-2026-12-19-EVERYWHERE.md. Real sats gated, #14 open.
+
+
 ## Local frontend GUI surface — /gui (2026-12-19)
 - Pushed the operator laptop's local frontend build
   (`21-sats-gui/gui.html`, auth-fixed repo copy): new single-file

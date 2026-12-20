@@ -156,7 +156,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
 <header class="topbar"><a href="/" style="text-decoration:none"><button class="act">← Lobby</button></a>
-<div class="brand">21 Sats Lightning Blackjack · HGX Arcade</div><span class="verbadge">v18.0 · PLAY SATS</span>
+<div class="brand">21 Sats Lightning Blackjack · HGX Arcade</div><span class="verbadge">v19.0 · PLAY SATS</span>
 <div class="modeTabs"><button id="tabSolo" onclick="setMode('solo')">SOLO</button><button id="tabTable" onclick="setMode('table')">TABLE</button></div></header>
 <main class="stage"><section class="table" id="felt" aria-label="Blackjack table">
 <div class="hud hudL" id="hudL">Weekly sats won<small>ends Sunday</small></div>
@@ -271,7 +271,7 @@ function render(){if(!S)return;const focusKey=document.activeElement?.dataset?.f
  else{msg=mode==='solo'?'Set your bet with chips, then press BET.':'Set your bet, press BET, then DEAL when ready.'}
  $('bubble').textContent=bubble;$('msg').textContent=(msg||'').split(S.player.label).join('You').split(S.player.display_name||'\0').join('You');
  renderActions(phase,g);renderFX(phase,g);startBetTimer(phase);
- $('betDisp').innerHTML=(phase==='betting'||phase==='done')?`Your bet: <span>${fmt(bet)} sats</span> · play sats · v18.0`:'';
+ $('betDisp').innerHTML=(phase==='betting'||phase==='done')?`Your bet: <span>${fmt(bet)} sats</span> · play sats · v19.0`:'';
  announceState(phase,g,msg);
  $('chips').innerHTML=(phase==='betting'||phase==='done')?CHIPS.map(c=>`<button class="chip" style="background:radial-gradient(circle at 35% 30%,${c[1]}cc,${c[1]})" onclick="addChip(${c[0]})" data-focus-key="chip-${c[0]}" aria-label="Add ${fmt(c[0])} play sats to bet">${fmt(c[0])}</button>`).join(''):'';
  if(focusKey){const anyNext=document.querySelector(`[data-focus-key="${focusKey}"]`);const next=anyNext&&!anyNext.disabled?anyNext:null;
@@ -338,7 +338,7 @@ async function load(){try{await ensureGuest();S=await api('/api/state');render()
 }catch(e){$('msg').textContent='Could not reach the table computer. Nothing is lost — try again.';$('actions').innerHTML='<button class="gold" onclick="load()">TRY AGAIN</button>'}}
 function showPanel(name){if(focus){toast('Focus Mode is on — turn it off in MENU to open panels.');return}
  const p=$('panel');p.classList.add('on');drawer(false);
- if(name==='cashier')p.innerHTML=`<h2>Cashier — v18.0</h2><p>Play sats are free. <b>Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions.</b> Exits are never gated.</p>
+ if(name==='cashier')p.innerHTML=`<h2>Cashier — v19.0</h2><p>Play sats are free. <b>Only way real sats run: dealer runs a Bitcoin node (Core RPC verified) + LND (direct REST verified) locally. Absolutely no exceptions.</b> Exits are never gated.</p>
  <button class="gold" onclick="faucet()">GET FREE PLAY SATS</button> <button class="act" onclick="toast('Real-sats deposits locked until the operator proof cycle — honest gate, not a bug.')">DEPOSIT REAL SATS 🔒</button>`;
  else if(name==='proof')p.innerHTML=`<h2>Fairness proof</h2><p>Shoe committed before the deal, revealed at reshuffle. Hands and payments hash-chained.</p>
  <p><a href="/api/proof/verify-chain" target="_blank">Verify hash chains</a> · <a href="/api/proof" target="_blank">Public proof</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack" target="_blank">Source on GitHub</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/RESPONSIBLE-PLAY.md" target="_blank">Gambling help</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/BUG-BOUNTY.md" target="_blank">Bug bounty</a> · <a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/CODE_OF_CONDUCT.md" target="_blank">Conduct</a></p>`;

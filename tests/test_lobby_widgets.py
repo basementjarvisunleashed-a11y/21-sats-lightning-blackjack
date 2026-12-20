@@ -25,7 +25,7 @@ class LobbyWidgets(unittest.TestCase):
 
     def test_simple_front_door(self):
         for marker in ("PLAY SOLO", "PLAY AT TABLE", "Next step",
-                       "v18.0", "ALL GAMES", "BLACKJACK"):
+                       "v19.0", "ALL GAMES", "BLACKJACK"):
             self.assertIn(marker, self.html)
 
     def test_all_twelve_widgets(self):

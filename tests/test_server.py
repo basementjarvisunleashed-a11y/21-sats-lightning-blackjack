@@ -2077,7 +2077,7 @@ class V9HttpTest(unittest.TestCase):
             with urllib.request.urlopen(base + "/lobby", timeout=10) as resp:
                 lobby = resp.read().decode()
             for needle in ("Hosted tables", "Host your own game",
-                           "Step 1", "PLAY SOLO", "v18.0",
+                           "Step 1", "PLAY SOLO", "v19.0",
                            "Log in with Nostr (NIP-07)", "CLASSIC",
                            "SIT-N-GO", "/api/games", "hgx_guest_token"):
                 self.assertIn(needle, lobby)

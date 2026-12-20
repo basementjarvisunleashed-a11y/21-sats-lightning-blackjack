@@ -281,10 +281,10 @@ footer a{color:var(--ink-dim)}
       </div>
       <div class="action-row" id="actionRow">
         <button type="button" class="act deal" id="btnDeal">Deal</button>
-        <button type="button" class="act" id="btnHit" disabled>Hit</button>
-        <button type="button" class="act" id="btnStand" disabled>Stand</button>
-        <button type="button" class="act" id="btnDouble" disabled>Double</button>
-        <button type="button" class="act" id="btnSplit" disabled>Split</button>
+        <button type="button" class="act" id="btnHit" aria-keyshortcuts="h" disabled>Hit</button>
+        <button type="button" class="act" id="btnStand" aria-keyshortcuts="s" disabled>Stand</button>
+        <button type="button" class="act" id="btnDouble" aria-keyshortcuts="d" disabled>Double</button>
+        <button type="button" class="act" id="btnSplit" aria-keyshortcuts="p" disabled>Split</button>
         <button type="button" class="act" id="btnSurrender" disabled>Surrender</button>
         <div id="insPanel">
           <button type="button" class="act ins" id="btnInsYes" disabled>Insurance</button>
@@ -379,7 +379,12 @@ footer a{color:var(--ink-dim)}
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n || 0).toLocaleString("en-US");
 const params = new URLSearchParams(location.search);
-const TABLE_CODE = params.get("code") || "";
+/* Audit L2: accept table code once, keep in sessionStorage, strip from URL so it cannot leak via history/referrer/sharing. */
+let TABLE_CODE = params.get("code") || "";
+try {
+  if (TABLE_CODE) { sessionStorage.setItem("21sats_table_code", TABLE_CODE); params.delete("code"); history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash); }
+  else TABLE_CODE = sessionStorage.getItem("21sats_table_code") || "";
+} catch (e) {}
 
 const S = {
   mode: "connecting",          // connecting | live | demo
@@ -811,6 +816,7 @@ function switchTab(name) {
     const on = key === name;
     $(tabId).classList.toggle("active", on);
     $(tabId).setAttribute("aria-selected", String(on));
+    $(tabId).tabIndex = on ? 0 : -1;
     $(paneId).hidden = !on;
   }
   if (name === "chat") loadChat();
@@ -1008,7 +1014,16 @@ function wire() {
   $("authNostr").addEventListener("click", nostrLogin);
   $("btnLogout").addEventListener("click", logout);
   $("connPill").addEventListener("click", async () => { if (await health()) { await pollState(); setStatus("Reconnected to live table."); } });
-  document.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+  const tabEls = [...document.querySelectorAll("[data-tab]")];
+  tabEls.forEach((t, i) => { t.tabIndex = t.getAttribute("aria-selected") === "true" ? 0 : -1; t.addEventListener("click", () => switchTab(t.dataset.tab)); });
+  document.querySelector("[role=tablist]").addEventListener("keydown", (e) => {
+    const i = tabEls.indexOf(document.activeElement); if (i < 0) return;
+    let j = null;
+    if (e.key === "ArrowRight") j = (i + 1) % tabEls.length;
+    else if (e.key === "ArrowLeft") j = (i - 1 + tabEls.length) % tabEls.length;
+    else if (e.key === "Home") j = 0; else if (e.key === "End") j = tabEls.length - 1;
+    if (j !== null) { e.preventDefault(); switchTab(tabEls[j].dataset.tab); tabEls[j].focus(); }
+  });
   $("chatForm").addEventListener("submit", sendChat);
   $("btnFaucet").addEventListener("click", faucet);
   $("withdrawForm").addEventListener("submit", withdrawSubmit);

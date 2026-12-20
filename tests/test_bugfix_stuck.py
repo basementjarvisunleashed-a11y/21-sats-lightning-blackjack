@@ -18,7 +18,7 @@ import server as sv  # noqa: E402
 
 class StuckRoundTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.saved = sv.DATA_DIR
         sv.DATA_DIR = Path(self.tmp.name)
         sv.init_db()

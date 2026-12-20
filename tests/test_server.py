@@ -46,7 +46,7 @@ def api(path, body=None, token=None, guest_token=None, method=None):
 class BlackjackV2Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory()
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         env = {
             **os.environ,
             "PORT": str(PORT),
@@ -806,7 +806,7 @@ class BlackjackV2Test(unittest.TestCase):
 class AccessCodeTest(unittest.TestCase):
     def test_private_table_gate(self):
         import tempfile as tf
-        tmp = tf.TemporaryDirectory()
+        tmp = tf.TemporaryDirectory(ignore_cleanup_errors=True)
         env = {**os.environ, "PORT": "22122", "DATA_DIR": tmp.name,
                "LNBITS_MOCK": "1", "ALLOW_REAL_SATS": "1", "TABLE_ACCESS_CODE": "blueberry21",
                "BLOCK_TIP_HEIGHT": "980429",
@@ -921,7 +921,7 @@ class EcashUnitTest(unittest.TestCase):
         sys.path.insert(0, str(SERVER_PY.parent))
         import server as sv
         cls.sv = sv
-        cls.tmp = tempfile.TemporaryDirectory()
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.saved = {k: getattr(sv, k) for k in
                      ("DATA_DIR", "MOCK_LNBITS", "MOCK", "CASHU_MOCK",
                       "CASHU_MOCK_MINT", "CASHU_MINT_URL", "FEDIMINT_MOCK",
@@ -1035,7 +1035,7 @@ class SocialUnitTest(unittest.TestCase):
         sys.path.insert(0, str(SERVER_PY.parent))
         import server as sv
         cls.sv = sv
-        cls.tmp = tempfile.TemporaryDirectory()
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.saved_dir = sv.DATA_DIR
         sv.DATA_DIR = Path(cls.tmp.name)
         sv.init_db()
@@ -1123,7 +1123,7 @@ class V6UnitTest(unittest.TestCase):
         sys.path.insert(0, str(SERVER_PY.parent))
         import server as sv
         cls.sv = sv
-        cls.tmp = tempfile.TemporaryDirectory()
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.saved_dir = sv.DATA_DIR
         sv.DATA_DIR = Path(cls.tmp.name)
         sv.init_db()
@@ -1286,7 +1286,7 @@ class V7ProofUnitTest(unittest.TestCase):
 
     def setUp(self):
         sv = self.sv
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         sv.DATA_DIR = Path(self.tmp.name)
         sv.SHOE = sv.Shoe()
         sv._fresh_game()
@@ -1439,7 +1439,7 @@ class V8UnitTest(unittest.TestCase):
 
     def setUp(self):
         sv = self.sv
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         sv.DATA_DIR = Path(self.tmp.name)
         sv.SHOE = sv.Shoe()
         sv._fresh_game()
@@ -1677,7 +1677,7 @@ class V8HttpTest(unittest.TestCase):
     """v8 over HTTP: dealer token auth, invite flow, fedi, node-check."""
 
     def test_v8_http_flow(self):
-        tmp = tempfile.TemporaryDirectory()
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         env = {**os.environ, "PORT": "22123", "DATA_DIR": tmp.name,
                "LNBITS_MOCK": "1", "ALLOW_REAL_SATS": "1", "CASHU_MOCK": "1", "FEDIMINT_MOCK": "1",
                "DEALER_TOKEN": "test-dealer-token",
@@ -1843,7 +1843,7 @@ class V9RegistryUnitTest(unittest.TestCase):
 
     def setUp(self):
         sv = self.sv
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         sv.DATA_DIR = Path(self.tmp.name)
         sv.SHOE = sv.Shoe()
         sv._fresh_game()
@@ -2025,7 +2025,7 @@ class V9HttpTest(unittest.TestCase):
     """v9 over HTTP: lobby page, registry, genesis self-announce."""
 
     def test_v9_http_flow(self):
-        tmp = tempfile.TemporaryDirectory()
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         env = {**os.environ, "PORT": "22124", "DATA_DIR": tmp.name,
                "LNBITS_MOCK": "1", "ALLOW_REAL_SATS": "1", "CASHU_MOCK": "1", "FEDIMINT_MOCK": "1",
                "DEALER_TOKEN": "test-dealer-token",
@@ -2156,7 +2156,7 @@ class V10LobbyFirstParityTest(unittest.TestCase):
 
     def setUp(self):
         sv = self.sv
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         sv.DATA_DIR = Path(self.tmp.name)
         sv.SHOE = sv.Shoe(); sv._fresh_game(); sv.init_db()
         sv._REGISTRY_HITS.clear()
@@ -2304,7 +2304,7 @@ class V10HundredFeaturesTest(unittest.TestCase):
         cls.sv.DATA_DIR = cls.saved_dir
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.sv.DATA_DIR = Path(self.tmp.name)
         self.sv.init_db()
 
@@ -2397,7 +2397,7 @@ class SoloVsDealerTest(unittest.TestCase):
 
     def setUp(self):
         sv = self.sv
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         sv.DATA_DIR = Path(self.tmp.name)
         sv.SHOE = sv.Shoe(); sv._fresh_game(); sv.init_db()
 
@@ -2509,7 +2509,7 @@ class V11Tier1UnitTest(unittest.TestCase):
 
     def setUp(self):
         sv = self.sv
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         sv.DATA_DIR = Path(self.tmp.name)
         sv.SHOE = sv.Shoe(); sv._fresh_game(); sv.init_db()
         sv._AUTOPLAY.clear()

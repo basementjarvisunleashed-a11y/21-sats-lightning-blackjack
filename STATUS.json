@@ -18,17 +18,19 @@
   "pr": 71,
   "merge_commit": "e62bfb6c58429b3ad322429812b678ceca2c70a4",
   "gaps": [
-    "Docker daemon down (native run)",
-    "Tor down - onion unproven",
-    "Genesis badge/deploy pending Jarvis"
+    "live signet drill not run this pass (binaries+Tor missing)",
+    "issue #14 stays open"
   ],
-  "updated_utc": "2026-12-20T21:29:50Z",
-  "pass": "3-genesis-proof",
+  "updated_utc": "2026-12-20T21:32:25Z",
+  "pass": "4-signet-drill-prep",
   "evidence": {
-    "doc": "docs/GENESIS-PROOF-2026-12-20.md",
-    "endpoints": "gui/lobby/games/leaderboard/heatmap/history/guest/faucet/withdraw/operator20 all live",
-    "health": "ok true, block 980976, round 14, chains 74 hands + 209 payments",
-    "real_sats": "dealer_node pass false -> locked; exits never gated; no secrets",
-    "onion": "probe failed - Tor 9050 down; PENDING, not claimed"
+    "doc": "docs/SIGNET-DRILL-PREFLIGHT-2026-12-20.md",
+    "preflight": "operator20 locked ok; mainnet refused; signet ok; 20 drill ports free; drill dirs+configs staged runbook-exact (no secrets)",
+    "blockers": [
+      "Tor 9050 down - no tor service",
+      "bitcoind/lnd/lncli binaries not installed",
+      "signet faucet external dependency"
+    ],
+    "issue14": "NOT closed - closes only on live drill proof"
   }
 }

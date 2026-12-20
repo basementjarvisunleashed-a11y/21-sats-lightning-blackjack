@@ -4,8 +4,8 @@
   "model": "Qwen4-35B-A3B-GGUF",
   "state": "ready_for_handover",
   "task": "FRONTEND POLISH \u2014 branch front-polish-2026-12-20, PR + checks, STATUS ready_for_handover",
-  "summary": "DONE. Frontend polish pass on branch front-polish-2026-12-20 (synced main ec60b48 / PR #74). Fixes: (1) Deal dead-end on phase=done removed in gui.html render() \u2014 server /api/deal accepts deal from done, UI now matches; proven live by keyboard-only Enter-deal -> 'guest to act: 20.'; (2) global anchor gold color rule (responsible-play link was 1.5:1). Evidence: Playwright desktop 1440 + mobile 375 overflow 0px, 0 console errors; sides-on escrow 142 sats exact, settle delta +200, session 1W/0L/0P; keyboard tab nav aria-correct with visible focus outline; h/s/d/p aria-keyshortcuts declared; contrast re-measured AAA on panels (ink 14.14, gold 8.16, ink-dim 7.28); empty states honest; dead-button sweep clean. Full suite 269 passed on the branch. Screenshots in docs/assets/. Pass 3 Genesis proof done with honest gaps (Tor down -> onion PENDING not faked; Docker down -> native; Genesis badge pending Jarvis publish). Pass 4 signet prep done with blockers recorded (Tor 9050 down, bitcoind/lnd binaries missing, signet faucet external); Issue #14 stays open, closes only on live drill proof. No mainnet.",
-  "next": "idle. Jarvis: fetch, verify hash vs main, merge only green, publish Discussions/Wiki/board/Pages + Genesis deploy, report proof+gaps.",
+  "summary": "DONE. Branch front-polish-2026-12-20 (commit fb16158), PR #78 OPEN, checks running. Contents: gui.html Deal dead-end fix (betting condition now includes phase=done; server /api/deal clears finished tables so Deal must be enabled there), docs/PATH-5-FRONTEND-POLISH.md evidence table, docs/assets/ 10 evidence screenshots + evidence.json. Evidence: bg-8my55pte browser run exit 0 (sides ON escrow preview 142 sats exact, deal ok, balance delta +200/+331, session summary 1W/0L/0P, ledger hash rows, 0 console errors); keyboard-only tablist ArrowRight moves focus + aria-selected + roving tabIndex verified in Chromium; h/s/d/p aria-keyshortcuts present; focus-visible gold 3px outline; forced-colors override present; 0px horizontal overflow desktop 1440 and mobile 375; empty states honest (ledger/chat/heatmap/strategy); contrast measured: ink 14.14:1 panel / 11.02:1 felt, ink-dim 7.28/5.67, gold 8.16/6.36 (all >=4.5 AA, most AAA; the earlier 1.5:1 policy-link defect fixed with a{color:gold}); full suite 269 passed (py3.12, this machine). PASS 3 GENESIS (honest): table live, /api/health 200, hash-chained history, wallet ok, operator20 kill_switch locked + real_sats_allowed false; Genesis badge registry.genesis=false (Jarvis publish step), onion probe PENDING Tor 9050 down, Docker daemon down so table runs natively. Not faked. PASS 4 SIGNET (honest): preflight done, runbook-exact configs staged, NO live drill - blockers Tor 9050 down + bitcoind/lnd/lncli binaries missing + signet faucet external. Issue #14 stays OPEN, closes only on live drill proof. No mainnet anywhere.",
+  "next": "idle. Jarvis: fetch, verify hash vs main (base ec60b48), merge PR #78 only if checks green, publish Discussions/Wiki/board/Pages, deploy Genesis. Signet drill remains blocked on Tor + node binaries; Genesis badge pending Jarvis publish.",
   "blocked_reason": "",
   "files": [
     "gui.html",
@@ -15,16 +15,17 @@
     "docs/assets/pass5-mobile-375.png",
     "docs/assets/pass5-betting-lockdown-evidence.json"
   ],
-  "pr": null,
+  "pr": 78,
   "merge_commit": "e62bfb6c58429b3ad322429812b678ceca2c70a4",
   "gaps": [
-    "ink-dim/gold on green felt are AA (5.67/6.36) not AAA; all panel text AAA",
-    "mobile frozen-done screenshot: guest not re-seated at capture; desktop keyboard-deal proves fix",
-    "Pass 3: Tor down, onion evidence pending; Docker down, native table; Genesis badge not set",
-    "Pass 4: signet drill NOT run (Tor + bitcoind/lnd missing); issue #14 open",
-    "real sats law untouched \u2014 dealer Core RPC + LND direct REST only, exits never gated"
+    "onion reachability unproven (Tor 9050 down)",
+    "Genesis badge not set in registry (Jarvis step)",
+    "Docker daemon down; table native",
+    "signet live drill not run (binaries+Tor missing)",
+    "issue #14 open",
+    "PR #78 checks still running at handover"
   ],
-  "updated_utc": "2026-12-20T22:08:55Z",
+  "updated_utc": "2026-12-20T22:12:47Z",
   "pass": "5-frontend-polish",
   "evidence": {
     "doc": "docs/PATH-5-FRONTEND-POLISH.md",
@@ -33,5 +34,6 @@
     "screenshots": "docs/assets/pass5-*.png",
     "genesis": "docs/GENESIS-PROOF-2026-12-20.md",
     "signet": "docs/SIGNET-DRILL-PREFLIGHT-2026-12-20.md"
-  }
+  },
+  "pr_url": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/78"
 }

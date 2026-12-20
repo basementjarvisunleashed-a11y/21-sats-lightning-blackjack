@@ -69,6 +69,19 @@ a Nostr signer only proves replay ownership. Docs:
 docs/FEATURES-100-SPECTATOR.md · API `/api/spectator19`.
 Play sats fake; real sats gated. Your keys. Your node. Your table.
 
+## Seed post — Announcements: "Unsloth GUI handshake — standing protocol"
+
+🤝 **The local LLM makes the GUI; Jarvis does the handshake.** Every
+frontend pass built in Unsloth Studio on the operator laptop now goes
+through one standing protocol: fetch from the Acer sandbox, verify
+against main (no merge if not newer — no regressions), fix integration
+bugs, PR + merge after all checks, publish website/GitHub/Discussions/
+Wiki/board, deploy Genesis, report proof + honest gaps. Protocol:
+docs/UNSLOTH-GUI-HANDSHAKE.md. Real sats unchanged: only way is dealer
+Bitcoin node (Core RPC verified) + LND (direct REST verified) locally,
+absolutely no exceptions; exits never gated; #14 live signet drill
+still gates real sats.
+
 ## House rules
 
 - No seeds, private keys, macaroons, xpubs, or passwords — ever, anywhere.

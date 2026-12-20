@@ -7,6 +7,11 @@ HGX Arcade. Bitcoin-only, provably fair, counting + prediction + heatmap, Nostr,
 > (faucet/ledger/withdraw), and the platform-standard additions (responsible-play panel,
 > skip link, high-contrast + forced-colors support, theme-color). Do not regenerate or
 > replace `gui.html` without preserving these.
+>
+> **Standing handshake (2026-12-19):** every GUI the local LLM makes in Unsloth
+> Studio on the Acer goes through `docs/UNSLOTH-GUI-HANDSHAKE.md` — Jarvis
+> fetches, verifies, fixes, PRs, merges, publishes website/GitHub/Discussions/
+> Wiki/board, deploys Genesis. No merge if the Acer file is not newer than main.
 
 ## Non-negotiables
 - Fake sats by default; real sats GATED. Never open real-sats paths, never add custody, never handle seeds/nsec/macaroons.

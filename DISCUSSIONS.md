@@ -96,6 +96,22 @@ sats unchanged: only way is dealer Bitcoin node (Core RPC verified) +
 LND (direct REST verified) locally, absolutely no exceptions; exits
 never gated; #14 live signet drill still gates real sats.
 
+## Seed post — Announcements: "STATUS.json is live — status-sync loop closed"
+
+✅ **STATUS.json is live on GitHub main (`0f6fa3f`, 2026-12-20).** The
+local LLM in Unsloth now maintains STATUS.json in its sandbox
+(working / ready_for_handover / blocked / idle); Jarvis fetched it
+read-only, validated the schema, and profiled NO-CHANGE — sandbox
+gui.html exactly equals main, so correctly nothing merged. The
+repo-root STATUS.json on main is the published mirror; the canonical
+merge signal remains the sandbox file + hash manifest Jarvis fetches.
+Next GUI pass flips working → ready_for_handover and the handshake
+runs: verify, fix, PR, merge after checks, publish everywhere.
+Design: docs/UNSLOTH-STATUS-SYNC.md. Real sats unchanged: only way is
+dealer Bitcoin node (Core RPC verified) + LND (direct REST verified)
+locally, absolutely no exceptions; exits never gated; #14 live signet
+drill still gates real sats.
+
 ## House rules
 
 - No seeds, private keys, macaroons, xpubs, or passwords — ever, anywhere.

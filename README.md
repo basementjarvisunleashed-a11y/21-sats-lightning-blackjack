@@ -122,7 +122,7 @@ No blank tabs, no ignored menus — start anywhere:
 - **World lobby (games list first):** https://hgx.tailde0a74.ts.net/
 - **Genesis Table (blackjack):** https://hgx.tailde0a74.ts.net/blackjack
 - **Unsloth GUI handshake:** every local-LLM GUI pass ships via [docs/UNSLOTH-GUI-HANDSHAKE.md](docs/UNSLOTH-GUI-HANDSHAKE.md) — fetch, verify, fix, PR, merge, publish everywhere, Genesis deploy
-- **Unsloth 24/7 status sync:** Unsloth runs 24/7 locally; Jarvis fetches its `STATUS.json` + hash manifest, builds a status profile, and syncs only on ready + changed ([docs/UNSLOTH-STATUS-SYNC.md](docs/UNSLOTH-STATUS-SYNC.md), `tools/unsloth_status.py`)
+- **Unsloth 24/7 status sync:** Unsloth runs 24/7 locally; Jarvis fetches its sandbox `STATUS.json` + hash manifest, builds a status profile, and syncs only on ready + changed ([docs/UNSLOTH-STATUS-SYNC.md](docs/UNSLOTH-STATUS-SYNC.md), `tools/unsloth_status.py`). Live since 2026-12-20: sandbox file maintained by the local LLM (idle at last fetch, NO-CHANGE vs main), published mirror at repo-root [`STATUS.json`](STATUS.json) on main (`0f6fa3f`)
 - **Alternative GUI table:** `/gui` (single-file `gui.html` with Wallet tab — faucet/ledger/withdraw, responsible-play panel; same API + HttpOnly-cookie auth; play sats fake, real sats only via dealer Bitcoin node + LND locally — absolutely no exceptions)
 - **Genesis Table over Tor:** http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion/blackjack
 - **Play straight off GitHub (offline, play sats):**

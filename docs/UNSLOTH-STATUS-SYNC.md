@@ -10,6 +10,38 @@ handshake in [UNSLOTH-GUI-HANDSHAKE.md](UNSLOTH-GUI-HANDSHAKE.md): that
 doc says *how* a GUI pass ships; this one says *how Jarvis knows* a pass
 exists, is finished, or is blocked, without HgX having to relay it.
 
+## Live state (verified 2026-12-20)
+
+The loop is closed end-to-end. HgX pasted the standing STATUS.json duty
+into the Unsloth `21 Sats (frontend)` chat on 2026-12-20; the local LLM
+wrote `<sandbox>\STATUS.json` (state `idle`, schema valid, honest
+timestamp), Jarvis fetched it read-only and profiled **NO-CHANGE**
+(sandbox gui.html CRLF-normalized hash exactly equals main — correctly
+nothing merged). The local LLM then also published the file to the repo
+root on GitHub `main` as commit `0f6fa3f` ("Add STATUS.json for Jarvis
+status-sync handshake (state: idle)"), directly on top of the PR #58
+merge `eca9b46`; Jarvis verified main head, file contents, and schema
+against the contract in this doc.
+
+Two copies, one signal:
+
+- **Canonical:** `<sandbox>\STATUS.json` on the Acer — the live file the
+  local LLM maintains and Jarvis fetches read-only. This is the merge
+  signal; decisions are made from the fetched profile + hash manifest.
+- **Published mirror:** `STATUS.json` at the repo root on GitHub — a
+  public snapshot of the last published state. It proves the contract is
+  live; it never by itself triggers a merge, and a stale mirror never
+  overrides a fresher sandbox fetch.
+
+Process note, recorded honestly: `0f6fa3f` landed by direct push to
+`main` from the Acer (`gh` credential helper), not via pull request.
+The content was verified correct, so it stands — but the standing order
+is unchanged: every future change, including STATUS.json updates that
+ship with a GUI pass, goes through a branch + pull request + checks +
+merge, documented and published everywhere. `gh` auth on the Acer is a
+transport, not a bypass. No secret value is in STATUS.json or was
+fetched; the validator refuses secret-looking keys.
+
 ## The one-file contract: `STATUS.json`
 
 The local LLM in Unsloth Studio maintains **one small JSON file** in its
@@ -58,7 +90,8 @@ is honest — a stale "ready" is treated as STALE, not trusted.
 | Unsloth project / chat | `21 Sats (frontend)` |
 | Local model (2026-12-19) | `Qwen4-35B-A3B-GGUF` in Unsloth Studio |
 | Sandbox root (verified 2026-12-19) | `E:\unsloth\studio\Unsloth\studio\sandbox\__LOCALID_3hfavln\` — LOCALID may change per session; search, don't assume |
-| Status file | `<sandbox>\STATUS.json` |
+| Status file (canonical) | `<sandbox>\STATUS.json` — live, maintained by local LLM, fetched read-only |
+| Status file (published mirror) | `STATUS.json` at repo root on GitHub `main` (first published `0f6fa3f`, 2026-12-20) |
 | GUI deliverable | `<sandbox>\21-sats-lightning-blackjack-main\gui.html` |
 | Standalone GUI copy | `<sandbox>\21-sats-gui\gui.html` |
 | PR draft / handover | `<sandbox>\PR-description*.md`, `<sandbox>\…\MUSE-HANDOVER.md`, `gui-push-kit.zip` if newest |

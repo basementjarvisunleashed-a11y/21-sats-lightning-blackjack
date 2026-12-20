@@ -1,5 +1,18 @@
 # Changelog
 
+## STATUS.json live on GitHub main (2026-12-20)
+- Loop closed: HgX pasted the standing STATUS.json duty into Unsloth;
+  local LLM wrote sandbox STATUS.json (idle, valid), Jarvis fetched +
+  profiled NO-CHANGE (gui == main, nothing merged — correct). Local LLM
+  then published STATUS.json to repo root on main as `0f6fa3f` on top of
+  PR #58 merge `eca9b46` (direct push via gh credential helper, recorded
+  honestly; future changes via PR per standing order). Jarvis verified
+  main head + file + schema, reconciled docs/website/README/Discussions
+  seed: canonical sandbox file is the merge signal, repo-root copy is
+  the published mirror. Real sats unchanged: only way is dealer Bitcoin
+  node (Core RPC verified) + LND (direct REST verified) locally,
+  absolutely no exceptions; exits never gated.
+
 ## Unsloth 24/7 status sync (2026-12-19 night)
 - HgX order: Unsloth runs 24/7 locally; Jarvis fetches a status
   profile (JSON) and updates Git/website/project/everything as the

@@ -54,6 +54,7 @@ HGX Arcade · HGX Engineering · Jarvis ·
 
 | Doc | What |
 |---|---|
+| [UNSLOTH-GUI-HANDSHAKE.md](UNSLOTH-GUI-HANDSHAKE.md) | Standing handshake: every Unsloth local-LLM GUI → Jarvis fetch/verify/fix/PR/merge/publish everywhere/Genesis |
 | [FRONTEND-OVERHAUL.md](FRONTEND-OVERHAUL.md) | Frontend fork/fix readiness: surfaces, API contracts, design system, good-first issues, recognition/bounty honesty |
 | [LOCAL-STACK.md](LOCAL-STACK.md) | Local stack note: Git, website, all versions v1-v18, Windows/Apple/Linux/extension release assets verified |
 | [GITHUB-CHECKLIST.md](GITHUB-CHECKLIST.md) | Every GitHub tab/menu accounted for; social preview + og:image verified |

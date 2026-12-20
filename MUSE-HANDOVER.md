@@ -1,5 +1,8 @@
 # MUSE-HANDOVER — GUI Wallet tab + platform standards (2026-12-19)
 
+> Standing protocol for every future Unsloth GUI pass:
+> [docs/UNSLOTH-GUI-HANDSHAKE.md](docs/UNSLOTH-GUI-HANDSHAKE.md)
+
 Handover brief from the local Unsloth frontend session (operator laptop sandbox) to Muse / any agent working this repo. Do not regenerate or replace gui.html without preserving the Wallet tab, responsible-play panel, skip link, high-contrast + forced-colors, and theme-color below.
 
 ## Summary

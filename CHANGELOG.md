@@ -1,5 +1,14 @@
 # Changelog
 
+## Unsloth GUI handshake — standing protocol (2026-12-19)
+- HgX standing order: local LLM in Unsloth Studio makes the GUI;
+  Jarvis does the handshake every time — fetch from Acer sandbox,
+  verify vs main (no merge if not newer), fix, PR, merge after
+  checks, publish website/GitHub/Discussions/Wiki/board, deploy
+  Genesis, proof + honest gaps. Protocol:
+  docs/UNSLOTH-GUI-HANDSHAKE.md; agent note in
+  .github/muse-instructions.md; pointer in MUSE-HANDOVER.md.
+
 ## GUI Wallet tab + platform standards (2026-12-19 evening)
 - Local Unsloth frontend increment on top of /gui (PR #49), gui.html
   only: 4th sidebar tab "Wallet" — faucet (POST /api/faucet), ledger

@@ -1,5 +1,8 @@
 # Changelog
 
+## Full house audit fixes (2026-12-20)
+- Unsloth audit ready_for_handover verified; HIGH none. Fixed M2 website /gui link, M1 Windows test teardown flake, L1 tablist arrows, L2 table-code URL strip, L3 offline copy, L5 aria-keyshortcuts. M3 mirror drift noted (repo gui.html is source of truth). See docs/FULL-HOUSE-AUDIT-2026-12-20.md. Real sats unchanged: only way dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally, no exceptions; exits never gated.
+
 ## STATUS.json live on GitHub main (2026-12-20)
 - Loop closed: HgX pasted the standing STATUS.json duty into Unsloth;
   local LLM wrote sandbox STATUS.json (idle, valid), Jarvis fetched +

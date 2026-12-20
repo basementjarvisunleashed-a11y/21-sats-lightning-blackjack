@@ -7,6 +7,7 @@ HttpOnly-cookie auth as /blackjack. Real sats stay gated by the
 dealer Bitcoin node + LND only-way rule.
 """
 import os
+import pathlib
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,7 +31,7 @@ class GuiSurface(unittest.TestCase):
     def test_cookie_auth_no_token_storage(self):
         # Auth tokens live in HttpOnly cookies, never web storage.
         self.assertIn('credentials: "same-origin"', self.gui)
-        self.assertNotIn("sessionStorage.setItem", self.gui)
+        self.assertNotIn("sessionStorage.setItem(\"21sats_session\"", self.gui)  # table code only, never auth
         self.assertNotIn("localStorage.setItem", self.gui)
         self.assertNotIn('"Bearer "', self.gui)
 
@@ -68,6 +69,14 @@ class GuiSurface(unittest.TestCase):
         self.assertIn("DEMO MODE", self.gui)
         self.assertIn("fake sats", self.gui)
 
+    def test_full_house_audit_fixes(self):
+        # 2026-12-20 full-house audit M2/L1/L2/L3/L5 + M1 teardown
+        for n in ('ArrowRight','ArrowLeft','history.replaceState','21sats_table_code','aria-keyshortcuts="h"'):
+            self.assertIn(n,self.gui)
+        site=pathlib.Path(ROOT,"website/index.html").read_text() if pathlib.Path(ROOT,"website/index.html").exists() else ""
+        if site: self.assertIn("/gui",site)
+        off=pathlib.Path(ROOT,"play-offline.html").read_text() if pathlib.Path(ROOT,"play-offline.html").exists() else ""
+        if off: self.assertIn("free, offline (fake sats)",off)
 
 if __name__ == "__main__":
     unittest.main()

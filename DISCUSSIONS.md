@@ -266,3 +266,8 @@ forced-colors support, and footer links to every other surface.
 gui.html only; server unchanged. Real sats law unchanged: only way
 real sats run is dealer Bitcoin node (Core RPC verified) + LND
 (direct REST verified) locally. Absolutely no exceptions.
+
+
+## Seed — Full house audit 2026-12-20
+
+Local LLM audited everything, HIGH none found. Jarvis verified STATUS ready and fixed website /gui link, Windows test teardown flake, tablist arrow keys, table-code URL leak, offline copy, keyboard shortcut hints. Mirror drift noted, repo gui.html is source of truth. Only way real sats run: dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally, absolutely no exceptions; exits never gated.

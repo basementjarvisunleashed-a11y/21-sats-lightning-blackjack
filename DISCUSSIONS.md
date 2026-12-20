@@ -3,7 +3,7 @@
 Community home for 21 Sats Lightning Blackjack / HGX Arcade.
 Repo: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack
 
-## Status (verified 2026-12-17 00:17 America/Toronto)
+## Status (verified 2026-12-20 America/Toronto)
 
 Discussions are enabled on the repo and the seed posts below are live
 on the Discussions tab (Announcements / Q&A / Ideas / Show and tell).
@@ -283,3 +283,32 @@ Honest gate: drill not run yet, Issue #14 stays open, real sats
 LOCKED. Only way real sats run: dealer Bitcoin node (Core RPC
 verified) + LND (direct REST verified) locally, absolutely no
 exceptions; exits never gated.
+
+## Seed — Announcements: "EPIC UPDATE 2026-12-20: a local LLM builds the arcade"
+
+⚡ **The buildout is sovereign now.** A local **Qwen4-35B-A3B** model in
+**Unsloth Studio** (project "21 Sats (frontend)", dealer's own laptop,
+24/7, no cloud) builds the frontend; **Jarvis** runs the handshake —
+fetch read-only, hash-verify vs main (never merge if not newer), fix,
+test, branch + PR + green checks, publish everywhere, deploy Genesis,
+proof + honest gaps. `STATUS.json`
+(working/ready_for_handover/blocked/idle) is the contract; automation
+never merges unattended.
+
+Current truth: **v19.0.0-beta Spectator Rail** current, **v18.0.0**
+latest final, registry **350**, tests **219/219**, **CodeQL 0 open /
+16 closed**, main `1f93c63` (PR #65). Ship chain: #49 GUI, #51 audit,
+#53 wallet, #56 handshake, #58 status sync, #60 STATUS reconcile,
+#62 full-house audit fixes, #63 signet runbook, #65 publish.
+Honest counts: spectator 84/16, rail 35/65, sovereign 79/21,
+Bitcoin-only 79/21.
+
+🔒 Real sats **LOCKED**: the entire and only way is dealer Bitcoin
+node (Core RPC verified) + LND (direct REST verified) locally —
+absolutely no exceptions. Issue #14 signet drill runbook is merged,
+drill not run; deposits locked until LND funded + inbound + 2,100-sat
+proof. Exits never gated. Play sats fake and free.
+Your keys. Your node. Your table. Your model.
+
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

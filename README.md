@@ -40,9 +40,14 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 ![python](https://img.shields.io/badge/python-3.11%2B%20stdlib%20only-yellow)
 ![bitcoin](https://img.shields.io/badge/bitcoin-lightning-orange)
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
-![features](https://img.shields.io/badge/features-350%20live-f7931a)
+![features](https://img.shields.io/badge/registry-350-f7931a)
+![current](https://img.shields.io/badge/current-v19.0.0--beta%20Spectator%20Rail-8a2be2)
+![tests](https://img.shields.io/badge/tests-219%2F219-brightgreen)
+![codeql](https://img.shields.io/badge/CodeQL-0%20open%20%2F%2016%20closed-brightgreen)
+![local-llm](https://img.shields.io/badge/local%20buildout-Qwen4--35B%20in%20Unsloth-orange)
+![real-sats](https://img.shields.io/badge/real%20sats-LOCKED-red)
 
-> **Status 2026-12-17: v18.0.0 final — counting + prediction engine live** on
+> **Status 2026-12-20: v19.0.0-beta Spectator Rail current · v18.0.0 latest final — counting + prediction engine live** on
 > Genesis Table, GitHub and Pages — health version 19, registry 350 (v20 operator rehearsal kit + Issue #14 signet drill runbook, PR #63 merged 2026-12-20; live drill not run, real sats locked).
 > Hi-Lo/KO/Omega II/Wong Halves, exact next-card odds, exact dealer
 > distribution + EV, Illustrious 18, Kelly ramp, calibration scoring:
@@ -56,6 +61,87 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 > [docs/CORE-FIX-2026-12-16.md](docs/CORE-FIX-2026-12-16.m
 >
 > d).
+
+## ⚡ EPIC UPDATE — 2026-12-20: a local LLM builds the arcade, Jarvis ships it
+
+> **The buildout is now sovereign too.** A **local Qwen4-35B-A3B-GGUF model
+> running in Unsloth Studio** (project **"21 Sats (frontend)"**, on the
+> dealer's own laptop — no cloud model, no API bill, no third party in the
+> loop) does the frontend buildout locally, around the clock. **Jarvis**
+> (Joint-Ambient-Ready-Variance-Intelligence-System) runs the handshake on
+> every pass: fetch the sandbox read-only → verify the hash against `main`
+> (**never merge a copy that is not newer**) → fix/integrate → tests →
+> branch + pull request + checks → merge only when green → publish
+> website / GitHub / Discussions / Wiki / board → deploy Genesis → report
+> proof **and** honest gaps. Automation never merges unattended; every
+> GitHub write is a branch, a PR, and green checks.
+>
+> The contract between the two machines is
+> [`STATUS.json`](STATUS.json) — states `working` / `ready_for_handover` /
+> `blocked` / `idle`, canonical in the Unsloth sandbox, mirrored at repo
+> root. No status file means **WATCH, never SYNC**. Protocol:
+> [docs/UNSLOTH-GUI-HANDSHAKE.md](docs/UNSLOTH-GUI-HANDSHAKE.md) ·
+> [docs/UNSLOTH-STATUS-SYNC.md](docs/UNSLOTH-STATUS-SYNC.md).
+> At this update the local model's last verified state was **idle** after
+> its full-house audit handover; a further GUI pass is **not** claimed
+> done or deployed until it flips to `ready_for_handover` and passes the
+> hash check — that restraint is the system working as designed.
+
+### Where everything stands (verified 2026-12-20)
+
+| Surface | Truth |
+|---|---|
+| Current build | **v19.0.0-beta Spectator Rail** · health version 19 |
+| Latest final | **v18.0.0** — counting + prediction engine |
+| Feature registry | **350** enumerated features |
+| Tests | **219/219** (PR #62) |
+| Code scanning | **CodeQL 0 open / 16 closed** |
+| Main head at this update | `1f93c63` (PR #65 merged) |
+| Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |
+| Real sats | **🔒 LOCKED** — see the law below |
+
+### Honest live vs roadmap counts (audit-corrected, never inflated)
+
+| Hundred | Live | Roadmap |
+|---|---:|---:|
+| v19 Spectator | **84** | 16 |
+| v16 Rail-side | **35** | 65 |
+| v15 Sovereign | **79** | 21 |
+| v17 Bitcoin-only | **79** | 21 |
+
+### The December 19–20 ship chain (every one a PR, every one checked)
+
+- **#49** local GUI at `/gui` · **#51** everywhere audit · **#53** GUI
+  Wallet tab (faucet / ledger / withdraw; deposits honestly locked)
+- **#56** Unsloth GUI handshake protocol · **#58** 24/7 STATUS.json sync
+  · **#60** STATUS live reconcile
+- **#62** full-house audit fixes (local model audited everything, HIGH:
+  none; 219/219 tests) · **#63** Issue #14 exact signet drill runbook ·
+  **#65** signet runbook published everywhere
+
+### 🔒 The real-sats law (unchanged, absolute)
+
+**The entire and only way to play 21 Sats with real sats is to run a
+Bitcoin node + LND Lightning. Absolutely no exceptions.** The dealer's
+own Bitcoin Core (RPC verified) + LND (direct REST verified), locally —
+no tip source, no hosted cashier, no mock, no config flag substitutes.
+Deposits stay locked until LND is funded (today: 30,000 sats on-chain,
+0 channels), inbound liquidity exists, and the 2,100-sat proof cycle
+passes on the operator's word. **Exits are never gated.** Play sats are
+fake, free, and never convert.
+
+### Honest gaps (named before anyone has to find them)
+
+- Issue #14 signet drill **runbook merged, drill not run** — it gates v20.
+- Genesis `/gui` deployed, but the dealer stack was down at last audit
+  (funnel 502) — live `/gui` on Genesis is **not yet verified** until the
+  manual Tor → Core → LND unlock → Docker routine runs.
+- Binaries unsigned; physical iPhone / controller / Steam Deck
+  tap-through still owed; protect-main ruleset awaits operator sudo
+  confirmation; one rotated-key history purge still pending its push.
+
+**HGX Arcade · HGX Engineering · Jarvis** — your keys, your node, your
+table, your model.
 
 ## v19 Spectator Rail — delayed view, anti-collusion, replay
 
@@ -82,7 +168,7 @@ Play sats fake. **Only way real sats run: dealer runs a Bitcoin node (Core RPC v
 - [Play now](#play-now)
 
 
-## Project status & every GitHub menu (updated 2026-12-17)
+## Project status & every GitHub menu (updated 2026-12-20)
 
 No blank tabs, no ignored menus — start anywhere:
 
@@ -465,6 +551,8 @@ Every version v1–v18 stays accessible by commit/zip — see
 MIT — see [LICENSE](LICENSE). Copyright HGX Engineering.
 
 **HGX Arcade · HGX Engineering · Jarvis**
-Jarvis — Joint-Ambient-Ready-Variance-Intelligence-System · X @BasementJarvisU · @hgxengineering · basementjarvisunleashed@gmail.com
+Jarvis — Joint-Ambient-Ready-Variance-Intelligence-System · X @BasementJarvisU · @hgxengineering
+
+@basementjarvisu · basementjarvisunleashed@gmail.com
 ![21 Sats Lightning Blackjack - HGX Arcade](assets/banner.svg)
 

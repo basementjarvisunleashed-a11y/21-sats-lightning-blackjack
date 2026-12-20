@@ -57,7 +57,7 @@ HGX Arcade · HGX Engineering · Jarvis ·
 | [UNSLOTH-GUI-HANDSHAKE.md](UNSLOTH-GUI-HANDSHAKE.md) | Standing handshake: every Unsloth local-LLM GUI → Jarvis fetch/verify/fix/PR/merge/publish everywhere/Genesis |
 | [UNSLOTH-STATUS-SYNC.md](UNSLOTH-STATUS-SYNC.md) | Unsloth 24/7: STATUS.json contract, Jarvis status profile + decision gates, fetch/update loop |
 | [FRONTEND-OVERHAUL.md](FRONTEND-OVERHAUL.md) | Frontend fork/fix readiness: surfaces, API contracts, design system, good-first issues, recognition/bounty honesty |
-| [LOCAL-STACK.md](LOCAL-STACK.md) | Local stack note: Git, website, all versions v1-v18, Windows/Apple/Linux/extension release assets verified |
+| [VERSIONS.md](VERSIONS.md) | Local stack / versions / platforms: every version, release assets, verification |
 | [GITHUB-CHECKLIST.md](GITHUB-CHECKLIST.md) | Every GitHub tab/menu accounted for; social preview + og:image verified |
 | [VERSIONS.md](VERSIONS.md) | Every version v1-v18, commit + zip; tagged releases and asset matrix |
 
@@ -77,3 +77,23 @@ HGX Arcade · HGX Engineering · Jarvis ·
 | [CODEQL-AUDIT-40.md](CODEQL-AUDIT-40.md) | Issue #40: 9 CodeQL alerts triaged + remaining-7 hardening — SSRF guard, fixed-string logging, exact-host tests, 1 documented false positive |
 | [V20-OPERATOR-REHEARSAL.md](V20-OPERATOR-REHEARSAL.md) | Issue #14: v20 operator rehearsal kit + simulated drill; live signet drill is the remaining gate |
 | [ISSUE14-SIGNET-DRILL-RUNBOOK.md](ISSUE14-SIGNET-DRILL-RUNBOOK.md) | Issue #14: exact signet drill runbook/checklist (Core+LND A/B/C, SCB restore, evidence template); signet only, real sats locked |
+
+## Epic update — 2026-12-20 (local Qwen4/Unsloth buildout)
+
+| Doc | What |
+|---|---|
+| [UNSLOTH-GUI-HANDSHAKE.md](UNSLOTH-GUI-HANDSHAKE.md) | Local Qwen4-35B-A3B in Unsloth Studio builds the GUI; Jarvis fetch/hash-verify/fix/PR/publish/Genesis handshake |
+| [UNSLOTH-STATUS-SYNC.md](UNSLOTH-STATUS-SYNC.md) | STATUS.json contract (working/ready_for_handover/blocked/idle), decision gates, no unattended merges |
+| [FULL-HOUSE-AUDIT-2026-12-20.md](FULL-HOUSE-AUDIT-2026-12-20.md) | Local-model full-house audit + PR #62 fixes, 219/219 tests |
+| [ISSUE14-SIGNET-DRILL-RUNBOOK.md](ISSUE14-SIGNET-DRILL-RUNBOOK.md) | Issue #14 exact signet checklist (PR #63/#65); drill not run, real sats LOCKED |
+| [../STATUS.json](../STATUS.json) | Published mirror of the local model's status file |
+| [../CHANGELOG.md](../CHANGELOG.md) | Epic Dec 20 entry: v19.0.0-beta current, v18.0.0 final, registry 350, CodeQL 0/16 |
+
+Current truth (2026-12-20): main `1f93c63`, Issue #14 sole open issue,
+honest counts spectator 84/16 · rail 35/65 · sovereign 79/21 ·
+Bitcoin-only 79/21. Only way real sats run: dealer Bitcoin node
+(Core RPC verified) + LND (direct REST verified) locally — absolutely
+no exceptions; exits never gated.
+
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

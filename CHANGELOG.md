@@ -1,5 +1,24 @@
 # Changelog
 
+## Frontend polish + Genesis proof + signet preflight (2026-12-20)
+- Passes 3-5 of the local-Qwen queue, PR #78 merged ca448d3,
+  checks 10/10 green. Deal dead-end fixed: gui.html betting now
+  includes phase=done (server /api/deal clears finished tables).
+- Evidence: Playwright sides-on escrow 142 exact, deal/settle,
+  delta/session, keyboard tablist, 0 overflow 1440/375, contrast
+  ink 14.14:1 / gold 8.16:1 / ink-dim 7.28:1 on panel, suite 269
+  passed on the Acer (pytest count). Screenshots + evidence.json
+  in docs/assets/; docs/PATH-5-FRONTEND-POLISH.md.
+- Pass 3 Genesis proof (docs/GENESIS-PROOF-2026-12-20.md): table
+  live natively, health/history/wallet verified; onion PENDING
+  Tor down, Docker down, Genesis badge pending - not faked.
+- Pass 4 signet preflight (docs/SIGNET-DRILL-PREFLIGHT-2026-12-20.md):
+  configs staged, NO live drill; blockers Tor + binaries missing.
+  Issue #14 stays open. No mainnet.
+- Real sats unchanged and LOCKED: only way is dealer Bitcoin node
+  (Core RPC verified) + LND (direct REST verified) locally,
+  absolutely no exceptions; exits never gated.
+
 ## Mirror cleanup — single source of truth for gui.html (2026-12-20)
 - Pass 2 of the local-Qwen queue: stale sandbox mirror
   `21-sats-gui/gui.html` (44,775 B, 2026-12-19, pre-PR #69/#71)

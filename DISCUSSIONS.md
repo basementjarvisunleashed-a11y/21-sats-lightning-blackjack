@@ -213,3 +213,13 @@ Website/repo counts synced (350 registry, 203/203 tests, CodeQL 0 open /
 16 closed), badges v19.0, Genesis files deployed. Gaps named in
 docs/AUDIT-2026-12-19-EVERYWHERE.md: stack down at audit, #14 signet
 drill, LND unfunded, history purge, unsigned binaries. No perfect claim.
+
+## Seed post — Announcements: "GUI Wallet tab + responsible play (gui-wallet-tab)"
+
+The /gui surface gains a Wallet tab (faucet, ledger, withdraw — exits
+never gated, deposits honestly locked until the operator proof cycle),
+a responsible-play panel with helplines, skip link, high-contrast and
+forced-colors support, and footer links to every other surface.
+gui.html only; server unchanged. Real sats law unchanged: only way
+real sats run is dealer Bitcoin node (Core RPC verified) + LND
+(direct REST verified) locally. Absolutely no exceptions.

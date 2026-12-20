@@ -2,6 +2,12 @@
 
 HGX Arcade. Bitcoin-only, provably fair, counting + prediction + heatmap, Nostr, self-host node/LND.
 
+> **GUI handover note (2026-12-19):** the new `gui.html` front end is complete and audited —
+> see `MUSE-HANDOVER.md` at repo root for the full feature-coverage audit, the Wallet tab
+> (faucet/ledger/withdraw), and the platform-standard additions (responsible-play panel,
+> skip link, high-contrast + forced-colors support, theme-color). Do not regenerate or
+> replace `gui.html` without preserving these.
+
 ## Non-negotiables
 - Fake sats by default; real sats GATED. Never open real-sats paths, never add custody, never handle seeds/nsec/macaroons.
 - Honest status: roadmap is not live. Feature promotion requires code + tests + registry docs + /api/features + Wiki together.

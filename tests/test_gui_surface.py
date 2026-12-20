@@ -47,6 +47,23 @@ class GuiSurface(unittest.TestCase):
         self.assertIn("escapeHTML(String(h.result))", self.gui)
         self.assertIn("escapeHTML(String(name))", self.gui)
 
+    def test_wallet_tab(self):
+        # Wallet tab (gui-wallet-tab increment, 2026-12-19): faucet,
+        # ledger, withdraw wired; deposits honestly locked; exits open.
+        for needle in ('data-tab="wallet"', 'id="paneWallet"',
+                       '"/api/faucet"', '"/api/history"', '"/api/withdraw"',
+                       "confirm: true", "never gated",
+                       "deposits stay locked until the operator proof"):
+            self.assertIn(needle, self.gui)
+
+    def test_platform_standards(self):
+        for needle in ('name="theme-color"', 'class="skip"',
+                       'id="tableMain"', "prefers-contrast: more",
+                       "forced-colors: active", "Responsible play",
+                       "1-866-531-2600", "1-800-GAMBLER",
+                       "More surfaces:", "/blackjack?solo=1"):
+            self.assertIn(needle, self.gui)
+
     def test_demo_mode_labelled_fake(self):
         self.assertIn("DEMO MODE", self.gui)
         self.assertIn("fake sats", self.gui)

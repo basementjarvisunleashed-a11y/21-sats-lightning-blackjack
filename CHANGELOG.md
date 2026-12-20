@@ -1,5 +1,19 @@
 # Changelog
 
+## GUI Wallet tab + platform standards (2026-12-19 evening)
+- Local Unsloth frontend increment on top of /gui (PR #49), gui.html
+  only: 4th sidebar tab "Wallet" — faucet (POST /api/faucet), ledger
+  (GET /api/history, last 30, newest first), withdraw (POST
+  /api/withdraw, bolt11 + confirm; exits never gated), deposits shown
+  locked with the honest operator-proof gate. Footer "More surfaces"
+  links: full arcade, solo, lobby, offline.
+- Platform standards: responsible-play panel (ConnexOntario
+  1-866-531-2600, 1-800-GAMBLER, worldwide + crisis), skip-to-table
+  link, prefers-contrast + forced-colors, theme-color. Handover:
+  MUSE-HANDOVER.md; agent note in .github/muse-instructions.md.
+- Real sats unchanged: only way is dealer Bitcoin node (Core RPC
+  verified) + LND (direct REST verified) locally, no exceptions.
+
 ## Everywhere audit fixes (2026-12-19 evening)
 
 - Website counts synced to registry 350 / 203 tests / CodeQL zero-open;

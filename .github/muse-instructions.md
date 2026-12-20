@@ -18,6 +18,11 @@ HGX Arcade. Bitcoin-only, provably fair, counting + prediction + heatmap, Nostr,
 > builds a status profile (`tools/unsloth_status.py`), and syncs only on
 > ready_for_handover + hash changed + gui differs from main. Design:
 > `docs/UNSLOTH-STATUS-SYNC.md`. No STATUS.json = WATCH, never merge.
+> Live 2026-12-20: sandbox STATUS.json maintained by the local LLM;
+> repo-root `STATUS.json` on main (`0f6fa3f`) is the published mirror —
+> canonical signal is the sandbox fetch + hash manifest. All future
+> changes via branch + PR + checks; Acer `gh` auth is transport, not
+> a direct-to-main bypass.
 
 ## Non-negotiables
 - Fake sats by default; real sats GATED. Never open real-sats paths, never add custody, never handle seeds/nsec/macaroons.

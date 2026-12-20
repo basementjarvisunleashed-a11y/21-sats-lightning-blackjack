@@ -2,6 +2,9 @@
 
 > Standing protocol for every future Unsloth GUI pass:
 > [docs/UNSLOTH-GUI-HANDSHAKE.md](docs/UNSLOTH-GUI-HANDSHAKE.md)
+> Status sync live 2026-12-20: sandbox `STATUS.json` maintained by the
+> local LLM; repo-root mirror on main (`0f6fa3f`); see
+> [docs/UNSLOTH-STATUS-SYNC.md](docs/UNSLOTH-STATUS-SYNC.md).
 
 Handover brief from the local Unsloth frontend session (operator laptop sandbox) to Muse / any agent working this repo. Do not regenerate or replace gui.html without preserving the Wallet tab, responsible-play panel, skip link, high-contrast + forced-colors, and theme-color below.
 

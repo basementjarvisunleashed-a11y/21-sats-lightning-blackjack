@@ -2,15 +2,26 @@
   "schema": "unsloth-status-file/1",
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
-  "state": "idle",
-  "task": "Full house audit complete; Jarvis fixing MEDIUM/LOW findings via PR.",
-  "summary": "Audit ready_for_handover 2026-12-20T16:36:29Z verified. HIGH none. Fixes: website /gui link, test teardown, tablist arrows, table-code strip, offline copy.",
-  "next": "Awaiting next GUI pass; re-sync or delete stale 21-sats-gui mirror (repo gui.html is source of truth).",
+  "state": "ready_for_handover",
+  "task": "BETTING LOCKDOWN \u2014 push branch betting-lockdown-2026-12-20, PR + checks, STATUS ready_for_handover",
+  "summary": "DONE. PR #71 (branch betting-lockdown-2026-12-20, commit 4397ac8) MERGED into main as e62bfb6 at 2026-12-20T20:31:09Z after all 10 checks passed (CodeQL, 3x Analyze, docker smoke x2, tests py3.12/py3.15). Contents: gui.html betting lockdown (integer side stakes 21-2100 fixing the bool-rejection bug, bet clamp to table tier 21-21000, exact escrow preview incl. Jarvis chip/toggle integration, side paytables + demo settlement parity, exact 6-deck RTP labelled Perfect Pairs 93.89% / 21+3 95.38%, balance delta, guest session summary) + tests/test_gui_betting_lockdown.py (24 contract tests) + CHANGELOG/DISCUSSIONS/README/website updates. Verified locally on the merged tree: full suite 269 passed, contract 24/24. Live HTTP proof from earlier pass: /api/health dealer_node pass=false real_sats_allowed=false; deal sides ON 200 phase=player; escrow ledger -100/-21/-21=142 exact hash-chained; bool/2101/bet-5 rejected 400; withdrawals not gated (LNbits not-configured honest error).",
+  "next": "idle. Queue per HgX: 2. MIRROR CLEANUP (re-sync or delete 21-sats-gui mirror), 3. GENESIS PROOF, 4. SIGNET DRILL PREP (runbook, signet only), 5. FRONTEND POLISH (incl. re-measure link contrast post-fix-#69, 375px+desktop browser evidence for betting lockdown in demo mode).",
   "blocked_reason": "",
   "files": [
-    "STATUS.json",
     "gui.html",
+    "tests/test_gui_betting_lockdown.py",
+    "CHANGELOG.md",
+    "DISCUSSIONS.md",
+    "README.md",
     "website/index.html"
   ],
-  "updated_utc": "2026-12-20T16:36:29+00:00"
+  "pr": 71,
+  "merge_commit": "e62bfb6c58429b3ad322429812b678ceca2c70a4",
+  "gaps": [
+    "Playwright browser deal/escrow/delta/session screenshots not captured (live table stuck phase=done; pw_evidence.py ready, run in demo mode next pass)",
+    "375px+desktop screenshots of the new betting UI not captured this pass (earlier-pass screenshots pre-date the side-stake ints)",
+    "local commit 4d34ccc (superseded subset of merged 4397ac8, missing Jarvis escrowPreview integration) discarded locally via reset; nothing lost, remote is canonical",
+    "custom side-bet amount input still future work (side stake fixed at table min 21)"
+  ],
+  "updated_utc": "2026-12-20T20:36:40+00:00"
 }

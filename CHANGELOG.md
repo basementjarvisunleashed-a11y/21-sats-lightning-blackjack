@@ -1,5 +1,20 @@
 # Changelog
 
+## Problems v1-20 audit — PR #137 merged (2026-12-21)
+- Local Qwen audited every version v1 to v20 against actual code:
+  docs/PROBLEMS-V1-20-AUDIT.md (severity + evidence + exact fix).
+- Fixed: MED cashu withdraw was gated by ALLOW_REAL_SATS,
+  violating exits-never-gated; gate removed, all 4 withdraw paths
+  re-verified clean, remaining gates only bets/tips/deposits.
+  LOW VERSIONS.md v11 stale row fixed (commit 16ba6d9 linked).
+- Reported only: MED honest-count drift (bitcoin17/sovereign/rail
+  headers vs rows; fix = docs-only recount PR + row-vs-header
+  test), LOW website Registry 340 x3 vs README 350, INFO Issue
+  #14 signet drill operator-only, INFO no local git tags.
+- Full suite 286 passed, 0 failed. PR #137 merged 19a03e9,
+  checks 14/14 green.
+- Real sats LOCKED node+LND only, exits never gated.
+
 ## Versions 1-20 memory + architecture — PR #134 merged (2026-12-21)
 - Local Qwen went back through every version v1 to v20 and built
   its durable memory + platform architecture map:

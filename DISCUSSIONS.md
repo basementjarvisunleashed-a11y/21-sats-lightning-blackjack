@@ -557,3 +557,22 @@ withdrawals. Future models orchestrate in behind one interface.
 100 AI features: 0 live / 100 roadmap. Audit gate first; Issue #14
 open; real sats LOCKED (dealer Bitcoin node + LND locally only,
 exits never gated). Spec: docs/V20-INSANE-AI-SPEC.md
+
+## Seed post — Announcements: "Roadmap: Qwen4 9B counting-engine runtime (not live)"
+
+Later, a smaller Qwen4 ~9B model becomes part of the platform and
+the game: a local narration/coaching runtime for the card-counting
+engine, on the dealer's own laptop next to Core + LND. Honest
+status: ROADMAP, not live — no model bundled, downloaded, or
+called today, no weights in the repo. Exact math stays exact:
+every percentage is computed by the deterministic engine
+(blind-tested, 58,500 predictions); the model only explains
+verified numbers and can never move one. Optional, off by
+default, loopback-only, operator-supplied hash-pinned weights,
+no secrets in prompts, no training on player data, exact-panel
+fallback. Six proof gates before anything is called live:
+docs/QWEN9B-COUNTING-ENGINE.md. Real sats LOCKED: only way is
+dealer Bitcoin node (Core RPC verified) + LND (direct REST
+verified) locally, absolutely no exceptions; exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

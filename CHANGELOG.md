@@ -13,6 +13,14 @@
   responsible-play guardrails. SPEC ONLY, 0 live / roadmap; audit
   gate + Issue #14 first. Docs only; real sats LOCKED node+LND only.
 
+## Publish — PR #114 / #115 / #116 (2026-12-21)
+- #114 handshake v2 heavy docs merged 9bbdbf4, published in-repo #118.
+- #115 Qwen4 9B counting-engine roadmap reconciled as #119, then
+  re-reconciled onto main after #117/#118/#116; roadmap, not live.
+- #116 GUI strategy-hint blanking-sidebar fix + switchTab guard +
+  verification evidence merged 435a689, checks 10/10.
+- Real sats LOCKED node+LND only, exits never gated.
+
 ## v20 INSANE spec — packaged Qwen4 9B + 100 AI features (2026-12-21)
 - HgX order: v20 = entire build packaged with small Qwen4 9B local,
   future model orchestration, 100 AI features. SPEC ONLY, not built;
@@ -23,6 +31,22 @@
   100 AI features honest 0 live / 100 roadmap.
 - README + website #v20-insane + DISCUSSIONS seed. Docs only; no
   code/registry/version change. Real sats LOCKED node+LND only.
+
+## Qwen4 9B counting-engine runtime — future plan documented (2026-12-21)
+- HgX direction: later build a smaller Qwen4 ~9B model into the
+  platform/game as the card-counting engine's local runtime.
+- New docs/QWEN9B-COUNTING-ENGINE.md: ROADMAP, not live. No model
+  bundled, downloaded, or called today; no weights in repo.
+- Exact math stays exact (counting18.py); model narrates/coaches
+  over engine payloads only, numeric validator, exact-panel
+  fallback. Local-only, loopback, operator-supplied hash-pinned
+  weights, optional/off by default, no secrets in prompts, no
+  training on player data.
+- Privacy, performance targets to prove on dealer hardware,
+  fallback ladder, six proof gates before anything is called live.
+- README roadmap note, docs index, website #qwen9b-counting-engine,
+  DISCUSSIONS seed. Docs only; no code/registry/version change.
+- Real sats LOCKED node+LND only, exits never gated.
 
 ## Seamless handshake v2 — heavily documented everywhere (2026-12-21)
 - PR #114 merged 9bbdbf4, checks 10/10.

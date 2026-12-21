@@ -943,6 +943,7 @@ const FAKE_BOARD = [
 
 function switchTab(name) {
   const map = { chat: ["tabChat", "paneChat"], board: ["tabBoard", "paneBoard"], count: ["tabCount", "paneCount"], wallet: ["tabWallet", "paneWallet"] };
+  if (!map[name]) return;  // unknown tab: ignore instead of hiding every pane
   for (const [key, [tabId, paneId]] of Object.entries(map)) {
     const on = key === name;
     $(tabId).classList.toggle("active", on);
@@ -1028,7 +1029,8 @@ async function hint() {
       data = await api("/api/strategy?cards=" + encodeURIComponent(mine) + "&dealer=" + encodeURIComponent(up === "<?>" ? "10" : up));
     }
     $("strategyOut").textContent = typeof data === "string" ? data : JSON.stringify(data, null, 1);
-    switchTab("hint");
+    /* Hint lives in its own panel — never touch the tab panes (fix: the old
+       switchTab("hint") hid every sidebar pane because "hint" is not a tab). */
   } catch (e) { $("strategyOut").textContent = "Strategy unavailable: " + e.message; }
 }
 

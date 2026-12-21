@@ -2,25 +2,23 @@
   "schema": "unsloth-status-file/1",
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
-  "state": "ready_for_handover",
-  "task": "GUI accessibility + feature-verification pass (HgX request 2026-12-21): gui.html simplified/fixed, all GUI-facing endpoints smoke-tested live on 127.0.0.1:2121 (play sats only), full pytest suite green.",
-  "summary": "Fixed 2 real gui.html defects: (1) strategy hint called switchTab('hint') for a non-existent tab, which hid every sidebar pane - hint now renders in its own always-visible panel; (2) switchTab now ignores unknown tab names instead of blanking the sidebar. Verified live: guest/faucet/deal/stand/state/strategy/count18 heatmap/leaderboard/chat/history/health all 200; withdraw correctly rejects invalid invoice with honest 400 'LNbits cashier is not configured yet' (never pretends success); GET /api/rail 404 is correct - it is POST-only and the GUI seat rail is client-side. Full test suite: 278 passed, 0 failed. No mainnet, no seeds/passwords, no secrets, LND untouched.",
-  "next": "HgX/Jarvis: review branch gui-accessibility-audit-2026-12-21 + PR, merge if green. Signet LND A/B step remains operator-only (HgX keyboard).",
+  "state": "idle",
+  "task": "Standing sync acknowledged 2026-12-21: main synced through 7825de2 (PR #130). Nothing new to push: fix/link-contrast-gui branch was stale (pre-#116 base) and the anchor-contrast fix is already on main via merged PR #116. No pass running; awaiting HgX/Jarvis paste.",
+  "summary": "Main synced 7825de2. Morning merges confirmed: #105/#106 Dependabot, #110/#112 seamless handshake v2, #114/#118 heavy docs, #116 GUI accessibility, #117 v20 INSANE spec, #121 Qwen training spec, #125/#126/#128 Qwen9B counting engine, #130 GUI publish. v20 = spec only, audit gate first. LND A/B NOT started (operator-only HgX keyboard). No seeds/passwords ever. No mainnet. No secrets. Real sats locked: only dealer Core RPC + LND direct REST locally, exits never gated.",
+  "next": "Idle until HgX/Jarvis paste. Signet LND A/B remains operator-only. Standing rules: sync main first; STATUS working->ready_for_handover/blocked->idle honest UTC; branch+PR only, never direct push main; checkpoint working every 2h during any pass.",
   "blocked_reason": null,
   "files": [
-    "gui.html",
-    "STATUS.json",
-    "docs/GUI-ACCESSIBILITY-PASS-2026-12-21.md"
+    "STATUS.json"
   ],
-  "pr": 116,
-  "merge_commit": null,
+  "pr": null,
+  "merge_commit": "7825de2",
   "gaps": [
+    "fix/link-contrast-gui branch stale (pre-#116 base), not pushed; contrast fix already on main via #116",
     "LND A/B not started - awaiting HgX keyboard start + lncli create; seeds/passwords operator-typed only",
-    "Faucet not funded (by design - no funding this pass)",
-    "Issue #14 stays open until live signet drill proof",
-    "Docs honest-count headers still stale (sovereign 79/21 vs 82/24 rows; spectator 84/16 vs 89/17; rail 35/65 vs 92/11; bitcoin17 endpoint self-reports 79/21 vs 87/18 rows) - docs-only fix recommended next pass"
+    "Faucet not funded (by design)",
+    "Issue #14 stays open until live drill proof"
   ],
-  "updated_utc": "2026-12-21T17:26:30Z",
+  "updated_utc": "2026-12-21T18:30:36Z",
   "pass": "gui-accessibility-audit",
   "evidence": {
     "gui_fixes": "gui.html: hint() no longer calls switchTab('hint'); switchTab guards unknown names",

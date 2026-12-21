@@ -1,5 +1,13 @@
 # Changelog
 
+## Coverage + honest-count publish — PR #140 + #141 merged (2026-12-21)
+- PR #140 local Qwen/Unsloth coverage audit merged 7c7a6d9,
+  checks 10/10: every local-Qwen pass covered on GitHub + website.
+- PR #141 honest-count recount merged 53c2864, checks 10/10:
+  bitcoin17 79/21, sovereign 79/21, rail16 35/65, spectator19
+  84/16; website Registry 350; row-vs-header guard test.
+- Real sats LOCKED node+LND only, exits never gated.
+
 ## Local Qwen / Unsloth coverage audit (2026-12-21)
 - Audited every local-Qwen pass (GUI #49, Wallet #53, handshake #56,
   STATUS #58/#60, full-house #62, contrast #69, betting #71, mirror

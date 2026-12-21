@@ -19,6 +19,16 @@ the dealer's own laptop / local setup, next to their own Bitcoin Core
 + LND. Bitcoin only, sats only, MIT, transparent website + git, every
 version accessible.
 
+## 🤯 v20 INSANE — packaged local Qwen4 9B (SPEC, not built)
+
+**Roadmap only, audit gate first.** v20 packages the entire build
+with a small local **Qwen4 9B** model — counting-engine voice,
+coach, narrator, operator assistant — no cloud AI, exact math stays
+exact, model never on the money path, fallback = today's engine.
+Future models orchestrate in behind one interface. **100 AI
+features: 0 live / 100 roadmap**, honestly counted.
+[docs/V20-INSANE-AI-SPEC.md](docs/V20-INSANE-AI-SPEC.md)
+
 ## 🔥 The prediction engine — the reason this game exists
 
 **HGX Engineering math, inside HGX Arcade.** A live card-counting +
@@ -150,7 +160,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
   handshake v2 no-intervention (STATUS mirror both files, stale
   working >2h detection, auto-handshake plan; only human gates =
   approval card / seeds / blocked-mainnet-funding; merged beb59b9,
-  checks 10/10, 261/261 tests).
+  checks 10/10, 261/261 tests) · **#114** handshake v2 heavily documented everywhere (merged 9bbdbf4, checks 10/10).
 
 ### 🔒 The real-sats law (unchanged, absolute)
 

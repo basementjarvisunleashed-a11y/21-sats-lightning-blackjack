@@ -1,6 +1,18 @@
 # Changelog
 
+## v20 INSANE spec — packaged Qwen4 9B + 100 AI features (2026-12-21)
+- HgX order: v20 = entire build packaged with small Qwen4 9B local,
+  future model orchestration, 100 AI features. SPEC ONLY, not built;
+  full-audit gate first, Issue #14 open.
+- docs/V20-INSANE-AI-SPEC.md: sidecar architecture, counting runtime
+  (exact math first, model explains), fallback, orchestration API,
+  exe/docker/app packaging, privacy/no-cloud, responsible play,
+  100 AI features honest 0 live / 100 roadmap.
+- README + website #v20-insane + DISCUSSIONS seed. Docs only; no
+  code/registry/version change. Real sats LOCKED node+LND only.
+
 ## Seamless handshake v2 — heavily documented everywhere (2026-12-21)
+- PR #114 merged 9bbdbf4, checks 10/10.
 - HgX order: handshake heavily documented in GitHub, website, build.
 - docs/SEAMLESS-PIPELINE.md: full v2 reference — failures it was
   bought with, architecture/roles, STATUS contract, decision table,

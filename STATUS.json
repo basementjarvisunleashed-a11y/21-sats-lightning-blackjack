@@ -2,10 +2,10 @@
   "schema": "unsloth-status-file/1",
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
-  "state": "idle",
-  "task": "Standing sync acknowledged 2026-12-21: main synced through 7825de2 (PR #130). Nothing new to push: fix/link-contrast-gui branch was stale (pre-#116 base) and the anchor-contrast fix is already on main via merged PR #116. No pass running; awaiting HgX/Jarvis paste.",
+  "state": "ready_for_handover",
+  "task": "VERSIONS 1\u219220 memory + architecture (HgX 2026-12-21): docs/VERSIONS-1-20-MEMORY-ARCHITECTURE.md \u2014 per-version memory table (v1\u2192v20, honest counts, corrections, supersession), platform architecture map (frontend/server/modules/money/handshake/Genesis/v20 spec), evidence + gaps. No code changes.",
   "summary": "Main synced 7825de2. Morning merges confirmed: #105/#106 Dependabot, #110/#112 seamless handshake v2, #114/#118 heavy docs, #116 GUI accessibility, #117 v20 INSANE spec, #121 Qwen training spec, #125/#126/#128 Qwen9B counting engine, #130 GUI publish. v20 = spec only, audit gate first. LND A/B NOT started (operator-only HgX keyboard). No seeds/passwords ever. No mainnet. No secrets. Real sats locked: only dealer Core RPC + LND direct REST locally, exits never gated.",
-  "next": "Idle until HgX/Jarvis paste. Signet LND A/B remains operator-only. Standing rules: sync main first; STATUS working->ready_for_handover/blocked->idle honest UTC; branch+PR only, never direct push main; checkpoint working every 2h during any pass.",
+  "next": "Idle. Next paste after this: find all problems v1\u2192v20. Standing: branch+PR only; no seeds/passwords; no mainnet; real sats LOCKED node+LND only.",
   "blocked_reason": null,
   "files": [
     "STATUS.json"
@@ -18,7 +18,7 @@
     "Faucet not funded (by design)",
     "Issue #14 stays open until live drill proof"
   ],
-  "updated_utc": "2026-12-21T18:30:36Z",
+  "updated_utc": "2026-12-21T18:53:58Z",
   "pass": "gui-accessibility-audit",
   "evidence": {
     "gui_fixes": "gui.html: hint() no longer calls switchTab('hint'); switchTab guards unknown names",
@@ -26,5 +26,9 @@
     "live_smoke": "server.py on 127.0.0.1:2121; 15/15 GUI endpoints 200 except withdraw invalid-invoice 400 (correct) and GET /api/rail 404 (POST-only, correct)",
     "no_mainnet": "play sats only; no keys, no seeds, no funding touched"
   },
-  "pr_url": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/116"
+  "pr_url": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/116",
+  "handover": {
+    "branch": "docs/versions-1-20-memory-2026-12-21",
+    "pr": "pending"
+  }
 }

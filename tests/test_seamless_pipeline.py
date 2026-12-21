@@ -119,3 +119,105 @@ class SeamlessPipelineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MirrorStalePlanTests(unittest.TestCase):
+    """v2: mirror both STATUS, stale-working, auto-handshake plan."""
+
+    def _box(self, root, root_status, copy_status):
+        sub = os.path.join(root, "21-sats-lightning-blackjack-main")
+        os.makedirs(sub)
+        with open(os.path.join(sub, "gui.html"), "wb") as fh:
+            fh.write(b"<html>new</html>\n")
+        if root_status is not None:
+            with open(os.path.join(root, "STATUS.json"), "w") as fh:
+                json.dump(root_status, fh)
+        if copy_status is not None:
+            with open(os.path.join(sub, "STATUS.json"), "w") as fh:
+                json.dump(copy_status, fh)
+
+    def _st(self, state, updated):
+        return {"schema": "unsloth-status-file/1",
+                "project": "21 Sats (frontend)",
+                "model": "Qwen4-35B-A3B-GGUF", "state": state,
+                "task": "audit", "summary": "s", "next": "n",
+                "blocked_reason": "", "files": [],
+                "updated_utc": updated}
+
+    def test_mirror_identical_ok(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 21, 17, 0, tzinfo=timezone.utc)
+        st = self._st("working", "2026-12-21T16:30:00Z")
+        with tempfile.TemporaryDirectory() as box:
+            self._box(box, st, dict(st))
+            m = sp.mirror_status(box, now=now)
+            self.assertTrue(m["identical"])
+            self.assertEqual(m["problems"], [])
+            self.assertFalse(sp.stale_verdict(m)[0])
+
+    def test_mirror_diverged_newest_wins(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 21, 17, 0, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as box:
+            self._box(box, self._st("idle", "2026-12-21T02:05:40Z"),
+                      self._st("working", "2026-12-21T02:24:19Z"))
+            m = sp.mirror_status(box, now=now)
+            self.assertFalse(m["identical"])
+            self.assertEqual(m["newest_source"], "repo-copy")
+            self.assertEqual(m["effective_state"], "working")
+            self.assertTrue(any("diverged" in p for p in m["problems"]))
+
+    def test_stale_working_12h_surfaces(self):
+        # The 2026-12-21 audit: working checkpoint 12.5h old.
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 21, 14, 57, tzinfo=timezone.utc)
+        st = self._st("working", "2026-12-21T02:24:19Z")
+        with tempfile.TemporaryDirectory() as box, \
+                tempfile.TemporaryDirectory() as repo:
+            make_repo(repo)
+            self._box(box, st, dict(st))
+            m = sp.mirror_status(box, now=now)
+            stale, reasons = sp.stale_verdict(m)
+            self.assertTrue(stale)
+            self.assertIn("12.5h", reasons[0])
+            r = sp.build_report(repo, box, now=now)
+            self.assertEqual(r["decision"], "STALE")
+            self.assertTrue(r["stale"])
+
+    def test_idle_never_stale(self):
+        m = {"age_hours": 100.0, "effective_state": "idle"}
+        self.assertFalse(sp.stale_verdict(m)[0])
+
+    def test_future_timestamp_flagged(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 21, 17, 0, tzinfo=timezone.utc)
+        st = self._st("working", "2026-12-22T17:00:00Z")
+        with tempfile.TemporaryDirectory() as box:
+            self._box(box, st, dict(st))
+            m = sp.mirror_status(box, now=now)
+            self.assertTrue(any("future" in p for p in m["problems"]))
+
+    def test_plan_green_pr_only_approval_gate(self):
+        plan = sp.handshake_plan(
+            "WATCH", prs=[{"number": 107, "checks": "green",
+                           "mergeable": True}])
+        self.assertTrue(any("merge" in s for s in plan["steps"]))
+        self.assertEqual(plan["human_gates"],
+                         ["PR #107 merge: github approval card"])
+
+    def test_plan_conflict_reconcile_pending_wait(self):
+        plan = sp.handshake_plan("WATCH", prs=[
+            {"number": 90, "checks": "green", "mergeable": False},
+            {"number": 108, "checks": "pending", "mergeable": True},
+            {"number": 109, "checks": "failing", "mergeable": True}])
+        joined = " ".join(plan["steps"])
+        self.assertIn("reconcile", joined)
+        self.assertIn("wait", joined)
+        self.assertIn("never merge red", joined)
+        self.assertEqual(plan["human_gates"], [])
+
+    def test_plan_blocked_is_human_gate(self):
+        plan = sp.handshake_plan("BLOCKED")
+        self.assertTrue(plan["human_gates"])
+        self.assertIn("seeds/passwords at HgX keyboard",
+                      plan["only_human_gates"])

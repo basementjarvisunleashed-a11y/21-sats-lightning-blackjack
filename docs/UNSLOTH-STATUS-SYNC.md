@@ -208,3 +208,17 @@ HGX Arcade · HGX Engineering · Jarvis ·
 Seamless loop: this protocol is one leg of the laptop → GitHub →
 website → Genesis pipeline in [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md)
 (15-minute poll, one check tool, generated publish checklist).
+
+## Mirror + checkpoint cadence (2026-12-21, seamless v2)
+
+- Qwen writes **both** STATUS files — sandbox root and repo copy
+  `21-sats-lightning-blackjack-main/STATUS.json` — **identical**,
+  every checkpoint. `tools/seamless_pipeline.py mirror` verifies;
+  divergence reports newest-wins and the auto plan re-mirrors.
+- Checkpoint at least every **2 hours** while `working`
+  (honest UTC `updated_utc`); older is STALE and surfaces once.
+  `ready_for_handover` older than 12h is STALE. `idle` never stale.
+- Routine passes need no HgX intervention: poll → plan → merge
+  green → publish everywhere → report. Human gates only: approval
+  card, seeds/passwords, blocked/mainnet/funding. See
+  [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md) v2.

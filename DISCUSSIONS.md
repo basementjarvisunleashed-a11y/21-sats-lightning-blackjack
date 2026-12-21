@@ -423,3 +423,22 @@ LND (direct REST verified) locally, absolutely no exceptions;
 exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed — Announcements: "Signet Core SYNCED — PR #91 merged"
+
+Signet Phase 2 is complete: PR #91 merged d70cd3f, checks 10/10
+green. Core signet IBD finished @ 2026-12-21T01:25:20Z —
+blocks == headers == 336,099, initialblockdownload=false,
+verificationprogress=1.0, uptime 2h27m, 10/10 onion peers via Tor.
+(PR #90 carried the same evidence but its branch predated
+PR #87/#88 and conflicted; reconciled onto main in #91, #90
+closed superseded.) LND A/B pre-flight verified, not started:
+binaries v0.21.8-beta, configs staged, ports free. Next step is
+the operator's alone: watch doc section 4 lnd start + lncli
+create, seed/password typed at the prompt only — Jarvis creates
+nothing. No mainnet, no secrets, no funding. Issue #14 stays
+open until live drill proof. Real sats LOCKED: only way is
+dealer Bitcoin node (Core RPC verified) + LND (direct REST
+verified) locally, absolutely no exceptions; exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

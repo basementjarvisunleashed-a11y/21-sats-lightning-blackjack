@@ -27,8 +27,8 @@ API: `/api/bitcoin17` · `/denomination` · `/supply` · `/scale` · `/verify` �
 - `btc17_013` [live] Block-height named games
 - `btc17_014` [live] Mempool tip in proof
 - `btc17_015` [live] Own mempool explorer link
-- `btc17_016` [live] Tor-only Core peering option
-- `btc17_017` [live] Pruned-node operator path
+- `btc17_016` [roadmap] Tor-only Core peering option
+- `btc17_017` [roadmap] Pruned-node operator path
 - `btc17_018` [live] Full-node verification of deposits
 - `btc17_019` [live] Node health in operator score
 - `btc17_020` [live] One-command node stack routine
@@ -51,9 +51,9 @@ API: `/api/bitcoin17` · `/denomination` · `/supply` · `/scale` · `/verify` �
 - `btc17_031` [live] Seed never asked or recorded
 - `btc17_032` [live] Watch-only xpub BTCPay
 - `btc17_033` [live] Sparrow cold wallet path
-- `btc17_034` [live] Multisig treasury design
+- `btc17_034` [roadmap] Multisig treasury design
 - `btc17_035` [live] Timelock CLTV/CSV calculator
-- `btc17_036` [live] Inheritance timelock design
+- `btc17_036` [roadmap] Inheritance timelock design
 - `btc17_037` [roadmap] PSBT signing flow
 - `btc17_038` [roadmap] Hardware signer support
 - `btc17_039` [live] Cashu mint self-host
@@ -107,7 +107,7 @@ API: `/api/bitcoin17` · `/denomination` · `/supply` · `/scale` · `/verify` �
 - `btc17_075` [live] Fedimint gateway rail
 - `btc17_076` [live] Nostr relay self-host
 - `btc17_077` [live] Strfry relay in stack
-- `btc17_078` [live] Bisq/Sparrow companion docs
+- `btc17_078` [roadmap] Bisq/Sparrow companion docs
 - `btc17_079` [roadmap] DLC settlement
 - `btc17_080` [roadmap] Ark protocol rail
 
@@ -116,7 +116,7 @@ API: `/api/bitcoin17` · `/denomination` · `/supply` · `/scale` · `/verify` �
 - `btc17_081` [live] Stateless spectator rail
 - `btc17_082` [live] Registry federation scaling
 - `btc17_083` [live] Table sharding by operator
-- `btc17_084` [live] Load-test targets published
+- `btc17_084` [roadmap] Load-test targets published
 - `btc17_085` [live] Health/uptime operator score
 - `btc17_086` [live] Quality audit score
 - `btc17_087` [live] Horizontal operator growth

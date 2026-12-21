@@ -135,7 +135,7 @@ def next_actions(decision, website, genesis, secret_hits):
     if secret_hits:
         return ["STOP: secret-looking content found in "
                 f"{len(secret_hits)} file(s); remove + rotate before "
-                "any push (paths in report, content never logged)"]
+                "any push (count in report, content never logged)"]
     if decision == "NO-CHANGE":
         return ["silent: nothing changed vs last synced / main"]
     if decision == "WATCH":
@@ -199,7 +199,10 @@ def build_report(repo_dir, sandbox_dir=None, last_profile=None,
                            "never merges unattended"},
         "website": website,
         "genesis": genesis,
-        "secret_scan": {"checked_files": len(scan_paths), "hits": hits},
+        # Count only: hit paths are tainted by the secret match
+        # and must never reach a log/print sink (CodeQL, PR #98).
+        "secret_scan": {"checked_files": len(scan_paths),
+                        "hit_count": len(hits)},
         "next_actions": next_actions(decision, website, genesis, hits),
         "real_sats": "LOCKED: only way is dealer Bitcoin node (Core RPC "
                      "verified) + LND (direct REST verified) locally; "
@@ -265,7 +268,7 @@ def main(argv=None):
             print(f"  - {a}")
         if not report["website"]["ok"]:
             print("website: " + "; ".join(report["website"]["problems"]))
-    if report["secret_scan"]["hits"] or not report["website"]["ok"]:
+    if report["secret_scan"]["hit_count"] or not report["website"]["ok"]:
         return 2
     return EXIT.get(report["decision"], 2)
 

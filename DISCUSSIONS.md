@@ -507,3 +507,20 @@ Bitcoin node (Core RPC verified) + LND (direct REST verified)
 locally, absolutely no exceptions; exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed post — Announcements: "Seamless handshake v2 — PR #110 merged"
+
+HgX never intervenes in routine passes again. PR #110 (merged
+beb59b9, checks 10/10, 261/261 tests) upgrades
+tools/seamless_pipeline.py: both STATUS files must mirror
+identical (newest wins), a working checkpoint older than 2h is
+STALE and surfaces once (the 12.5h audit stall would have caught
+at 2h), and the auto-handshake plan merges green PRs, reconciles
+conflicts, fixes red, waits on pending — stopping only at the
+approval card, seeds/passwords, or blocked/mainnet/funding.
+Limits honest: approval card is a platform gate, Qwen must still
+checkpoint, Acer must be awake. Real sats LOCKED: only way is
+dealer Bitcoin node (Core RPC verified) + LND (direct REST
+verified) locally, absolutely no exceptions; exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

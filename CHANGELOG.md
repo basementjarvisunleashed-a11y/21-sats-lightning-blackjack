@@ -1,5 +1,18 @@
 # Changelog
 
+## Seamless handshake v2 — PR #110 merged (2026-12-21)
+- HgX order: seamless Jarvis-Unsloth handshake, never intervene
+  except approval cards/seeds. Merged beb59b9, checks 10/10.
+- tools/seamless_pipeline.py v2: STATUS mirror check (sandbox root
+  + repo copy identical, newest wins, future timestamps flagged),
+  stale detection (working >2h / ready >12h = STALE, idle never),
+  auto-handshake plan for green/conflicting/failing/pending PRs.
+- Only human gates: GitHub approval card, seeds/passwords,
+  blocked/mainnet/funding. Tests 261/261 (+8).
+- Limits: tool read-only/plans, poll executes, approval card is a
+  platform gate; cannot checkpoint for Qwen or wake the Acer.
+- Real sats LOCKED node+LND only, exits never gated.
+
 ## Dependabot CI bumps — #105/#106 merged, #107/#108 owner-merge pending (2026-12-21)
 - PR #105 docker/build-push-action 6→7 merged 250854a and
   PR #106 actions/upload-pages-artifact 3→5 merged e338c33;

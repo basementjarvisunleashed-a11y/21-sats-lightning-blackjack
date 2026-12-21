@@ -1,5 +1,18 @@
 # Changelog
 
+## STATUS idle sync — PR #131 merged (2026-12-21)
+- Local Qwen (Unsloth) synced main through 7825de2 (PR #130),
+  read the morning docs (seamless handshake v2, v20 INSANE,
+  Qwen training, Qwen9B counting), and confirmed nothing new
+  to push: stale fix/link-contrast-gui not pushed, contrast
+  fix already on main via #116.
+- STATUS.json -> idle, honest UTC 2026-12-21T18:30:36Z,
+  mirrored identical sandbox root + repo copy.
+- PR #131 merged 66f13e8, checks 10/10 green. No pass
+  running; awaiting HgX/Jarvis paste. LND A/B operator-only,
+  Issue #14 open. Real sats LOCKED node+LND only, exits
+  never gated.
+
 ## Qwen4 9B counting-engine runtime — future plan documented (2026-12-21)
 - HgX direction: later build a smaller Qwen4 ~9B model into the
   platform/game as the card-counting engine's local runtime.

@@ -605,3 +605,18 @@ exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
 
+
+## Seed — Announcements: "STATUS idle sync — PR #131 merged"
+
+Local Qwen is caught up and idle. Main synced through 7825de2
+(PR #130); morning merges acknowledged (#105/#106, #110/#112,
+#114/#118, #116, #117, #121, #125/#126/#128, #130); handshake
+v2 understood (both STATUS.json identical mirror, checkpoint
+working every 2h, branch+PR only). Nothing new to push —
+stale contrast branch not pushed, fix already in via #116.
+PR #131 merged 66f13e8, checks 10/10. Awaiting next paste.
+v20 = spec only, audit gate first. Real sats LOCKED: dealer
+Bitcoin node (Core RPC verified) + LND (direct REST verified)
+locally only, exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

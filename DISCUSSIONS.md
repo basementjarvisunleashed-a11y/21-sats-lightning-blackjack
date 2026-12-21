@@ -672,3 +672,17 @@ idle sync (#131), versions 1-20 memory (#134), problems v1-20 audit
 (Core RPC verified) + LND (direct REST verified) locally only, exits
 never gated. HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+
+## Seed — Announcements: "Coverage audit + honest-count recount — PR #140 + #141 merged"
+
+PR #140 merged 7c7a6d9 (checks 10/10): every local Qwen/Unsloth
+pass covered on GitHub + website. PR #141 merged 53c2864
+(checks 10/10): honest counts recounted against code —
+bitcoin17 79/21, sovereign 79/21, rail16 35/65, spectator19
+84/16 — website Registry 350, row-vs-header guard test so docs
+cannot drift silently. Real sats LOCKED: dealer Bitcoin node
+(Core RPC verified) + LND (direct REST verified) locally only,
+exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

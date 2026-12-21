@@ -1,5 +1,25 @@
 # Changelog
 
+## Signet Phase 2 watch — PR #87 merged (2026-12-20)
+- PR #87 merged cb4892e, checks 10/10 green: Pass 4 Phase 2 watch
+  fetched read-only from the Acer Unsloth sandbox, SHA-256 verified
+  identical (doc c7cbd9a5, STATUS a8c66bd1; STATUS validates OK,
+  state blocked). docs/SIGNET-PHASE2-WATCH-2026-12-21.md.
+- Verdict NOT synced: Core signet IBD 219,030/336,092 blocks
+  (19.0%) @ 2026-12-21T00:11:11Z, ~3,288 blocks/min measured,
+  ETA ~00:47 UTC +/-10. (PR #84's ~79% was header pre-sync;
+  block download is the gate that matters.)
+- Deviation 2 CLOSED: the 38334 listener is Core's own onion bind
+  port (P2P 38333+1, listenonion=1), same drill bitcoind PID;
+  no orphan process. 10/10 peers onion via Tor SOCKS 9050.
+- LND A/B start + wallet-create commands prepared for the operator
+  only (watch doc section 4); no seeds/passwords created, no
+  mainnet, no secrets, no funding. Issue #14 stays open until
+  IBD=false, blocks==headers, and live drill evidence lands.
+- Real sats unchanged and LOCKED: only way is dealer Bitcoin node
+  (Core RPC verified) + LND (direct REST verified) locally,
+  absolutely no exceptions; exits never gated.
+
 ## Signet drill readiness — PR #84 merged (2026-12-20)
 - PR #84 merged 331f88a, checks 10/10 green: Pass 4 live signet
   drill readiness on the Acer. Tor SOCKS 9050 up; binaries present

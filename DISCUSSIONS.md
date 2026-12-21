@@ -404,3 +404,22 @@ node (Core RPC verified) + LND (direct REST verified) locally,
 absolutely no exceptions; exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed — Announcements: "Signet Phase 2 watch — PR #87 merged"
+
+Pass 4 Phase 2 watch is merged (PR #87, cb4892e, checks 10/10
+green), fetched read-only from the Acer Unsloth sandbox and
+SHA-256 verified identical; STATUS.json validates OK, state
+blocked. Verdict: NOT synced yet — Core signet IBD is at
+219,030/336,092 blocks (19.0%) @ 2026-12-21T00:11:11Z, running
+~3,288 blocks/min Tor-only, ETA ~00:47 UTC +/-10. Deviation 2
+is closed: the 38334 listener is Core's own onion bind port,
+not an orphan. 10/10 peers onion via Tor. LND A/B commands are
+prepared for the operator only; no seeds/passwords created, no
+mainnet, no funding. Issue #14 stays open until IBD=false,
+blocks==headers, and the live drill evidence lands. Real sats
+LOCKED: only way is dealer Bitcoin node (Core RPC verified) +
+LND (direct REST verified) locally, absolutely no exceptions;
+exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

@@ -12,7 +12,7 @@
     "STATUS.json",
     "docs/GUI-ACCESSIBILITY-PASS-2026-12-21.md"
   ],
-  "pr": null,
+  "pr": 116,
   "merge_commit": null,
   "gaps": [
     "LND A/B not started - awaiting HgX keyboard start + lncli create; seeds/passwords operator-typed only",
@@ -28,5 +28,5 @@
     "live_smoke": "server.py on 127.0.0.1:2121; 15/15 GUI endpoints 200 except withdraw invalid-invoice 400 (correct) and GET /api/rail 404 (POST-only, correct)",
     "no_mainnet": "play sats only; no keys, no seeds, no funding touched"
   },
-  "pr_url": null
+  "pr_url": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/116"
 }

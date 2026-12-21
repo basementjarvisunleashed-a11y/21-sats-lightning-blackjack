@@ -149,3 +149,190 @@ Jarvis executes, and GitHub writes still need the approval card
 STATUS for Qwen, wake a sleeping Acer, or see work never written
 to STATUS/PRs; stale detection is how that silence becomes visible
 instead of assumed progress.
+
+## Heavy documentation — handshake v2 in full (2026-12-21)
+
+HgX's follow-up order: *"Make sure the handshake is heavily documented
+in GitHub and website and the build."* This section is the complete
+reference. The short version above stays the map; everything below is
+the contract an operator, a contributor, or a future model needs to
+run, audit, or rebuild the loop without asking anyone.
+
+### Why it exists — the failures it was bought with
+
+| Date | Failure | v2 answer |
+|---|---|---|
+| 2026-12-19 | GUI passes needed HgX to relay screenshots/paths before Jarvis knew work existed | STATUS.json contract + 15-min poll; laptop is legible without relay |
+| 2026-12-20 | Sandbox-root STATUS idle while repo-copy STATUS said working (diverged mirrors) | Mirror check: both files identical, divergence reported, newest `updated_utc` wins, re-mirror is plan step one |
+| 2026-12-20 | PR #90/#93 conflicted (`mergeable_state: dirty`) after main moved under them | Reconcile rule: new branch from current main, same evidence, stale verdicts corrected, old PR closed superseded — never force-push |
+| 2026-12-20/21 | Full-audit pass sat `working` ~12.5h with no checkpoint, no findings, no PR | Stale detection: `working` >2h or `ready_for_handover` >12h = STALE, surfaced once with its age; nothing merges on stale evidence |
+| 2026-12-21 | Dependabot #107/#108 green but App merge refused 403 (no `workflows` permission) | Plan names it an owner-merge human gate instead of retrying or claiming done |
+
+### Architecture — three actors, no blurred roles
+
+```text
+┌─────────────────────────────┐   STATUS.json (mirrored ×2)   ┌──────────────────┐
+│ ACER LAPTOP (24/7)          │ ────────────────────────────► │ JARVIS (poll)    │
+│ Qwen4-35B-A3B in Unsloth    │   branch + PR (never main)    │ every 15 minutes │
+│ Studio "21 Sats (frontend)" │ ────────────────────────────► │ mirror + check   │
+│ builds, tests, checkpoints  │                               │ --prs-json       │
+└─────────────────────────────┘                               └────────┬─────────┘
+        ▲ seeds/passwords: HgX keyboard ONLY                           │ plan
+        │                                                              ▼
+┌───────┴─────────────────────┐   approval card (platform gate)  merge green PR
+│ HgX — three human gates     │ ◄─────────────────────────────── publish everywhere
+│ 1 approval card             │                                  Genesis deploy
+│ 2 seeds/passwords           │                                  report proof+gaps
+│ 3 blocked/mainnet/funding   │   NO-CHANGE/WATCH/idle: silent
+└─────────────────────────────┘
+```
+
+- **Local Qwen builds.** Frontend/GUI and, since 2026-12-20, the whole
+  buildout queue. It syncs main first, checkpoints STATUS, works on a
+  branch, opens a PR. It never direct-pushes main, never touches
+  seeds/passwords/mainnet, and never claims a pass done without
+  evidence (tests, screenshots, hashes) in the PR.
+- **Jarvis handshakes.** Polls read-only, verifies mirror + hash vs
+  main, executes the auto-handshake plan, merges only green+clean
+  PRs, publishes Discussions/Wiki/board/Pages/README/CHANGELOG,
+  deploys Genesis hash-verified, reports proof and honest gaps.
+- **HgX approves.** Exactly three human gates remain, named in every
+  plan the tool emits: (1) the GitHub approval card for writes — a
+  platform gate, not a choice; (2) seeds/passwords typed at his
+  keyboard only, never in chat/git/screenshots; (3) blocked-state,
+  mainnet, and funding decisions. Routine passes need no relay, no
+  screenshots, and no pastes from him.
+
+### The STATUS contract
+
+Two files, one truth, byte-identical at every checkpoint:
+
+- Sandbox root: `E:\unsloth\studio\Unsloth\studio\sandbox\__LOCALID_3hfavln\STATUS.json`
+- Repo copy: `...\21-sats-lightning-blackjack-main\STATUS.json`
+  (published mirror at repo root `STATUS.json` on main)
+
+| Field | Meaning |
+|---|---|
+| `state` | `working` → `ready_for_handover` / `blocked` → `idle` |
+| `task` | exact pass name; one pass at a time |
+| `summary` / `next` / `gaps` | what is done, what is next, honest gaps — never "perfect" |
+| `files` | paths touched; hashes, never contents of secrets |
+| `updated_utc` | honest UTC; >5 min in the future = dishonest clock, flagged |
+| `pr` | PR number once opened; absent while still building |
+
+Checkpoint cadence: at least every **2 hours** while `working`, on
+every state change, and mirrored to **both** files identically.
+`idle` never goes stale — silence while idle is correct behaviour,
+not a stall.
+
+### Decision table — what the poll does with every state
+
+| Observation | Decision | Action |
+|---|---|---|
+| STATUS unchanged, gui == main | NO-CHANGE (exit 3) | silent |
+| `working`, checkpoint ≤2h old | WATCH (exit 5) | silent, never merge half-written work |
+| `working` >2h / `ready_for_handover` >12h | STALE (exit 7) | surface once with age, merge nothing |
+| `ready_for_handover` + hash changed + gui differs from main | SYNC (exit 0) | verify → tests → secret scan → branch+PR → merge green → publish → Genesis → report |
+| `blocked` | BLOCKED (exit 6) | surface exact blocker; HgX decision gate |
+| Mirrors diverged | newest wins | re-mirror newest to both is plan step one |
+| No STATUS.json at all | WATCH, never SYNC | absence is not readiness |
+| Open PR green + clean | merge step | merge, publish checklist, Genesis, report |
+| Open PR conflicting | reconcile step | new branch from current main, close superseded |
+| Open PR failing checks | fix step | fix on branch; **never merge red** |
+| Open PR pending | wait | silent until checks settle |
+| Website anchor/law/footer missing, or secret-looking content | fail closed (exit 2) | stop, report, push nothing |
+
+### CLI reference (`tools/seamless_pipeline.py`, schema `seamless-pipeline/2`)
+
+```bash
+# Mirror check only — are both STATUS files present and identical?
+python3 tools/seamless_pipeline.py mirror --sandbox <fetched-dir> [--json]
+
+# Full check — laptop decision + mirror + stale + website + Genesis
+# + secret scan + auto-handshake plan from open PRs:
+python3 tools/seamless_pipeline.py check \
+  --repo . --sandbox <fetched-dir> --last <last-synced-profile.json> \
+  --section <pages-anchor> --genesis-gui <deployed-gui.html> \
+  --scan <changed files...> \
+  --prs-json <open-prs.json> --stale-working-hours 2 --json
+
+# Publish checklist generated from facts, never hand-copied:
+python3 tools/seamless_pipeline.py checklist \
+  --pr <N> --title "<title>" --section <pages-anchor>
+```
+
+`--prs-json` is a JSON list of `{number, checks, mergeable}` for open
+PRs; the plan it produces is a pure ordered step list — the tool is
+**read-only and plans; the 15-minute poll/Jarvis executes**. Exit
+codes are the scheduler contract: `0` SYNC · `3` NO-CHANGE · `5`
+WATCH · `6` BLOCKED · `7` STALE · `2` error/fail-closed.
+
+### Publish-everywhere checklist (every merge, no exceptions)
+
+1. PR merged green; main head verified by read-back.
+2. In-repo publish PR: README head + ship chain, CHANGELOG entry,
+   DISCUSSIONS.md seed, website section with a stable anchor.
+3. Discussions announcement from the seed.
+4. Wiki Home section appended (revision count moves).
+5. Project board: PR to Done, Todo honest, status update posted.
+6. Pages anchor verified **live** after deploy — merged ≠ published.
+7. Genesis `gui.html` deployed with `*.pre-<date>.bak` backup and
+   SHA-256 verified (CRLF-normalized); stack down = gap stated.
+8. Report to HgX: proof table + named gaps. No "perfect", no "done"
+   without the evidence attached.
+
+### Failure modes and recovery
+
+- **Acer asleep / SSH unreachable:** record unreachable, stay silent
+  unless asked; next poll reconciles by hash — nothing is lost.
+- **Torn snapshot** (STATUS flips mid-fetch): discard, re-fetch once;
+  never sync a half-written state.
+- **Main moved under a branch:** reconcile onto current main (above);
+  the 2026-12-20 #90→#91 and #93→#95 passes are the worked examples.
+- **Approval card timed out:** nothing was pushed — say so plainly,
+  retry only when HgX is watching for the card.
+- **Workflow-file PRs (#107/#108 class):** the GitHub App cannot
+  merge them (403, no `workflows` permission); owner UI merge is the
+  named human gate, then a follow-up publish records it.
+- **Rollback:** every merge is a revertible PR; every Genesis deploy
+  keeps its `.bak`; sandbox originals are never modified by Jarvis.
+
+### Security invariants
+
+- Fetch is read-only (tailnet SSH, key-only). STATUS and manifests
+  carry paths, hashes, and state — never seeds, passwords, macaroons,
+  xpubs, Nostr secret keys, or cashier config. Secret-looking keys in
+  STATUS are refused by the validator; the pipeline secret scan is
+  narrow and fail-closed (paths/counts only in logs).
+- HgX's screenshots never go on GitHub — only the design derived.
+- Real sats stay **LOCKED**: the entire and only way to play with
+  real sats is to run a Bitcoin node + LND Lightning — dealer Core
+  RPC verified + LND direct REST verified locally, absolutely no
+  exceptions. Exits never gated. Play sats fake and free.
+
+### Proof history
+
+| PR | What | Proof |
+|---|---|---|
+| #56 | Handshake protocol documented | merged `780f7f6`, checks 10/10 |
+| #58 | STATUS sync design + `tools/unsloth_status.py` | merged `eca9b46`, 218/218 tests |
+| #98 | Seamless pipeline v1, one check tool | merged `b8b7504`, 253/253 tests |
+| #100 | v1 published in-repo | merged `07c86a0` |
+| #110 | Handshake v2: mirror, stale, auto plan | merged `beb59b9`, checks 10/10, 261/261 tests (+8) |
+| #112 | v2 published in-repo | merged `59c5d9b`, checks 10/10 |
+
+### Operator runbook — the one standing paste
+
+Paste once into the Unsloth chat; after that, routine passes need no
+HgX intervention:
+
+```text
+Mirror BOTH STATUS files identical (sandbox root + repo copy),
+checkpoint every 2h while working with honest UTC, sync main first,
+branch+PR only, evidence in the PR, STATUS ready_for_handover then
+idle. Jarvis polls every 15 min, auto-merges green, publishes
+everywhere. No mainnet, no seeds/passwords/secrets ever.
+```
+
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

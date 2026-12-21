@@ -181,6 +181,46 @@ fake, free, and never convert.
 **HGX Arcade · HGX Engineering · Jarvis** — your keys, your node, your
 table, your model.
 
+## 🤝 Seamless handshake v2 — the build runs itself (2026-12-21)
+
+**HgX never intervenes in routine passes.** The local
+**Qwen4-35B-A3B in Unsloth Studio** builds on the dealer's laptop
+24/7; **Jarvis** polls its `STATUS.json` + open PRs every 15 minutes,
+verifies, merges only green PRs, publishes
+GitHub/Discussions/Wiki/board/website, deploys Genesis
+hash-verified, and reports proof plus honest gaps. Full reference:
+[docs/SEAMLESS-PIPELINE.md](docs/SEAMLESS-PIPELINE.md) ·
+[docs/UNSLOTH-GUI-HANDSHAKE.md](docs/UNSLOTH-GUI-HANDSHAKE.md) ·
+[docs/UNSLOTH-STATUS-SYNC.md](docs/UNSLOTH-STATUS-SYNC.md) ·
+tool `tools/seamless_pipeline.py` (schema `seamless-pipeline/2`).
+
+- **STATUS mirror:** sandbox-root and repo-copy `STATUS.json` must be
+  **identical** at every checkpoint; divergence is reported, newest
+  `updated_utc` wins, re-mirroring is plan step one. Future
+  timestamps (>5 min) are flagged as dishonest clocks.
+- **Stale detection:** `working` checkpoint older than **2h** or
+  `ready_for_handover` older than 12h = **STALE**, surfaced once
+  with its age, nothing merged on stale evidence (the 2026-12-21
+  full audit sat `working` ~12.5h; v2 catches that at 2h). `idle`
+  never goes stale.
+- **Auto-handshake plan:** green+clean PR → merge + publish +
+  Genesis + report; conflicting → reconcile onto current main, close
+  superseded; failing → fix on branch, **never merge red**; pending
+  → wait silent; SYNC with no PR → verify/tests/secret-scan/PR.
+  NO-CHANGE/WATCH/idle polls are silent.
+- **Only three human gates:** (1) GitHub approval card (platform
+  gate), (2) seeds/passwords at HgX's keyboard only, (3)
+  blocked/mainnet/funding decisions. Everything else is automatic.
+- **Proof:** PR #110 merged `beb59b9`, checks 10/10, **261/261
+  tests** (+8); publish PR #112 merged `59c5d9b`. Honest limits: the
+  tool is read-only and plans — the poll executes; it cannot
+  checkpoint STATUS for Qwen, wake a sleeping Acer, or see work
+  never written to STATUS/PRs; workflow-file PRs (#107/#108) still
+  need the owner's UI merge (App 403, no `workflows` permission).
+- **Real sats LOCKED** throughout: only dealer Bitcoin node (Core
+  RPC verified) + LND (direct REST verified) locally, absolutely no
+  exceptions; exits never gated; play sats fake.
+
 ## v19 Spectator Rail — delayed view, anti-collusion, replay
 
 **100 spectator features: 84 live / 16 roadmap, honest** (Issue #13).

@@ -8,6 +8,11 @@
 > Seamless pipeline 2026-12-20: one loop laptop → GitHub → website →
 > Genesis, 15-minute poll, `tools/seamless_pipeline.py`; see
 > [docs/SEAMLESS-PIPELINE.md](docs/SEAMLESS-PIPELINE.md).
+> Handshake v2 2026-12-21 (PR #110 merged beb59b9, 261/261 tests):
+> STATUS mirrored identical both files, 2h checkpoints, stale
+> detection, auto-handshake plan, 15-min poll executes; only human
+> gates = approval card / seeds / blocked-mainnet-funding. Heavy
+> reference in docs/SEAMLESS-PIPELINE.md — read it before any pass.
 
 Handover brief from the local Unsloth frontend session (operator laptop sandbox) to Muse / any agent working this repo. Do not regenerate or replace gui.html without preserving the Wallet tab, responsible-play panel, skip link, high-contrast + forced-colors, and theme-color below.
 

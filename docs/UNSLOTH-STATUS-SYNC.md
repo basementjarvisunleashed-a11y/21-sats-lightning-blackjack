@@ -222,3 +222,31 @@ website → Genesis pipeline in [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md)
   green → publish everywhere → report. Human gates only: approval
   card, seeds/passwords, blocked/mainnet/funding. See
   [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md) v2.
+
+## Status contract — heavy reference (2026-12-21, handshake v2)
+
+The mirror + cadence rules above are enforced by
+`tools/seamless_pipeline.py` (`mirror` subcommand and inside every
+`check`). The complete contract:
+
+| Rule | Detail |
+|---|---|
+| Two files, one truth | Sandbox-root + repo-copy `STATUS.json` byte-identical; repo-root `STATUS.json` on main is the published mirror |
+| States | `working` → `ready_for_handover` / `blocked` → `idle`; no other states, no skipped checkpoints |
+| Cadence | Every state change + at least every 2h while `working`; honest UTC `updated_utc` |
+| Divergence | Reported with both timestamps; newest wins; re-mirror is plan step one |
+| Dishonest clock | `updated_utc` >5 min in the future is flagged, never trusted |
+| Stale | `working` >2h or `ready_for_handover` >12h = STALE (exit 7), surfaced once; `idle` never stale |
+| Absence | No STATUS.json = WATCH, never SYNC; absence is not readiness |
+| Secrets | Secret-looking keys refused by the validator; paths/hashes/state only |
+| Decisions | NO-CHANGE silent · WATCH silent · SYNC handshake · BLOCKED surface · STALE surface once |
+
+Worked failures this contract now catches mechanically: root-idle /
+repo-working mirror divergence (2026-12-20), and the ~12.5h
+`working` full-audit stall with no checkpoint (2026-12-21) — caught
+at 2h under v2 instead of by HgX asking "what's next".
+
+Full reference: [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md).
+
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

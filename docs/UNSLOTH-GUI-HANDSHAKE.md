@@ -266,3 +266,37 @@ HGX Arcade · HGX Engineering · Jarvis ·
 Seamless loop: this protocol is one leg of the laptop → GitHub →
 website → Genesis pipeline in [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md)
 (15-minute poll, one check tool, generated publish checklist).
+
+## Handshake v2 — no-intervention addendum (2026-12-21)
+
+PR #110 (merged `beb59b9`, checks 10/10, 261/261 tests) upgraded this
+protocol from "Jarvis fetches when told" to a self-running loop.
+HgX's order: *"build a seamless handshake between you and unsloth so
+i never have to intervene"* — except approval cards and seeds.
+
+What changed for every pass under this protocol:
+
+- **Trigger is automatic.** The 15-minute poll (HgX-authorized
+  2026-12-20, upgraded to v2 logic 2026-12-21) reads both STATUS
+  files + open PRs and executes the `handshake_plan()` from
+  `tools/seamless_pipeline.py check --prs-json`. Screenshots/pastes
+  from HgX still work; they are no longer required.
+- **Mirror duty.** Qwen writes sandbox-root and repo-copy
+  `STATUS.json` **identical** at every checkpoint (≤2h while
+  `working`, honest UTC). Divergence → newest wins, re-mirror first.
+- **Stale is a verdict, not a vibe.** `working` >2h or
+  `ready_for_handover` >12h = STALE, surfaced once; the pass is
+  resumed or re-scoped, never merged on stale evidence.
+- **Plan outcomes are fixed:** green+clean → merge/publish/Genesis/
+  report; conflicting → reconcile onto current main + close
+  superseded; failing → fix, never merge red; pending → silent wait.
+- **Human gates, exhaustively:** approval card, seeds/passwords at
+  HgX's keyboard, blocked/mainnet/funding. If a step needs anything
+  else from HgX, the protocol — not HgX — is what gets fixed.
+
+Full reference, decision table, CLI, failure modes, and proof
+history: [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md) "Heavy
+documentation — handshake v2 in full".
+
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

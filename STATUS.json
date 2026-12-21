@@ -2,23 +2,18 @@
   "schema": "unsloth-status-file/1",
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
-  "state": "ready_for_handover",
-  "task": "PASS 4 SIGNET HANDOVER PREP - Core synced, HgX keyboard commands staged in evidence doc sec 8",
-  "summary": "Core signet SYNCED (336,099/336,099, IBD=false, 10/10 onion peers @ 01:25:20Z). HgX keyboard step prepared verbatim in docs/SIGNET-PHASE2-WATCH-2026-12-21.md sec 8: LND A/B start commands, lncli create (seed/password operator-typed at prompt only), getinfo chain=signet + synced_to_chain checks, tb1 deposit prefix + lnbtbc invoice prefix gates, faucet plan sec 8.4/9 (alt.signetfaucet.com / bublina / bitcoinsignetfaucet.com, target >=300k sats to node A, record txid+amount on Issue #14, never substitute mainnet/testnet3/Mutinynet). Jarvis started no LND, created no seed/password, made no faucet request, no mainnet contact. Gate re-verified ~01:35Z: no lnd process, ports 10010/10011/8081/8082/9736/9737/9911 free.",
-  "next": "HgX runs sec 8.1-8.4 at keyboard, posts evidence to Issue #14 (getinfo outputs, tb1/lnbtbc prefixes, faucet txid+amount, walletbalance confirmed). Then Jarvis proceeds to runbook sec 5: channel A->B + payment proof.",
+  "state": "idle",
+  "task": "Standing sync acknowledged 2026-12-21: main synced to b8b7504 (PR #98), signet Core SYNCED 336,099/336,099 IBD=false, LND A/B NOT started (operator-only). No pass running; awaiting HgX/Jarvis paste.",
+  "summary": "Synced main to origin b8b7504. PR #93/#98 handover prep landed (HgX keyboard commands in docs/SIGNET-PHASE2-WATCH-2026-12-21.md sec 8). This is a STATUS.json ack -> idle. LND A/B never started by me; no seeds/passwords; no mainnet; no secrets.",
+  "next": "Idle until HgX/Jarvis paste. Standing rules re-confirmed: sync main first every pass; STATUS working->ready_for_handover/blocked->idle honest UTC; branch+PR only, never direct push main; no seeds/passwords ever (HgX keyboard only); no mainnet; real sats only via dealer Core RPC + LND direct REST locally, exits never gated.",
   "blocked_reason": null,
   "files": [
-    "docs/SIGNET-PHASE2-WATCH-2026-12-21.md",
     "STATUS.json"
   ],
   "pr": 95,
   "merge_commit": "ca448d3d2118815716f04dfcf4bce1226420b5b1",
-  "gaps": [
-    "LND A/B not started - awaiting HgX keyboard start + lncli create (sec 8); seeds/passwords operator-typed only",
-    "Faucet not funded (by design - no funding this pass)",
-    "Issue #14 stays open until live drill proof"
-  ],
-  "updated_utc": "2026-12-21T01:40:00Z",
+  "gaps": [],
+  "updated_utc": "2026-12-21T01:53:10Z",
   "pass": "4-signet-hgx-handover-prep",
   "evidence": {
     "orphan_38334": "RESOLVED - Core own onion bind port (38333+1), not a stray; deviation 2 closed",

@@ -442,3 +442,42 @@ dealer Bitcoin node (Core RPC verified) + LND (direct REST
 verified) locally, absolutely no exceptions; exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed — Announcements: "HgX keyboard handover — PR #95 merged"
+
+The operator step is staged verbatim: PR #95 merged 8cefe75,
+checks 10/10 green. Evidence doc sections 8-9 carry the exact
+HgX keyboard commands — LND A/B start in two PowerShell
+windows, lncli create with seed/password typed by HgX at the
+prompt only (paper labelled "21 Sats SIGNET drill node A/B —
+test coins only"), getinfo chain=signet + synced_to_chain
+checks, tb1 deposit prefix and lnbtbc invoice prefix gates
+(wrong prefix = abort, record on Issue #14), and the faucet
+plan: fund node A only, target >=300,000 signet sats, record
+txid + amount on Issue #14, faucet down = blocker, never
+substitute mainnet/testnet3/Mutinynet. (PR #93 carried the
+same evidence, checks green, but conflicted with #91/#92;
+reconciled in #95, #93 closed superseded.) Gate re-verified:
+Core synced 336,099/336,099 IBD=false, no LND running, ports
+free. Jarvis started nothing and created no seeds/passwords.
+Issue #14 stays open until live drill proof. Real sats
+LOCKED: only way is dealer Bitcoin node (Core RPC verified) +
+LND (direct REST verified) locally, absolutely no exceptions;
+exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed — Announcements: "Seamless pipeline — laptop to GitHub to website to Genesis"
+
+One loop, one check. Local Qwen builds on the laptop 24/7 and
+maintains STATUS.json; Jarvis polls every 15 minutes (silent on
+no-change), verifies hash vs main, merges only green PRs, publishes
+Discussions/Wiki/board/website, deploys Genesis hash-verified, and
+reports proof plus honest gaps. tools/seamless_pipeline.py covers
+laptop, GitHub, website anchor/law/footer, Genesis hash, and secret
+scan in one command, and generates the publish checklist so no
+surface is hand-copied or forgotten. Main moved under a branch?
+Reconcile onto current main, never force-push. Full doc:
+docs/SEAMLESS-PIPELINE.md. Real sats LOCKED: only way is dealer
+Bitcoin node (Core RPC verified) + LND (direct REST verified)
+locally, absolutely no exceptions; exits never gated.

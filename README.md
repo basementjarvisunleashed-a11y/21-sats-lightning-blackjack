@@ -96,7 +96,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 | Feature registry | **350** enumerated features |
 | Tests | **244/244** (betting lockdown) |
 | Code scanning | **CodeQL 0 open / 16 closed** |
-| Main head at this update | `d70cd3f` (PR #91 merged, signet Core SYNCED) |
+| Main head at this update | `8cefe75` (PR #95 merged, HgX keyboard handover) |
 | Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |
 | Real sats | **🔒 LOCKED** — see the law below |
 
@@ -131,7 +131,9 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
   commands ready for operator) · **#88** publish · **#91** signet
   Core SYNCED (336,099/336,099, IBD=false @ 01:25:20Z, LND A/B
   pre-flight verified; reconciles conflicted #90, closed
-  superseded)
+  superseded) · **#92** publish · **#95** HgX keyboard handover
+  (evidence doc sec 8-9 exact LND A/B commands + faucet plan;
+  reconciles conflicted #93, closed superseded)
 
 ### 🔒 The real-sats law (unchanged, absolute)
 
@@ -146,11 +148,12 @@ fake, free, and never convert.
 
 ### Honest gaps (named before anyone has to find them)
 
-- Issue #14 signet drill **Core SYNCED (PR #91), drill not run**:
-  blocks == headers == 336,099, IBD=false @ 2026-12-21T01:25:20Z,
-  10/10 onion peers; LND A/B pre-flight verified, not started —
-  operator keyboard start + lncli create (watch doc section 4)
-  and live drill evidence still gate v20.
+- Issue #14 signet drill **Core SYNCED, handover staged
+  (PR #95), drill not run**: blocks == headers == 336,099,
+  IBD=false @ 2026-12-21T01:25:20Z, 10/10 onion peers; LND A/B
+  pre-flight verified, not started — HgX keyboard start +
+  lncli create + faucet (watch doc sections 8-9) and live
+  drill evidence still gate v20.
 - Genesis `/gui` deployed, but the dealer stack was down at last audit
   (funnel 502) — live `/gui` on Genesis is **not yet verified** until the
   manual Tor → Core → LND unlock → Docker routine runs.
@@ -226,6 +229,7 @@ No blank tabs, no ignored menus — start anywhere:
 - **World lobby (games list first):** https://hgx.tailde0a74.ts.net/
 - **Genesis Table (blackjack):** https://hgx.tailde0a74.ts.net/blackjack
 - **Unsloth GUI handshake:** every local-LLM GUI pass ships via [docs/UNSLOTH-GUI-HANDSHAKE.md](docs/UNSLOTH-GUI-HANDSHAKE.md) — fetch, verify, fix, PR, merge, publish everywhere, Genesis deploy
+- **Seamless pipeline:** laptop → GitHub → website → Genesis in one loop — 15-minute STATUS/PR poll (silent on no-change), one check (`tools/seamless_pipeline.py`) for laptop decision, website anchor/law/footer, Genesis hash, secret scan, and a generated Discussions/Wiki/board/Pages publish checklist ([docs/SEAMLESS-PIPELINE.md](docs/SEAMLESS-PIPELINE.md))
 - **Unsloth 24/7 status sync:** Unsloth runs 24/7 locally; Jarvis fetches its sandbox `STATUS.json` + hash manifest, builds a status profile, and syncs only on ready + changed ([docs/UNSLOTH-STATUS-SYNC.md](docs/UNSLOTH-STATUS-SYNC.md), `tools/unsloth_status.py`). Live since 2026-12-20: sandbox file maintained by the local LLM (idle at last fetch, NO-CHANGE vs main), published mirror at repo-root [`STATUS.json`](STATUS.json) on main (`0f6fa3f`)
 - **Alternative GUI table:** `/gui` (single-file `gui.html` with Wallet tab — faucet/ledger/withdraw, responsible-play panel; same API + HttpOnly-cookie auth; play sats fake, real sats only via dealer Bitcoin node + LND locally — absolutely no exceptions)
 - **Genesis Table over Tor:** http://2fjt3w2qmdkerrmssfd6sicix3gnnaq4vhz7du7sry4j3wz2bj4yitid.onion/blackjack

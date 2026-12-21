@@ -5821,8 +5821,9 @@ def cashu_deposit(c, token, player=GUEST):
 def cashu_withdraw(c, amount, player=GUEST):
     if not (CASHU_MINT_URL or CASHU_MOCK):
         raise ValueError("Cashu rail is disabled (set CASHU_MINT_URL)")
-    if not ALLOW_REAL_SATS:
-        raise ValueError("real-sats table is disabled by the operator (ALLOW_REAL_SATS=0)")
+    # Exits are never gated (require_real_sats docstring): players must
+    # always be able to leave with their sats, even if the operator
+    # disabled new real-sats action with ALLOW_REAL_SATS=0.
     _require_at_rest_key()
     if not isinstance(amount, int) or isinstance(amount, bool) \
             or amount < MIN_BET or amount > MAX_WITHDRAW:

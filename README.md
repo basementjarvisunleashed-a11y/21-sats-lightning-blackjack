@@ -146,7 +146,11 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
   **#108** actions/deploy-pages 4→5 are green/clean but still
   open: the GitHub App merge was refused (403, no `workflows`
   permission for workflow files) — owner merge in the GitHub UI
-  is the remaining step, not claimed done.
+  is the remaining step, not claimed done. · **#110** seamless
+  handshake v2 no-intervention (STATUS mirror both files, stale
+  working >2h detection, auto-handshake plan; only human gates =
+  approval card / seeds / blocked-mainnet-funding; merged beb59b9,
+  checks 10/10, 261/261 tests).
 
 ### 🔒 The real-sats law (unchanged, absolute)
 

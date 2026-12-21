@@ -174,7 +174,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
   handshake v2 no-intervention (STATUS mirror both files, stale
   working >2h detection, auto-handshake plan; only human gates =
   approval card / seeds / blocked-mainnet-funding; merged beb59b9,
-  checks 10/10, 261/261 tests) · **#114** handshake v2 heavily documented everywhere (merged 9bbdbf4, checks 10/10).
+  checks 10/10, 261/261 tests) · **#114** handshake v2 heavily documented everywhere (merged 9bbdbf4, checks 10/10; published #118) · **#115/#119** Qwen4 9B counting-engine roadmap, not live (reconciled) · **#116** GUI strategy-hint sidebar fix + switchTab guard + verification evidence (merged 435a689, checks 10/10).
 
 ### 🔒 The real-sats law (unchanged, absolute)
 

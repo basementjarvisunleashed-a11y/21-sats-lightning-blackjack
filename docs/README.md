@@ -103,3 +103,5 @@ no exceptions; exits never gated.
 
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+- [V20-INSANE-AI-SPEC.md](V20-INSANE-AI-SPEC.md) — v20 insane spec: packaged local Qwen4 9B, model orchestration, 100 AI features 0 live / 100 roadmap (spec only, audit gate first).

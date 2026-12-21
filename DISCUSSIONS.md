@@ -545,3 +545,15 @@ verified) + LND (direct REST verified) locally, absolutely no
 exceptions; exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed — Announcements: "v20 INSANE spec — packaged local Qwen4 9B (not built yet)"
+
+The insane version 20, specified honestly: the entire build packaged
+with a small local Qwen4 9B model — counting-engine voice, coach,
+narrator, operator assistant — running on the dealer's own machine.
+No cloud AI. Exact math stays exact; the model explains numbers the
+engine computed and never touches bets, escrow, settlement, or
+withdrawals. Future models orchestrate in behind one interface.
+100 AI features: 0 live / 100 roadmap. Audit gate first; Issue #14
+open; real sats LOCKED (dealer Bitcoin node + LND locally only,
+exits never gated). Spec: docs/V20-INSANE-AI-SPEC.md

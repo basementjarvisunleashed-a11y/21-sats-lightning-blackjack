@@ -81,7 +81,10 @@ def secret_scan(paths):
                 tail = m.group(0).lower()
                 if any(p in tail for p in PLACEHOLDERS):
                     continue
-                hits.append(f"{path}: {pat.pattern[:40]}")
+                # Path only: never log matched content or pattern
+                # (CodeQL clear-text logging, PR #98).
+                if path not in hits:
+                    hits.append(path)
     return hits
 
 
@@ -130,8 +133,9 @@ def check_genesis(repo_dir, genesis_gui):
 def next_actions(decision, website, genesis, secret_hits):
     """Ordered next steps; the poll/human executes, tool never acts."""
     if secret_hits:
-        return ["STOP: secret-looking content found; remove + rotate "
-                "before any push", *secret_hits]
+        return ["STOP: secret-looking content found in "
+                f"{len(secret_hits)} file(s); remove + rotate before "
+                "any push (paths in report, content never logged)"]
     if decision == "NO-CHANGE":
         return ["silent: nothing changed vs last synced / main"]
     if decision == "WATCH":

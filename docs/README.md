@@ -26,6 +26,7 @@ Start at the [README hub](../README.md), then:
 | [TESTING.md](TESTING.md) | Test report: suites, coverage, fresh-clone verification |
 | [TRANSPARENCY.md](TRANSPARENCY.md) | Open-source, Bitcoin-only, version-access principles |
 | [VERSIONS.md](VERSIONS.md) | Every version v1-v15, commit + zip |
+| [VERSIONS-1-20-MEMORY-ARCHITECTURE.md](VERSIONS-1-20-MEMORY-ARCHITECTURE.md) | Local Qwen memory v1-v20 + platform architecture map (PR #134) |
 | [AUDIT.md](AUDIT.md) | Audit notes |
 | [REAL-SATS-RUNBOOK.md](REAL-SATS-RUNBOOK.md) | Real-sats operator runbook (v18.0.0: only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions) |
 | [FUTURE-PROOF.md](FUTURE-PROOF.md) | Bitcoin tools/utilities survey, honest status per tool |
@@ -48,7 +49,6 @@ HGX Arcade · HGX Engineering · Jarvis ·
 @basementjarvisu · basementjarvisunleashed@gmail.com
 
 - [COUNTING-PREDICTION-V18.md](COUNTING-PREDICTION-V18.md) — v18 counting + prediction engine (exact composition math)
-- [QWEN9B-COUNTING-ENGINE.md](QWEN9B-COUNTING-ENGINE.md) — ROADMAP (not live): smaller Qwen4 ~9B local narration/coaching runtime for the counting engine; exact math stays exact, proof gates before live
 - [COUNTING-BLIND-TEST-V18.1.md](COUNTING-BLIND-TEST-V18.1.md) — v18.1 blind-test re-run: 58,500 holdout predictions, seven systems, heatmap cells, EV/Kelly honest calibration (Issue #12)
 
 ## Frontend, preview, local stack (2026-12-17)

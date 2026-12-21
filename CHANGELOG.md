@@ -1,5 +1,18 @@
 # Changelog
 
+## Versions 1-20 memory + architecture — PR #134 merged (2026-12-21)
+- Local Qwen went back through every version v1 to v20 and built
+  its durable memory + platform architecture map:
+  docs/VERSIONS-1-20-MEMORY-ARCHITECTURE.md (per-version shipped/
+  honest live-roadmap counts/proof/corrections/supersession;
+  frontend/server/modules/money/handshake/Genesis/v20 spec).
+- Honest counts held: v16 rail 35/65 (audit-corrected from 90/10),
+  v15/v17 79/21, v19 spectator 84/16 prerelease, v20 0 live /
+  100 roadmap spec only, audit gate + Issue #14 first.
+- PR #134 merged 348f0b5, checks 10/10 green. Docs only, no code
+  changes. Next paste: find all problems v1 to v20.
+- Real sats LOCKED node+LND only, exits never gated.
+
 ## STATUS idle sync — PR #131 merged (2026-12-21)
 - Local Qwen (Unsloth) synced main through 7825de2 (PR #130),
   read the morning docs (seamless handshake v2, v20 INSANE,

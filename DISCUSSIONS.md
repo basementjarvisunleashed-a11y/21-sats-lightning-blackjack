@@ -620,3 +620,18 @@ Bitcoin node (Core RPC verified) + LND (direct REST verified)
 locally only, exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+
+## Seed — Announcements: "Versions 1-20 memory + architecture — PR #134 merged"
+
+Local Qwen went back through every version from 1 to 20 and built
+its memory: what shipped, honest live/roadmap counts, proof, what
+broke or was corrected, what superseded it — plus one platform
+architecture map (frontend, server, modules, money rails,
+handshake/STATUS, Genesis, v20 spec gates).
+docs/VERSIONS-1-20-MEMORY-ARCHITECTURE.md. PR #134 merged 348f0b5,
+checks 10/10. Docs only. Next: find all problems v1 to v20.
+Real sats LOCKED: dealer Bitcoin node (Core RPC verified) + LND
+(direct REST verified) locally only, exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

@@ -111,3 +111,41 @@ every SYNC so it is routine, not a rescue.
 
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## v2 — no-intervention handshake (2026-12-21)
+
+HgX's order: *"build a seamless handshake between you and unsloth so
+i never have to intervene"* — except approval cards and seeds.
+`tools/seamless_pipeline.py` schema `seamless-pipeline/2` adds:
+
+- **STATUS mirror check** (`mirror` subcommand + in every `check`):
+  sandbox-root `STATUS.json` and repo-copy
+  `21-sats-lightning-blackjack-main/STATUS.json` must both exist and
+  be **identical**. Divergence (root idle / repo working, 2026-12-20)
+  is reported with newest-`updated_utc`-wins as the effective state,
+  and the plan's first auto step is re-mirroring newest to both.
+  Future timestamps (>5 min) are flagged as dishonest clocks.
+- **Stale detection**: `working` checkpoint older than **2h**
+  (`--stale-working-hours`) or `ready_for_handover` older than 12h
+  is **STALE** — surfaced once with its age, nothing merged on stale
+  evidence. The 2026-12-21 full audit sat `working` 12.5h with no
+  checkpoint; v2 catches that at 2h. `idle` never goes stale:
+  silence while idle is correct.
+- **Auto-handshake plan** (`--prs-json` open PRs with
+  checks/mergeable): pure ordered steps the 15-min poll executes —
+  green+clean PR → merge + publish checklist + Genesis + report;
+  conflicting → reconcile onto current main, close superseded;
+  failing → fix on branch, never merge red; pending → wait silent;
+  SYNC with no PR → verify/tests/secret-scan/branch+PR.
+- **Only human gates**, named in every plan: (1) GitHub approval
+  card, (2) seeds/passwords at HgX's keyboard, (3) blocked state /
+  mainnet / funding decisions. Everything else is Qwen builds →
+  Jarvis verifies/merges green/publishes/reports, no HgX relay,
+  no screenshots, no pastes needed for routine passes.
+
+Honest limits: the tool is still read-only — it plans, the poll/
+Jarvis executes, and GitHub writes still need the approval card
+(that is a platform gate, not a choice). It cannot checkpoint
+STATUS for Qwen, wake a sleeping Acer, or see work never written
+to STATUS/PRs; stale detection is how that silence becomes visible
+instead of assumed progress.

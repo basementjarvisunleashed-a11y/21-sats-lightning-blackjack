@@ -31,7 +31,10 @@ Usage:
   seamless_pipeline.py check --repo <repo-dir> [--sandbox <fetched-dir>]
       [--last <last-profile.json>] [--section <pages-anchor>]
       [--genesis-gui <deployed-gui.html>] [--json]
-      exit 0=SYNC ready, 3=NO-CHANGE, 5=WATCH, 6=BLOCKED, 7=STALE,
+      mirror both STATUS files identical + stale-working detection +
+      auto-handshake plan (stops only at approval card / seeds /
+      blocked-mainnet-funding). exit 0=SYNC, 3=NO-CHANGE, 5=WATCH,
+      6=BLOCKED, 7=STALE,
       2=error / failed surface check
   seamless_pipeline.py checklist --pr <N> --title <text>
       --section <pages-anchor> [--summary <text>]
@@ -51,7 +54,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gui_handover_manifest as manifest_mod  # noqa: E402
 import unsloth_status  # noqa: E402
 
-SCHEMA = "seamless-pipeline/1"
+SCHEMA = "seamless-pipeline/2"
+# Checkpoint cadence contract: Qwen updates STATUS at least this often
+# while working; older = STALE (the 2026-12-21 audit sat 12.5h).
+STALE_WORKING_HOURS = 2.0
+STALE_READY_HOURS = 12.0
+REPO_COPY = os.path.join("21-sats-lightning-blackjack-main", "STATUS.json")
+# The ONLY human gates. Everything else is Jarvis/Qwen automatic.
+HUMAN_GATES = ("github approval card", "seeds/passwords at HgX keyboard",
+               "blocked state / mainnet / funding decision")
 EXIT = dict(unsloth_status.EXIT)  # SYNC 0 NO-CHANGE 3 WATCH 5 BLOCKED 6 STALE 7
 ONLY_WAY = "only way real sats run"
 FOOTER = "@basementjarvisu"
@@ -130,6 +141,130 @@ def check_genesis(repo_dir, genesis_gui):
             ["Genesis gui differs from repo gui; redeploy + re-verify"]}
 
 
+def _parse_utc(value):
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (ValueError, AttributeError):
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _load_status(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh), None
+    except (OSError, ValueError) as exc:
+        return None, type(exc).__name__
+
+
+def mirror_status(sandbox_dir, now=None):
+    """Both STATUS files must exist and be identical; newest wins.
+
+    Sandbox root is canonical, repo copy is its mirror. Divergence is
+    the exact failure of 2026-12-20/21 (root idle, repo working), so it
+    is reported, never silently resolved: the newer updated_utc is the
+    effective state and the stale copy must be re-mirrored.
+    """
+    now = now or datetime.now(timezone.utc)
+    root, root_err = _load_status(os.path.join(sandbox_dir, "STATUS.json"))
+    copy, copy_err = _load_status(os.path.join(sandbox_dir, REPO_COPY))
+    problems = []
+    if root is None:
+        problems.append("sandbox-root STATUS.json missing/unreadable")
+    if copy is None:
+        problems.append("repo-copy STATUS.json missing/unreadable")
+    identical = root is not None and root == copy
+    if root is not None and copy is not None and not identical:
+        problems.append("STATUS mirror diverged: root != repo copy; "
+                        "re-mirror newest to both files")
+    def stamp(st):
+        return _parse_utc((st or {}).get("updated_utc"))
+    candidates = [(stamp(root), "sandbox-root", root),
+                  (stamp(copy), "repo-copy", copy)]
+    candidates = [c for c in candidates if c[0] is not None]
+    newest = max(candidates, key=lambda c: c[0]) if candidates else None
+    effective = newest[2] if newest else (root or copy or {})
+    age = ((now - newest[0]).total_seconds() / 3600.0) if newest else None
+    if age is not None and age < -5 / 60:
+        problems.append("STATUS updated_utc is in the future; "
+                        "clock or timestamp is dishonest")
+    return {"checked": True, "identical": identical,
+            "root_state": (root or {}).get("state"),
+            "copy_state": (copy or {}).get("state"),
+            "newest_source": newest[1] if newest else None,
+            "effective_state": effective.get("state"),
+            "effective_task": effective.get("task"),
+            "age_hours": age, "problems": problems,
+            "errors": [e for e in (root_err, copy_err) if e]}
+
+
+def stale_verdict(mirror, stale_working_hours=STALE_WORKING_HOURS,
+                  stale_ready_hours=STALE_READY_HOURS):
+    """STALE when a checkpoint is overdue, whatever the state.
+
+    working > stale_working_hours: Qwen owes a checkpoint (or died).
+    ready_for_handover > stale_ready_hours: evidence may be stale.
+    idle never goes stale: silence while idle is correct.
+    """
+    age, state = mirror.get("age_hours"), mirror.get("effective_state")
+    if age is None or state in (None, "idle"):
+        return False, []
+    limit = {"working": stale_working_hours,
+             "ready_for_handover": stale_ready_hours}.get(state)
+    if limit is not None and age > limit:
+        return True, [f"STATUS {state} checkpoint is {age:.1f}h old "
+                      f"(limit {limit:g}h); Qwen must checkpoint both "
+                      "STATUS files or Jarvis surfaces STALE, never "
+                      "merges on stale evidence"]
+    return False, []
+
+
+def handshake_plan(decision, prs=(), mirror=None):
+    """Automatic next steps; stops ONLY at HUMAN_GATES.
+
+    prs: iterable of {number, checks: green|pending|failing,
+    mergeable: bool|None}. Pure function: the poll executes the plan,
+    this tool never merges anything itself.
+    """
+    steps, human = [], []
+    mirror = mirror or {}
+    if mirror.get("problems"):
+        steps.append("auto: re-mirror newest STATUS to BOTH files "
+                     "(sandbox root + repo copy identical)")
+    for pr in prs:
+        n = pr.get("number")
+        if pr.get("mergeable") is False:
+            steps.append(f"auto: PR #{n} conflicting -> reconcile onto "
+                         "current main, close superseded, never force")
+        elif pr.get("checks") == "green":
+            steps.append(f"auto: PR #{n} green+clean -> merge, then "
+                         "publish checklist (Discussions/Wiki/board/"
+                         "Pages/Genesis), report proof+gaps")
+            human.append(f"PR #{n} merge: github approval card")
+        elif pr.get("checks") == "failing":
+            steps.append(f"auto: PR #{n} checks failing -> fix on "
+                         "branch, re-run, never merge red")
+        else:
+            steps.append(f"auto: PR #{n} checks pending -> wait for "
+                         "next poll, silent")
+    if decision == "SYNC" and not prs:
+        steps.append("auto: ready+changed, no PR yet -> verify diff vs "
+                     "main, tests, secret scan, branch+PR")
+        human.append("new PR merge: github approval card")
+    elif decision == "STALE":
+        steps.append("auto: surface STALE once with age; Qwen "
+                     "checkpoints both STATUS files; no merge")
+    elif decision == "BLOCKED":
+        human.append("blocked state / mainnet / funding decision")
+        steps.append("stop: surface blocker verbatim, work around "
+                     "nothing")
+    elif decision in ("NO-CHANGE", "WATCH") and not prs:
+        steps.append("silent: next 15-minute poll")
+    return {"steps": steps, "human_gates": sorted(set(human)),
+            "only_human_gates": list(HUMAN_GATES)}
+
+
+
 def next_actions(decision, website, genesis, secret_hits):
     """Ordered next steps; the poll/human executes, tool never acts."""
     if secret_hits:
@@ -145,8 +280,9 @@ def next_actions(decision, website, genesis, secret_hits):
         return ["surface blocker to HgX verbatim; do not work around "
                 "seeds/passwords/mainnet gates"]
     if decision == "STALE":
-        return ["re-fetch STATUS.json; verify with HgX before trusting "
-                "a stale ready_for_handover"]
+        return ["surface STALE once with checkpoint age; Qwen "
+                "checkpoints BOTH STATUS files identical; merge "
+                "nothing on stale evidence; no HgX relay needed"]
     # SYNC
     actions = [
         "verify diff vs current main; if main moved, reconcile branch "
@@ -170,7 +306,9 @@ def next_actions(decision, website, genesis, secret_hits):
 
 
 def build_report(repo_dir, sandbox_dir=None, last_profile=None,
-                 section=None, genesis_gui=None, scan_paths=()):
+                 section=None, genesis_gui=None, scan_paths=(),
+                 prs=(), now=None,
+                 stale_working_hours=STALE_WORKING_HOURS):
     website = check_website(repo_dir, section)
     genesis = check_genesis(repo_dir, genesis_gui)
     hits = secret_scan(scan_paths)
@@ -188,7 +326,17 @@ def build_report(repo_dir, sandbox_dir=None, last_profile=None,
                   "manifest_hash": profile["manifest"]["manifest_hash"],
                   "gui_changed_vs_main":
                       profile.get("gui_changed_vs_main")}
+    mirror = (mirror_status(sandbox_dir, now=now) if sandbox_dir
+              else {"checked": False, "identical": None, "problems": []})
+    stale, stale_reasons = stale_verdict(mirror, stale_working_hours)
     decision = "BLOCKED" if hits else laptop["decision"]
+    if stale and decision in ("WATCH", "SYNC", "NO-CHANGE"):
+        # A stale working/ready checkpoint outranks silence: surface
+        # once, merge nothing. (Idle never reaches here.)
+        if mirror.get("effective_state") != "idle":
+            decision = "STALE"
+            laptop = dict(laptop, reasons=list(laptop.get("reasons", []))
+                          + stale_reasons)
     return {
         "schema": SCHEMA,
         "generated_utc": datetime.now(timezone.utc).isoformat(),
@@ -203,6 +351,9 @@ def build_report(repo_dir, sandbox_dir=None, last_profile=None,
         # and must never reach a log/print sink (CodeQL, PR #98).
         "secret_scan": {"checked_files": len(scan_paths),
                         "hit_count": len(hits)},
+        "mirror": mirror,
+        "stale": stale,
+        "handshake_plan": handshake_plan(decision, prs, mirror),
         "next_actions": next_actions(decision, website, genesis, hits),
         "real_sats": "LOCKED: only way is dealer Bitcoin node (Core RPC "
                      "verified) + LND (direct REST verified) locally; "
@@ -243,13 +394,31 @@ def main(argv=None):
     c.add_argument("--section")
     c.add_argument("--genesis-gui")
     c.add_argument("--scan", nargs="*", default=[])
+    c.add_argument("--prs-json", help="JSON list of {number,checks,"
+                   "mergeable} open PRs for the auto-handshake plan")
+    c.add_argument("--stale-working-hours", type=float,
+                   default=STALE_WORKING_HOURS)
     c.add_argument("--json", action="store_true")
     k = sub.add_parser("checklist")
     k.add_argument("--pr", required=True)
     k.add_argument("--title", required=True)
     k.add_argument("--section", required=True)
     k.add_argument("--summary", default="")
+    m = sub.add_parser("mirror")
+    m.add_argument("--sandbox", required=True)
+    m.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+    if args.cmd == "mirror":
+        mirror = mirror_status(args.sandbox)
+        stale, reasons = stale_verdict(mirror)
+        out = dict(mirror, stale=stale, stale_reasons=reasons)
+        print(json.dumps(out, indent=1) if args.json else
+              f"identical={mirror['identical']} "
+              f"state={mirror['effective_state']} "
+              f"age_h={mirror['age_hours']} stale={stale}")
+        for prob in mirror["problems"] + reasons:
+            print(f"  - {prob}")
+        return 7 if stale else (2 if mirror["problems"] else 0)
     if args.cmd == "checklist":
         print(publish_checklist(args.pr, args.title, args.section,
                                 args.summary), end="")
@@ -258,14 +427,23 @@ def main(argv=None):
     if args.last and os.path.isfile(args.last):
         with open(args.last, encoding="utf-8") as fh:
             last = json.load(fh)
+    prs = []
+    if args.prs_json and os.path.isfile(args.prs_json):
+        with open(args.prs_json, encoding="utf-8") as fh:
+            prs = json.load(fh)
     report = build_report(args.repo, args.sandbox, last, args.section,
-                          args.genesis_gui, args.scan)
+                          args.genesis_gui, args.scan, prs=prs,
+                          stale_working_hours=args.stale_working_hours)
     if args.json:
         print(json.dumps(report, indent=1))
     else:
         print(f"decision: {report['decision']}")
         for a in report["next_actions"]:
             print(f"  - {a}")
+        for step in report["handshake_plan"]["steps"]:
+            print(f"  plan: {step}")
+        for gate in report["handshake_plan"]["human_gates"]:
+            print(f"  HUMAN GATE: {gate}")
         if not report["website"]["ok"]:
             print("website: " + "; ".join(report["website"]["problems"]))
     if report["secret_scan"]["hit_count"] or not report["website"]["ok"]:

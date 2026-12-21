@@ -1,5 +1,21 @@
 # Changelog
 
+## Qwen4 9B counting-engine runtime — future plan documented (2026-12-21)
+- HgX direction: later build a smaller Qwen4 ~9B model into the
+  platform/game as the card-counting engine's local runtime.
+- New docs/QWEN9B-COUNTING-ENGINE.md: ROADMAP, not live. No model
+  bundled, downloaded, or called today; no weights in repo.
+- Exact math stays exact (counting18.py); model narrates/coaches
+  over engine payloads only, numeric validator, exact-panel
+  fallback. Local-only, loopback, operator-supplied hash-pinned
+  weights, optional/off by default, no secrets in prompts, no
+  training on player data.
+- Privacy, performance targets to prove on dealer hardware,
+  fallback ladder, six proof gates before anything is called live.
+- README roadmap note, docs index, website #qwen9b-counting-engine,
+  DISCUSSIONS seed. Docs only; no code/registry/version change.
+- Real sats LOCKED node+LND only, exits never gated.
+
 ## v20 Qwen training spec — train on your node + LND + gameplay (2026-12-21)
 - HgX order: v20 must start training — features to train your local
   Qwen when you run a node + Lightning and play for real sats.

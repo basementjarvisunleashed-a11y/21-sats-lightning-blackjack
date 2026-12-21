@@ -48,6 +48,7 @@ HGX Arcade · HGX Engineering · Jarvis ·
 @basementjarvisu · basementjarvisunleashed@gmail.com
 
 - [COUNTING-PREDICTION-V18.md](COUNTING-PREDICTION-V18.md) — v18 counting + prediction engine (exact composition math)
+- [QWEN9B-COUNTING-ENGINE.md](QWEN9B-COUNTING-ENGINE.md) — ROADMAP (not live): smaller Qwen4 ~9B local narration/coaching runtime for the counting engine; exact math stays exact, proof gates before live
 - [COUNTING-BLIND-TEST-V18.1.md](COUNTING-BLIND-TEST-V18.1.md) — v18.1 blind-test re-run: 58,500 holdout predictions, seven systems, heatmap cells, EV/Kelly honest calibration (Issue #12)
 
 ## Frontend, preview, local stack (2026-12-17)

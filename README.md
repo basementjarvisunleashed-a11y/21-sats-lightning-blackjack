@@ -49,6 +49,15 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 · live API `/api/count18/heatmap` · lobby heat map auto-refreshes every
 5 seconds.
 
+> **Roadmap (not live): a smaller Qwen4 ~9B model, built into the
+> platform as the counting engine's local narration/coaching runtime**
+> — on the dealer's own laptop, next to Core + LND, optional and off
+> by default. Exact math stays exact: every percentage is computed by
+> the deterministic engine; the model only explains verified numbers,
+> never generates them. No weights bundled or downloaded. Full plan,
+> architecture, privacy, performance targets, fallback ladder, and
+> proof gates: [docs/QWEN9B-COUNTING-ENGINE.md](docs/QWEN9B-COUNTING-ENGINE.md).
+
 
 ![status](https://img.shields.io/badge/status-v18.0.0%20final-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)

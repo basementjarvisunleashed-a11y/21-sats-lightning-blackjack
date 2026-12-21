@@ -1,42 +1,33 @@
 {
-  "schema": "unsloth-status-file/1",
-  "project": "21 Sats (frontend)",
-  "model": "Qwen4-35B-A3B-GGUF",
-  "state": "ready_for_handover",
-  "task": "PASS 5 FRONTEND POLISH \u2014 COMPLETE. PR #78 merged green by Jarvis (ca448d3). Idle.",
-  "summary": "Pass 5 done and merged. PR #78 (front-polish-2026-12-20, fb16158+1f6d914) merged by Jarvis at ca448d3 after all checks SUCCESS (tests py3.12+py3.15, CodeQL x3, docker smoke x2). Verified locally on synced main ca448d3: full suite 269 passed. bg-8my55pte browser run exit 0: sides-ON escrow preview exact (bet 100 + Any Pair 21 + 21&3 21 = 142), deal ok, side payouts 273/coloured pair, settle net +331, session summary 1W/0L/0P, ledger hash rows, mobile 375px deal enabled 0px overflow, 0 console errors. Keyboard/focus: ArrowRight tablist roving focus + aria-selected verified, aria-keyshortcuts on h/s/d/p, focus-visible gold outline. Dead-button audit: only betting-phase-disabled buttons, no dead controls. Empty states honest (ledger/chat/heatmap/strategy). Contrast: ink 14.14:1, gold 8.16:1 on panel, policy-link 1.5:1 defect fixed with a{color:gold} (merged). PASS 3 GENESIS (honest): stack DOWN \u2014 Docker daemon not running, Tor 9050 dead, onion unreachable; table proved natively on 127.0.0.1:2121 (health ok, hash-chained ledger, wallet ok, real_sats_allowed=false); genesis badge pending Jarvis publish; not faked. PASS 4 SIGNET (honest): preflight done, runbook-exact configs staged; NO live drill \u2014 blockers Tor 9050 down + bitcoind/lnd/lncli binaries missing + signet faucet external; issue #14 stays OPEN, closes only on live drill proof. No mainnet anywhere.",
-  "next": "idle. Jarvis: publish (Discussions/Wiki/board/Pages), deploy Genesis when stack is up. Pass 3 full proof needs stack routine (Tor -> Core -> LND unlock -> Docker). Signet drill needs Tor + node binaries. Nothing else queued for the builder.",
-  "blocked_reason": "",
-  "files": [
-    "gui.html",
-    "docs/PATH-5-FRONTEND-POLISH.md",
-    "docs/assets/pass5-desktop.png",
-    "docs/assets/pass5-desktop-after-deal.png",
-    "docs/assets/pass5-mobile-375.png",
-    "docs/assets/pass5-betting-lockdown-evidence.json"
-  ],
-  "pr": 78,
-  "merge_commit": "ca448d3d2118815716f04dfcf4bce1226420b5b1",
-  "gaps": [
-    "Phase 1 IBD still syncing (~79%)",
-    "ZMQ port deviation needs runbook update or written Issue #14 note",
-    "faucet not funded (by design, no funding this pass)",
-    "Phase 2+ not started"
-  ],
-  "updated_utc": "2026-12-20T23:11:39Z",
-  "pass": "4-live-signet-drill-readiness",
-  "evidence": {
-    "doc": "docs/SIGNET-DRILL-PREFLIGHT-2026-12-20.md \u00a72-LIVE",
-    "tor": "up 9050, drill Core 10 peers via Tor proxy",
-    "binaries": "Core v31.0.0 + lnd v0.21.8-beta at runbook paths",
-    "drill_core": "running (operator-started 22:58:09Z), chain=signet, IBD ~79% headers",
-    "table": "kill_switch locked, real_sats_allowed false, mainnet refused",
-    "lnd": "not started, ports free, configs staged no secrets",
-    "deviations": [
-      "ZMQ 38336/38337 staged vs runbook 38334/38335",
-      "orphan 127.0.0.1:38334 listener from failed 22:58:01Z attempt"
-    ],
-    "issue14": "NOT closed - closes only on live drill proof"
-  },
-  "pr_url": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/78"
+    "schema":  "unsloth-status-file/1",
+    "project":  "21 Sats (frontend)",
+    "model":  "Qwen4-35B-A3B-GGUF",
+    "state":  "blocked",
+    "task":  "PASS 4 LIVE SIGNET PHASE 2 WATCH - Core IBD in progress (19.0% @ 00:11:11Z, ETA ~00:47 UTC); LND A/B commands prepared for operator",
+    "summary":  "Synced main 24e3e03. Core signet drill (PID 5252): chain=signet OK, 10/10 peers onion via Tor proxy 9050, v3 self-announced. IBD NOT done: blocks 219,030/336,092 (19.0%) @ 00:11:11Z, rate ~3,288 blk/min measured over 61s, ETA ~00:47 UTC +/-10min. Orphan 38334 RESOLVED: it is Core own onion-bind port (P2P 38333+1, listenonion=1), owner PID 5252, NOT a stray process - deviation 2 closed. LND A/B start + wallet-create commands prepared verbatim for HgX (docs/SIGNET-PHASE2-WATCH-2026-12-21.md sec 4); seeds/passwords are operator-typed at lncli prompts only - Jarvis creates nothing. No mainnet, no secrets, no funding.",
+    "next":  "re-watch getblockchaininfo until initialblockdownload=false \u0026\u0026 blocks==headers, then hand operator the Phase 2 LND A/B commands (sec 4); Issue #14 stays open until live drill proof",
+    "blocked_reason":  "Core signet IBD in progress: 219,030/336,092 blocks (19.0%, IBD true) @ 2026-12-21T00:11:11Z; ETA ~00:47 UTC +/-10min; LND Phase 2 must wait for IBD=false per runbook sec 3",
+    "files":  [
+                  "docs/SIGNET-PHASE2-WATCH-2026-12-21.md",
+                  "STATUS.json"
+              ],
+    "pr":  0,
+    "merge_commit":  "ca448d3d2118815716f04dfcf4bce1226420b5b1",
+    "gaps":  [
+                 "Core IBD not finished - blocks 219,030/336,092 @ 00:11:11Z (19.0%)",
+                 "LND A/B not started (gate: IBD=false)",
+                 "Faucet not funded (by design - no funding this pass)",
+                 "Issue #14 stays open until live drill proof"
+             ],
+    "updated_utc":  "2026-12-21T00:19:05Z",
+    "pass":  "4-live-signet-phase2-watch",
+    "evidence":  {
+                     "orphan_38334":  "RESOLVED - Core own onion bind port (38333+1), not a stray; deviation 2 closed",
+                     "lnd":  "A/B start commands prepared (sec 4 of watch doc); operator-only seed creation; nothing started by Jarvis",
+                     "doc":  "docs/SIGNET-PHASE2-WATCH-2026-12-21.md",
+                     "tor":  "up: tor.exe 1616 owns SOCKS 9050; 10/10 peers network=onion",
+                     "core":  "PID 5252, chain=signet, 10/10 onion peers, v3 khytek6fk3y6equjsmcjlxbvn6tv527zrm6vv6tk7wcj6ijj5qpuxfad.onion:38333, ports 38332/38333/38334/38336/38337 all owned by 5252",
+                     "ibd":  "blocks 219,030 / headers 336,092 = 19.0% @ 00:11:11Z; measured 206,640-\u003e209,740 in 61s = ~3,288 blk/min; ETA ~00:47 UTC"
+                 },
+    "pr_url":  "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/78"
 }

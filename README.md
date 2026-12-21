@@ -96,7 +96,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 | Feature registry | **350** enumerated features |
 | Tests | **244/244** (betting lockdown) |
 | Code scanning | **CodeQL 0 open / 16 closed** |
-| Main head at this update | `8cefe75` (PR #95 merged, HgX keyboard handover) |
+| Main head at this update | `b8b7504` (PR #98 merged, seamless pipeline) |
 | Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |
 | Real sats | **🔒 LOCKED** — see the law below |
 
@@ -133,7 +133,9 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
   pre-flight verified; reconciles conflicted #90, closed
   superseded) · **#92** publish · **#95** HgX keyboard handover
   (evidence doc sec 8-9 exact LND A/B commands + faucet plan;
-  reconciles conflicted #93, closed superseded)
+  reconciles conflicted #93, closed superseded) · **#96/#97** STATUS ack +
+  publish · **#98** seamless pipeline (laptop → GitHub → website →
+  Genesis one loop, one check tool, 253/253 tests)
 
 ### 🔒 The real-sats law (unchanged, absolute)
 

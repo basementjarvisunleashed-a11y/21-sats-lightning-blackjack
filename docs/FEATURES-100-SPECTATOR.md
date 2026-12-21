@@ -6,7 +6,7 @@ anti-collusion redaction, settled hand replay with proof, rail etiquette.
 ## How it works
 
 - `spectator19.py` + `/api/spectator19/*`: features, view, replays,
-  replay, etiquette, audit. Health version 19, registry 340.
+  replay, etiquette, audit. Health version 19, registry 350.
 - Snapshots are whitelist-redacted (hole card forced face-down before
   reveal; no shoe order/seed, balances, tokens, or raw pubkeys; rail
   bets aggregate-only) and released only after the delay — default

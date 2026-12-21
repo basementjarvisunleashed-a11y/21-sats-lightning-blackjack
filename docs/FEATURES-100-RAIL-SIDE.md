@@ -11,7 +11,7 @@
 | rail16_005 | rail-core | Rail pick: dealer busts | live |
 | rail16_006 | rail-core | Rail pick: push round | live |
 | rail16_007 | rail-core | Rail bet caps + responsible limits | live |
-| rail16_008 | rail-core | Rail bet timer countdown | live |
+| rail16_008 | rail-core | Rail bet timer countdown | roadmap |
 | rail16_009 | rail-core | Rail auto-refund unplayed round | live |
 | rail16_010 | rail-core | Rail bet history per watcher | live |
 | rail16_011 | side-bets | Perfect Pairs published odds | live |
@@ -24,66 +24,66 @@
 | rail16_018 | side-bets | Side bet combo builder | live |
 | rail16_019 | side-bets | Side bet max exposure guard | live |
 | rail16_020 | side-bets | Side bet result explainer | live |
-| rail16_021 | rail-variants | Rail streak bet (next 3 rounds) | live |
-| rail16_022 | rail-variants | Rail exact-total prediction | live |
-| rail16_023 | rail-variants | Rail first-card colour prediction | live |
-| rail16_024 | rail-variants | Rail over/under dealer total | live |
-| rail16_025 | rail-variants | Rail insurance-watch bet | live |
-| rail16_026 | rail-variants | Rail split-watch bet | live |
-| rail16_027 | rail-variants | Rail double-down-watch bet | live |
-| rail16_028 | rail-variants | Rail surrender-watch bet | live |
-| rail16_029 | rail-variants | Rail jackpot-watch bet | live |
-| rail16_030 | rail-variants | Rail free prediction (no sats) | live |
+| rail16_021 | rail-variants | Rail streak bet (next 3 rounds) | roadmap |
+| rail16_022 | rail-variants | Rail exact-total prediction | roadmap |
+| rail16_023 | rail-variants | Rail first-card colour prediction | roadmap |
+| rail16_024 | rail-variants | Rail over/under dealer total | roadmap |
+| rail16_025 | rail-variants | Rail insurance-watch bet | roadmap |
+| rail16_026 | rail-variants | Rail split-watch bet | roadmap |
+| rail16_027 | rail-variants | Rail double-down-watch bet | roadmap |
+| rail16_028 | rail-variants | Rail surrender-watch bet | roadmap |
+| rail16_029 | rail-variants | Rail jackpot-watch bet | roadmap |
+| rail16_030 | rail-variants | Rail free prediction (no sats) | roadmap |
 | rail16_031 | leaderboards | Rail leaderboard by net sats | live |
 | rail16_032 | leaderboards | Rail leaderboard by win rate | live |
-| rail16_033 | leaderboards | Side-bet leaderboard by net | live |
-| rail16_034 | leaderboards | Side-bet leaderboard by biggest hit | live |
-| rail16_035 | leaderboards | Weekly rail leaderboard | live |
-| rail16_036 | leaderboards | Weekly side-bet leaderboard | live |
-| rail16_037 | leaderboards | All-time watcher leaderboard | live |
-| rail16_038 | leaderboards | Leaderboard movement arrows | live |
-| rail16_039 | leaderboards | Own rank pinned row | live |
-| rail16_040 | leaderboards | Leaderboard anti-collusion flags | live |
-| rail16_041 | watcher-xp | Watcher XP for rail bets | live |
-| rail16_042 | watcher-xp | Watcher XP for watching rounds | live |
+| rail16_033 | leaderboards | Side-bet leaderboard by net | roadmap |
+| rail16_034 | leaderboards | Side-bet leaderboard by biggest hit | roadmap |
+| rail16_035 | leaderboards | Weekly rail leaderboard | roadmap |
+| rail16_036 | leaderboards | Weekly side-bet leaderboard | roadmap |
+| rail16_037 | leaderboards | All-time watcher leaderboard | roadmap |
+| rail16_038 | leaderboards | Leaderboard movement arrows | roadmap |
+| rail16_039 | leaderboards | Own rank pinned row | roadmap |
+| rail16_040 | leaderboards | Leaderboard anti-collusion flags | roadmap |
+| rail16_041 | watcher-xp | Watcher XP for rail bets | roadmap |
+| rail16_042 | watcher-xp | Watcher XP for watching rounds | roadmap |
 | rail16_043 | watcher-xp | Watcher levels + titles | live |
-| rail16_044 | watcher-xp | Watcher streaks daily | live |
-| rail16_045 | watcher-xp | Watcher win streak fire | live |
-| rail16_046 | watcher-xp | Watcher badges (NIP-58 ready) | live |
-| rail16_047 | watcher-xp | Watcher missions daily | live |
-| rail16_048 | watcher-xp | Watcher missions weekly | live |
-| rail16_049 | watcher-xp | Watcher season pass (earned) | live |
-| rail16_050 | watcher-xp | Watcher profile card | live |
+| rail16_044 | watcher-xp | Watcher streaks daily | roadmap |
+| rail16_045 | watcher-xp | Watcher win streak fire | roadmap |
+| rail16_046 | watcher-xp | Watcher badges (NIP-58 ready) | roadmap |
+| rail16_047 | watcher-xp | Watcher missions daily | roadmap |
+| rail16_048 | watcher-xp | Watcher missions weekly | roadmap |
+| rail16_049 | watcher-xp | Watcher season pass (earned) | roadmap |
+| rail16_050 | watcher-xp | Watcher profile card | roadmap |
 | rail16_051 | watch-parties | Watch party create code | live |
-| rail16_052 | watch-parties | Watch party join by code | live |
-| rail16_053 | watch-parties | Watch party chat | live |
-| rail16_054 | watch-parties | Watch party shared picks | live |
-| rail16_055 | watch-parties | Watch party leaderboard | live |
-| rail16_056 | watch-parties | Watch party host controls | live |
-| rail16_057 | watch-parties | Watch party invite via Nostr DM | live |
-| rail16_058 | watch-parties | Watch party reactions | live |
-| rail16_059 | watch-parties | Watch party recap card | live |
-| rail16_060 | watch-parties | Watch party scheduled start | live |
-| rail16_061 | notifications | Notify: round starting | live |
-| rail16_062 | notifications | Notify: your rail bet settled | live |
-| rail16_063 | notifications | Notify: streak at risk | live |
-| rail16_064 | notifications | Notify: leaderboard overtaken | live |
-| rail16_065 | notifications | Notify: watch party starting | live |
-| rail16_066 | notifications | Notify: jackpot growing | live |
-| rail16_067 | notifications | Notification quiet hours | live |
-| rail16_068 | notifications | Notification per-table mute | live |
+| rail16_052 | watch-parties | Watch party join by code | roadmap |
+| rail16_053 | watch-parties | Watch party chat | roadmap |
+| rail16_054 | watch-parties | Watch party shared picks | roadmap |
+| rail16_055 | watch-parties | Watch party leaderboard | roadmap |
+| rail16_056 | watch-parties | Watch party host controls | roadmap |
+| rail16_057 | watch-parties | Watch party invite via Nostr DM | roadmap |
+| rail16_058 | watch-parties | Watch party reactions | roadmap |
+| rail16_059 | watch-parties | Watch party recap card | roadmap |
+| rail16_060 | watch-parties | Watch party scheduled start | roadmap |
+| rail16_061 | notifications | Notify: round starting | roadmap |
+| rail16_062 | notifications | Notify: your rail bet settled | roadmap |
+| rail16_063 | notifications | Notify: streak at risk | roadmap |
+| rail16_064 | notifications | Notify: leaderboard overtaken | roadmap |
+| rail16_065 | notifications | Notify: watch party starting | roadmap |
+| rail16_066 | notifications | Notify: jackpot growing | roadmap |
+| rail16_067 | notifications | Notification quiet hours | roadmap |
+| rail16_068 | notifications | Notification per-table mute | roadmap |
 | rail16_069 | notifications | Web Push subscription | live |
-| rail16_070 | notifications | Nostr DM notifications | live |
-| rail16_071 | social-proof | Rail picks signed on Nostr | live |
+| rail16_070 | notifications | Nostr DM notifications | roadmap |
+| rail16_071 | social-proof | Rail picks signed on Nostr | roadmap |
 | rail16_072 | social-proof | Rail results proof chain | live |
-| rail16_073 | social-proof | Side-bet proof bundle | live |
-| rail16_074 | social-proof | Watcher flex cards | live |
-| rail16_075 | social-proof | Rail win share to X/Nostr | live |
+| rail16_073 | social-proof | Side-bet proof bundle | roadmap |
+| rail16_074 | social-proof | Watcher flex cards | roadmap |
+| rail16_075 | social-proof | Rail win share to X/Nostr | roadmap |
 | rail16_076 | social-proof | Public rail ledger view | live |
-| rail16_077 | social-proof | Table rail heat map | live |
+| rail16_077 | social-proof | Table rail heat map | roadmap |
 | rail16_078 | social-proof | Crowd sentiment meter | live |
-| rail16_079 | social-proof | Most-backed seat indicator | live |
-| rail16_080 | social-proof | Contrarian badge | live |
+| rail16_079 | social-proof | Most-backed seat indicator | roadmap |
+| rail16_080 | social-proof | Contrarian badge | roadmap |
 | rail16_081 | safety-fair | Rail/side responsible limits | live |
 | rail16_082 | safety-fair | Rail self-exclusion honoured | live |
 | rail16_083 | safety-fair | Rail reality check | live |
@@ -91,8 +91,8 @@
 | rail16_085 | safety-fair | Rail odds locked at placement | live |
 | rail16_086 | safety-fair | Rail settlement audit trail | live |
 | rail16_087 | safety-fair | Side-bet house edge disclosed | live |
-| rail16_088 | safety-fair | Watcher age/geo gate note | live |
-| rail16_089 | safety-fair | Rail dispute proof export | live |
+| rail16_088 | safety-fair | Watcher age/geo gate note | roadmap |
+| rail16_089 | safety-fair | Rail dispute proof export | roadmap |
 | rail16_090 | safety-fair | Fair-play verify button | live |
 | rail16_091 | future | Rail parlay builder | roadmap |
 | rail16_092 | future | Rail live cash-out | roadmap |

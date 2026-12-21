@@ -11,7 +11,7 @@
     "docs/SIGNET-PHASE2-WATCH-2026-12-21.md",
     "STATUS.json"
   ],
-  "pr": 90,
+  "pr": 91,
   "merge_commit": "ca448d3d2118815716f04dfcf4bce1226420b5b1",
   "gaps": [
     "LND A/B not started - awaiting HgX keyboard start + lncli create (sec 4); seeds/passwords operator-typed only",
@@ -28,5 +28,5 @@
     "core": "PID 5252, chain=signet, 10/10 onion peers, v3 khytek6fk3y6equjsmcjlxbvn6tv527zrm6vv6tk7wcj6ijj5qpuxfad.onion:38333, ports 38332/38333/38334/38336/38337 all owned by 5252",
     "ibd": "COMPLETE @ 01:25:20Z: blocks 336,099 = headers 336,099, verificationprogress 1.0, initialblockdownload false; watch 97.68% @01:10:39Z -> 100% @01:25:20Z"
   },
-  "pr_url": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/90"
+  "pr_url": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/91"
 }

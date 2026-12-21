@@ -1,5 +1,28 @@
 # Changelog
 
+## Signet Core SYNCED — PR #91 merged (2026-12-20)
+- PR #91 merged d70cd3f, checks 10/10 green: signet Phase 2
+  completion. Core signet IBD COMPLETE @ 2026-12-21T01:25:20Z —
+  blocks == headers == 336,099, initialblockdownload=false,
+  verificationprogress=1.0, uptime 2h27m, 10/10 onion peers via
+  Tor. Watch log 97.68% @01:10:39Z -> 100% @01:25:20Z in
+  docs/SIGNET-PHASE2-WATCH-2026-12-21.md sections 5-7.
+- PR #90 (same evidence, checks green) could not merge: its branch
+  predated PR #87/#88 touching the same doc/STATUS, mergeable_state
+  dirty, update-branch merge conflict. Evidence reconciled onto
+  main 4c58c1e in PR #91 (stale header verdict/gaps corrected);
+  PR #90 closed superseded with explanation.
+- LND A/B pre-flight verified, NOT started: lnd/lncli v0.21.8-beta,
+  lnd-a/lnd-b configs staged (RPC 10010/10011, REST 8081/8082,
+  P2P 9736/9737, ZMQ 38336/38337, cookie-path ref only), ports
+  free. Operator action: watch doc section 4 start + lncli create,
+  seed/password typed by HgX at the prompt only.
+- STATUS ready_for_handover, validated. No mainnet, no secrets,
+  no funding. Issue #14 stays open until live drill proof.
+- Real sats unchanged and LOCKED: only way is dealer Bitcoin node
+  (Core RPC verified) + LND (direct REST verified) locally,
+  absolutely no exceptions; exits never gated.
+
 ## Signet Phase 2 watch — PR #87 merged (2026-12-20)
 - PR #87 merged cb4892e, checks 10/10 green: Pass 4 Phase 2 watch
   fetched read-only from the Acer Unsloth sandbox, SHA-256 verified

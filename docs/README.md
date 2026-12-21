@@ -89,11 +89,11 @@ HGX Arcade · HGX Engineering · Jarvis ·
 | [PATH-5-FRONTEND-POLISH.md](PATH-5-FRONTEND-POLISH.md) | Pass 5: Deal dead-end fix, Playwright/contrast/keyboard evidence (PR #78) |
 | [GENESIS-PROOF-2026-12-20.md](GENESIS-PROOF-2026-12-20.md) | Pass 3: live Genesis table evidence; onion pending Tor, Docker down |
 | [SIGNET-DRILL-PREFLIGHT-2026-12-20.md](SIGNET-DRILL-PREFLIGHT-2026-12-20.md) | Pass 4 live readiness (PR #84): Tor up, signet Core header pre-sync ~79%, LND staged, deviations recorded; Issue #14 open |
-| [SIGNET-PHASE2-WATCH-2026-12-21.md](SIGNET-PHASE2-WATCH-2026-12-21.md) | Pass 4 Phase 2 watch (PR #87): IBD 19.0% blocks @ 00:11:11Z, ETA ~00:47 UTC, deviation 2 closed, LND A/B commands for operator; STATUS blocked, Issue #14 open |
+| [SIGNET-PHASE2-WATCH-2026-12-21.md](SIGNET-PHASE2-WATCH-2026-12-21.md) | Pass 4 Phase 2 watch + completion (PR #87/#91): Core SYNCED 336,099/336,099 IBD=false @ 01:25:20Z, deviation 2 closed, LND A/B pre-flight verified not started; STATUS ready_for_handover, Issue #14 open |
 | [../STATUS.json](../STATUS.json) | Published mirror of the local model's status file |
 | [../CHANGELOG.md](../CHANGELOG.md) | Epic Dec 20 entry: v19.0.0-beta current, v18.0.0 final, registry 350, CodeQL 0/16 |
 
-Current truth (2026-12-20): main `cb4892e` (PR #87), Issue #14 sole open issue,
+Current truth (2026-12-20): main `d70cd3f` (PR #91, signet Core SYNCED), Issue #14 sole open issue,
 honest counts spectator 84/16 · rail 35/65 · sovereign 79/21 ·
 Bitcoin-only 79/21. Only way real sats run: dealer Bitcoin node
 (Core RPC verified) + LND (direct REST verified) locally — absolutely

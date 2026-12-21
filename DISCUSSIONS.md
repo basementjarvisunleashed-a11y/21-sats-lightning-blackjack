@@ -635,3 +635,18 @@ Real sats LOCKED: dealer Bitcoin node (Core RPC verified) + LND
 (direct REST verified) locally only, exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+
+## Seed — Announcements: "Problems v1-20 audit — PR #137 merged"
+
+Local Qwen audited versions 1 to 20 against the actual code.
+Fixed: cashu withdraw was gated by ALLOW_REAL_SATS — a violation
+of exits-never-gated; gate removed, all 4 withdraw paths clean.
+VERSIONS.md v11 stale row fixed. Reported: honest-count drift
+and website Registry 340, with exact fixes.
+docs/PROBLEMS-V1-20-AUDIT.md. PR #137 merged 19a03e9, checks
+14/14, 286 tests passed.
+Real sats LOCKED: dealer Bitcoin node (Core RPC verified) + LND
+(direct REST verified) locally only, exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

@@ -29,7 +29,7 @@
 | v8 | 2026-12-16 (`2c08511`) | Anyone/invite per game, **dealer Core+LND gate**, in-game fedi founding | — | operator gate born | zip | real-sats gate still off pending proof cycle (still true) | v9+ |
 | v9 | 2026-12-16 (`a2a18a0`) | World lobby, hosted-games registry, Genesis Table worldwide | — | platform | zip | — | v10+ |
 | v10 | 2026-12-16 (`0b17f31`; v10.1 patch) | HGX Arcade platform: lobby-first catalog, feature parity, **100 live features** | 100 | **100 live** | `/api/features` | lobby rebuilt right after (frontend rebuild BETA) | v11+ |
-| v11 | 2026-12-16 | Tier-1 table pack: multi-hand solo, speed/autopilot, tiers/variants, side-bet pack + RTP, stats/history, responsible play, VIP rakeback | 128 | 128 live | table + `/api/stats/history` | **VERSIONS.md row still says "pending push"** — stale row, fix later | v12+ |
+| v11 | 2026-12-16 | Tier-1 table pack: multi-hand solo, speed/autopilot, tiers/variants, side-bet pack + RTP, stats/history, responsible play, VIP rakeback | 128 | 128 live | table + `/api/stats/history` | VERSIONS.md "pending push" row was stale — **fixed in PROBLEMS-V1-20 audit** (16ba6d9 linked) | v12+ |
 | v12 | 2026-12-16 (`1b7899d`) | NOSTR: relay layer + NIP-44, all-signer login, profiles/follows, registry over relays, badges, DM invites, live chat, zaps/nutzaps honest gates | 152 | 152 | `/api/nostr` | zaps/nutzaps never claimed live (honest gates) | v13+ |
 | v13 | 2026-12-16 (`0d32afb`) | iPhone + iPad + website: PWA install coach, one-thumb + iPad split layouts, offline shell, handoff, push/badging/wake lock, website, Capacitor | 172 | **172 live** | PWA + website | — | v14+ |
 | v14 | 2026-12-16 (`dedbaf2`) | 90s arcade × modern app: 100 GUI improvements, neon/CRT/insert-coin/hi-scores/chiptune | 272 | 272 | `/api/features` | style layer, superseded within a day | v14.1 |
@@ -43,7 +43,7 @@
 
 ### Cross-version lessons
 1. **Honest counts, twice corrected.** v16 claimed 90/10 → audit found 35/65; v17 folded the lesson in (79/21 audit-corrected). Rule: roadmap ≠ live, every entry tagged.
-2. **v11 row stale** ("pending push" in VERSIONS.md) — candidate fix, not this pass.
+2. ~~v11 row stale ("pending push" in VERSIONS.md)~~ — **fixed** in PROBLEMS-V1-20 audit (commit `16ba6d9` linked in VERSIONS.md).
 3. **Real-sats gate consistent since v8:** dealer node check + LND; never live end-to-end until a funded signet drill (Issue #14 open).
 4. **GUI churned hard v10→v14.1** (100→272→286), then stabilized; mirror cleanup (Dec 20) made `gui.html` the single source of truth.
 5. **Betting math bug fixed Dec 20** ("side-bet bool bug, exact escrow/RTP") — `tests/test_gui_betting_lockdown.py`.
@@ -103,7 +103,7 @@
 **Evidence:** docs read on main `d4f63ce` (PR #132 merge): `docs/VERSIONS.md`, `CHANGELOG.md` (872 lines, headers enumerated), five FEATURES-100 docs (honest counts quoted), `docs/V20-INSANE-AI-SPEC.md`, `docs/V20-QWEN-TRAINING-SPEC.md`, `docs/V20-OPERATOR-REHEARSAL.md`, server.py health/API facts, repo tree. No code changed.
 
 **Gaps (honest):**
-1. `docs/VERSIONS.md` v11 row still "pending push" — stale, fix in a later pass.
+1. ~~`docs/VERSIONS.md` v11 row still "pending push"~~ — **fixed** in PROBLEMS-V1-20 audit.
 2. No local git tags (`git tag` empty) — releases exist on GitHub only; VERSIONS.md commit links are the source of truth.
 3. v2/v3 exact feature counts unrecorded (pre-registry era) — left blank rather than invented.
 4. Wiki (38 pages) and Discussions (to #129) not enumerated this pass; pointers via VERSIONS.md/CHANGELOG.

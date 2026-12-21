@@ -3,32 +3,24 @@
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
   "state": "ready_for_handover",
-  "task": "VERSIONS 1\u219220 memory + architecture (HgX 2026-12-21): docs/VERSIONS-1-20-MEMORY-ARCHITECTURE.md \u2014 per-version memory table (v1\u2192v20, honest counts, corrections, supersession), platform architecture map (frontend/server/modules/money/handshake/Genesis/v20 spec), evidence + gaps. No code changes.",
-  "summary": "Main synced 7825de2. Morning merges confirmed: #105/#106 Dependabot, #110/#112 seamless handshake v2, #114/#118 heavy docs, #116 GUI accessibility, #117 v20 INSANE spec, #121 Qwen training spec, #125/#126/#128 Qwen9B counting engine, #130 GUI publish. v20 = spec only, audit gate first. LND A/B NOT started (operator-only HgX keyboard). No seeds/passwords ever. No mainnet. No secrets. Real sats locked: only dealer Core RPC + LND direct REST locally, exits never gated.",
-  "next": "Idle. Next paste after this: find all problems v1\u2192v20. Standing: branch+PR only; no seeds/passwords; no mainnet; real sats LOCKED node+LND only.",
+  "task": "FIND ALL PROBLEMS v1-20 (HgX 2026-12-21): COMPLETE.",
+  "summary": "Audit done. Fixed: MED cashu withdraw ALLOW_REAL_SATS exit-gate violation (server.py:5821, exits never gated); LOW VERSIONS.md v11 stale row linked 16ba6d9. Reported: MED honest-count drift (btc17 79/21 header vs 87/18 rows; sovereign ~83/24; rail rows 90/10 vs server 35/65), LOW website Registry 340 vs 350, INFO signet drill operator-only (Issue #14), INFO no local tags. 286 tests passed. Doc: docs/PROBLEMS-V1-20-AUDIT.md.",
+  "next": "Jarvis: review + merge PR #137 (branch audit/problems-v1-20-2026-12-21), then optional docs-only recount PR for honest counts. Then idle.",
   "blocked_reason": null,
   "files": [
     "STATUS.json"
   ],
-  "pr": null,
-  "merge_commit": "7825de2",
-  "gaps": [
-    "fix/link-contrast-gui branch stale (pre-#116 base), not pushed; contrast fix already on main via #116",
-    "LND A/B not started - awaiting HgX keyboard start + lncli create; seeds/passwords operator-typed only",
-    "Faucet not funded (by design)",
-    "Issue #14 stays open until live drill proof"
+  "evidence": [
+    "main b05ea01",
+    "PR #137",
+    "286 tests passed 0 failed"
   ],
-  "updated_utc": "2026-12-21T18:53:58Z",
-  "pass": "gui-accessibility-audit",
-  "evidence": {
-    "gui_fixes": "gui.html: hint() no longer calls switchTab('hint'); switchTab guards unknown names",
-    "tests": "python -m pytest tests -q -> 278 passed (100%)",
-    "live_smoke": "server.py on 127.0.0.1:2121; 15/15 GUI endpoints 200 except withdraw invalid-invoice 400 (correct) and GET /api/rail 404 (POST-only, correct)",
-    "no_mainnet": "play sats only; no keys, no seeds, no funding touched"
-  },
-  "pr_url": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/116",
-  "handover": {
-    "branch": "docs/versions-1-20-memory-2026-12-21",
-    "pr": "pending"
+  "gaps": [],
+  "updated_utc": "2026-12-21T20:18:15Z",
+  "branch": "audit/problems-v1-20-2026-12-21",
+  "pr": 137,
+  "ready_for_handover": {
+    "branch": "audit/problems-v1-20-2026-12-21",
+    "pr": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/137"
   }
 }

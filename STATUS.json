@@ -3,9 +3,9 @@
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
   "state": "ready_for_handover",
-  "task": "PASS 4 LIVE SIGNET PHASE 2 WATCH - Core SYNCED, LND A/B ready for operator",
-  "summary": "Core signet FULLY SYNCED @ 01:25:20Z: blocks=336,099=headers, IBD=false, verificationprogress=1.0, uptime 2h27m. 10/10 onion peers via Tor stable. LND A/B pre-flight verified: binaries v0.21.8-beta present, lnd-a/lnd-b configs staged (RPC 10010/10011, ZMQ 38336/38337, cookie-path ref only), ports 10010/10011/9736/9737 all free, no LND running. Operator action: run docs/SIGNET-PHASE2-WATCH-2026-12-21.md sec 4 — HgX types seed+password at lncli create prompt only. No mainnet, no secrets, no funding.",
-  "next": "HgX runs LND A/B start + lncli create at keyboard (sec 4 of evidence doc); Jarvis idle until then.",
+  "task": "PASS 4 SIGNET HANDOVER PREP - Core synced, HgX keyboard commands staged in evidence doc sec 8",
+  "summary": "Core signet SYNCED (336,099/336,099, IBD=false, 10/10 onion peers @ 01:25:20Z). HgX keyboard step prepared verbatim in docs/SIGNET-PHASE2-WATCH-2026-12-21.md sec 8: LND A/B start commands, lncli create (seed/password operator-typed at prompt only), getinfo chain=signet + synced_to_chain checks, tb1 deposit prefix + lnbtbc invoice prefix gates, faucet plan (alt.signetfaucet.com / bublina / bitcoinsignetfaucet.com, target >=300k sats to node A, record txid+amount on Issue #14, never substitute mainnet/testnet3/Mutinynet). Jarvis started no LND, created no seed/password, made no faucet request, no mainnet contact. Gate re-verified ~01:35Z: no lnd process, ports 10010/10011/8081/8082/9736/9737/9911 free.",
+  "next": "HgX runs sec 8.1-8.4 at keyboard, posts evidence to Issue #14 (getinfo outputs, tb1/lnbtbc prefixes, faucet txid+amount, walletbalance confirmed). Then Jarvis proceeds to runbook sec 5: channel A->B + payment proof.",
   "blocked_reason": null,
   "files": [
     "docs/SIGNET-PHASE2-WATCH-2026-12-21.md",
@@ -19,15 +19,8 @@
     "Faucet not funded (by design - no funding this pass)",
     "Issue #14 stays open until live drill proof"
   ],
-  "updated_utc": "2026-12-21T01:30:00Z",
-  "pass": "4-live-signet-phase2-watch",
-  "evidence": {
-    "orphan_38334": "RESOLVED - Core own onion bind port (38333+1), not a stray; deviation 2 closed",
-    "lnd": "A/B start commands prepared (sec 4 of watch doc); operator-only seed creation; nothing started by Jarvis",
-    "doc": "docs/SIGNET-PHASE2-WATCH-2026-12-21.md",
-    "tor": "up: tor.exe 1616 owns SOCKS 9050; 10/10 peers network=onion",
-    "core": "PID 5252, chain=signet, 10/10 onion peers, v3 khytek6fk3y6equjsmcjlxbvn6tv527zrm6vv6tk7wcj6ijj5qpuxfad.onion:38333, ports 38332/38333/38334/38336/38337 all owned by 5252",
-    "ibd": "blocks 219,030 / headers 336,092 = 19.0% @ 00:11:11Z; measured 206,640->209,740 in 61s = ~3,288 blk/min; ETA ~00:47 UTC"
-  },
+  "updated_utc": "2026-12-21T01:40:00Z",
+  "pass": "4-signet-hgx-handover-prep",
+  "evidence": "docs/SIGNET-PHASE2-WATCH-2026-12-21.md sec 5-9 (IBD-complete log, LND pre-flight, HgX keyboard commands, faucet plan, jarvis guard)",
   "pr_url": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/78"
 }

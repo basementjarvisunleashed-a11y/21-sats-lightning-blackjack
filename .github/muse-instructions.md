@@ -24,6 +24,14 @@ HGX Arcade. Bitcoin-only, provably fair, counting + prediction + heatmap, Nostr,
 > changes via branch + PR + checks; Acer `gh` auth is transport, not
 > a direct-to-main bypass.
 
+> **Seamless pipeline (2026-12-20):** laptop → GitHub → website →
+> Genesis is one loop (`docs/SEAMLESS-PIPELINE.md`). Jarvis polls
+> STATUS + open PRs every 15 minutes (silent on no-change), runs
+> `tools/seamless_pipeline.py check` for every update, merges only
+> green PRs, publishes Discussions/Wiki/board/Pages from the
+> generated checklist, deploys Genesis hash-verified. Main moved
+> under a branch = reconcile onto current main, never force-push.
+
 ## Non-negotiables
 - Fake sats by default; real sats GATED. Never open real-sats paths, never add custody, never handle seeds/nsec/macaroons.
 - Honest status: roadmap is not live. Feature promotion requires code + tests + registry docs + /api/features + Wiki together.

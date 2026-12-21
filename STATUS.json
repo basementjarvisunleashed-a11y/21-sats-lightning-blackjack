@@ -2,24 +2,23 @@
   "schema": "unsloth-status-file/1",
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
-  "state": "ready_for_handover",
-  "task": "PASS 4 SIGNET HANDOVER PREP - Core synced, HgX keyboard commands staged in evidence doc sec 8",
-  "summary": "Core signet SYNCED (336,099/336,099, IBD=false, 10/10 onion peers @ 01:25:20Z). HgX keyboard step prepared verbatim in docs/SIGNET-PHASE2-WATCH-2026-12-21.md sec 8: LND A/B start commands, lncli create (seed/password operator-typed at prompt only), getinfo chain=signet + synced_to_chain checks, tb1 deposit prefix + lnbtbc invoice prefix gates, faucet plan sec 8.4/9 (alt.signetfaucet.com / bublina / bitcoinsignetfaucet.com, target >=300k sats to node A, record txid+amount on Issue #14, never substitute mainnet/testnet3/Mutinynet). Jarvis started no LND, created no seed/password, made no faucet request, no mainnet contact. Gate re-verified ~01:35Z: no lnd process, ports 10010/10011/8081/8082/9736/9737/9911 free.",
-  "next": "HgX runs sec 8.1-8.4 at keyboard, posts evidence to Issue #14 (getinfo outputs, tb1/lnbtbc prefixes, faucet txid+amount, walletbalance confirmed). Then Jarvis proceeds to runbook sec 5: channel A->B + payment proof.",
+  "state": "idle",
+  "task": "Standing sync acknowledged 2026-12-21: main synced through 07c86a0 (PR #100 seamless publish; PR #98 pipeline, PR #95 handover), signet Core SYNCED 336,099/336,099 IBD=false, LND A/B NOT started (operator-only). No pass running; awaiting HgX/Jarvis paste.",
+  "summary": "Reconciles PR #96 STATUS idle ack onto current main (07c86a0), preserving signet handover evidence and gaps. Seamless pipeline landed PR #98, published PR #100. LND A/B never started by local Qwen/Jarvis; no seeds/passwords; no mainnet; no secrets. Real sats locked: only dealer Core RPC + LND direct REST locally, exits never gated.",
+  "next": "Idle until HgX/Jarvis paste. HgX keyboard LND A/B step (evidence doc sec 8) remains operator-only. Standing rules: sync main first; STATUS working->ready_for_handover/blocked->idle honest UTC; branch+PR only, never direct push main; no seeds/passwords ever; no mainnet.",
   "blocked_reason": null,
   "files": [
-    "docs/SIGNET-PHASE2-WATCH-2026-12-21.md",
     "STATUS.json"
   ],
-  "pr": 95,
+  "pr": 96,
   "merge_commit": "ca448d3d2118815716f04dfcf4bce1226420b5b1",
   "gaps": [
     "LND A/B not started - awaiting HgX keyboard start + lncli create (sec 8); seeds/passwords operator-typed only",
     "Faucet not funded (by design - no funding this pass)",
     "Issue #14 stays open until live drill proof"
   ],
-  "updated_utc": "2026-12-21T01:40:00Z",
-  "pass": "4-signet-hgx-handover-prep",
+  "updated_utc": "2026-12-21T02:05:40Z",
+  "pass": "standing-sync-ack-reconciled",
   "evidence": {
     "orphan_38334": "RESOLVED - Core own onion bind port (38333+1), not a stray; deviation 2 closed",
     "lnd": "A/B pre-flight verified, NOT started; exact HgX keyboard commands sec 8 (start, lncli create operator-only, getinfo/tb1/lnbtbc gates), faucet plan sec 8.4",
@@ -28,5 +27,5 @@
     "core": "PID 5252, chain=signet, 10/10 onion peers, v3 khytek6fk3y6equjsmcjlxbvn6tv527zrm6vv6tk7wcj6ijj5qpuxfad.onion:38333, ports 38332/38333/38334/38336/38337 all owned by 5252",
     "ibd": "COMPLETE @ 01:25:20Z: blocks 336,099 = headers 336,099, verificationprogress 1.0, initialblockdownload false; watch 97.68% @01:10:39Z -> 100% @01:25:20Z"
   },
-  "pr_url": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/95"
+  "pr_url": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/96"
 }

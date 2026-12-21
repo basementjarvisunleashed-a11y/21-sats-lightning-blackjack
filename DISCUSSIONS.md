@@ -3,7 +3,7 @@
 Community home for 21 Sats Lightning Blackjack / HGX Arcade.
 Repo: https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack
 
-## Status (verified 2026-12-20 America/Toronto)
+## Status (verified 2026-12-21 America/Toronto)
 
 Discussions are enabled on the repo and the seed posts below are live
 on the Discussions tab (Announcements / Q&A / Ideas / Show and tell).
@@ -649,4 +649,26 @@ docs/PROBLEMS-V1-20-AUDIT.md. PR #137 merged 19a03e9, checks
 Real sats LOCKED: dealer Bitcoin node (Core RPC verified) + LND
 (direct REST verified) locally only, exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com
+## Seed: Honest-count recount — problems audit leftovers fixed (2026-12-21)
+Recounted bitcoin17 79/21, sovereign 79/21, rail16 35/65, spectator19 84/16
+against code; doc rows regenerated (rail was 90/10, bitcoin-only 85/15,
+sovereign duplicated sov17/missing sov19). Website Registry 340 -> 350.
+New row-vs-header guard test. Real sats LOCKED node+LND only, exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed post — Announcements: "Local Qwen / Unsloth coverage audit (2026-12-21)"
+
+Everything the local Qwen4-35B-A3B in Unsloth Studio built is covered
+on GitHub + website: GUI /gui (#49), Wallet tab (#53), handshake
+(#56), STATUS sync (#58/#60), full-house audit (#62), link contrast
+(#69), betting lockdown (#71), mirror cleanup (#73), frontend
+polish + Genesis proof (#78), signet readiness/watch/synced/handover
+(#84/#87/#91/#95), seamless pipeline (#98), idle ack (#101),
+handshake v2 + heavy docs (#110/#114), GUI accessibility (#116),
+idle sync (#131), versions 1-20 memory (#134), problems v1-20 audit
+(#137, cashu exit-gate fixed). Real sats LOCKED: dealer Bitcoin node
+(Core RPC verified) + LND (direct REST verified) locally only, exits
+never gated. HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com

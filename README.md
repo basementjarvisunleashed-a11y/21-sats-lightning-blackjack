@@ -111,16 +111,16 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 > done or deployed until it flips to `ready_for_handover` and passes the
 > hash check — that restraint is the system working as designed.
 
-### Where everything stands (verified 2026-12-20)
+### Where everything stands (verified 2026-12-21)
 
 | Surface | Truth |
 |---|---|
 | Current build | **v19.0.0-beta Spectator Rail** · health version 19 |
 | Latest final | **v18.0.0** — counting + prediction engine |
 | Feature registry | **350** enumerated features |
-| Tests | **244/244** (betting lockdown) |
+| Tests | **286 passed** (problems v1-v20 audit, PR #137) |
 | Code scanning | **CodeQL 0 open / 16 closed** |
-| Main head at this update | `e338c33` (PR #106 merged; Dependabot #105/#106 in, #107/#108 owner-merge pending) |
+| Main head at this update | `5da9570` (PR #138 merged; Dependabot #107/#108 owner-merge pending) |
 | Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |
 | Real sats | **🔒 LOCKED** — see the law below |
 

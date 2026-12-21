@@ -56,6 +56,7 @@ HGX Arcade · HGX Engineering · Jarvis ·
 |---|---|
 | [UNSLOTH-GUI-HANDSHAKE.md](UNSLOTH-GUI-HANDSHAKE.md) | Standing handshake: every Unsloth local-LLM GUI → Jarvis fetch/verify/fix/PR/merge/publish everywhere/Genesis |
 | [UNSLOTH-STATUS-SYNC.md](UNSLOTH-STATUS-SYNC.md) | Unsloth 24/7: STATUS.json contract, Jarvis status profile + decision gates, fetch/update loop |
+| [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md) | Laptop → GitHub → website → Genesis one loop: 15-min poll, one check tool, generated publish checklist, reconcile rule |
 | [FRONTEND-OVERHAUL.md](FRONTEND-OVERHAUL.md) | Frontend fork/fix readiness: surfaces, API contracts, design system, good-first issues, recognition/bounty honesty |
 | [VERSIONS.md](VERSIONS.md) | Local stack / versions / platforms: every version, release assets, verification |
 | [GITHUB-CHECKLIST.md](GITHUB-CHECKLIST.md) | Every GitHub tab/menu accounted for; social preview + og:image verified |
@@ -84,16 +85,17 @@ HGX Arcade · HGX Engineering · Jarvis ·
 |---|---|
 | [UNSLOTH-GUI-HANDSHAKE.md](UNSLOTH-GUI-HANDSHAKE.md) | Local Qwen4-35B-A3B in Unsloth Studio builds the GUI; Jarvis fetch/hash-verify/fix/PR/publish/Genesis handshake |
 | [UNSLOTH-STATUS-SYNC.md](UNSLOTH-STATUS-SYNC.md) | STATUS.json contract (working/ready_for_handover/blocked/idle), decision gates, no unattended merges |
+| [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md) | Laptop → GitHub → website → Genesis one loop: 15-min poll, one check tool, generated publish checklist, reconcile rule |
 | [FULL-HOUSE-AUDIT-2026-12-20.md](FULL-HOUSE-AUDIT-2026-12-20.md) | Local-model full-house audit + PR #62 fixes, 219/219 tests |
 | [ISSUE14-SIGNET-DRILL-RUNBOOK.md](ISSUE14-SIGNET-DRILL-RUNBOOK.md) | Issue #14 exact signet checklist (PR #63/#65); drill not run, real sats LOCKED |
 | [PATH-5-FRONTEND-POLISH.md](PATH-5-FRONTEND-POLISH.md) | Pass 5: Deal dead-end fix, Playwright/contrast/keyboard evidence (PR #78) |
 | [GENESIS-PROOF-2026-12-20.md](GENESIS-PROOF-2026-12-20.md) | Pass 3: live Genesis table evidence; onion pending Tor, Docker down |
 | [SIGNET-DRILL-PREFLIGHT-2026-12-20.md](SIGNET-DRILL-PREFLIGHT-2026-12-20.md) | Pass 4 live readiness (PR #84): Tor up, signet Core header pre-sync ~79%, LND staged, deviations recorded; Issue #14 open |
-| [SIGNET-PHASE2-WATCH-2026-12-21.md](SIGNET-PHASE2-WATCH-2026-12-21.md) | Pass 4 Phase 2 watch + completion (PR #87/#91): Core SYNCED 336,099/336,099 IBD=false @ 01:25:20Z, deviation 2 closed, LND A/B pre-flight verified not started; STATUS ready_for_handover, Issue #14 open |
+| [SIGNET-PHASE2-WATCH-2026-12-21.md](SIGNET-PHASE2-WATCH-2026-12-21.md) | Pass 4 Phase 2 watch + completion + HgX handover (PR #87/#91/#95): Core SYNCED 336,099/336,099 IBD=false @ 01:25:20Z, deviation 2 closed, LND A/B pre-flight verified not started, sec 8-9 exact HgX keyboard commands + faucet plan; STATUS ready_for_handover, Issue #14 open |
 | [../STATUS.json](../STATUS.json) | Published mirror of the local model's status file |
 | [../CHANGELOG.md](../CHANGELOG.md) | Epic Dec 20 entry: v19.0.0-beta current, v18.0.0 final, registry 350, CodeQL 0/16 |
 
-Current truth (2026-12-20): main `d70cd3f` (PR #91, signet Core SYNCED), Issue #14 sole open issue,
+Current truth (2026-12-20): main `8cefe75` (PR #95, HgX keyboard handover), Issue #14 sole open issue,
 honest counts spectator 84/16 · rail 35/65 · sovereign 79/21 ·
 Bitcoin-only 79/21. Only way real sats run: dealer Bitcoin node
 (Core RPC verified) + LND (direct REST verified) locally — absolutely

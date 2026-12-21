@@ -1,5 +1,16 @@
 # Changelog
 
+## STATUS idle ack — PR #101 merged, reconciles #96 (2026-12-20)
+- PR #96 (local Qwen standing-sync STATUS idle ack) was dirty/
+  conflicted vs current main after PR #95/#98/#100 moved
+  STATUS.json. Reconciled onto main 07c86a0 as PR #101, checks
+  10/10, merged 9377463; PR #96 closed superseded, no content lost.
+- STATUS.json -> idle, preserving signet handover evidence/gaps:
+  Core SYNCED 336,099/336,099 IBD=false, LND A/B operator-only
+  not started, Issue #14 open. No seeds/passwords, no mainnet.
+- Real sats LOCKED: only dealer Bitcoin node (Core RPC verified)
+  + LND (direct REST verified) locally, exits never gated.
+
 ## Seamless pipeline — laptop/GitHub/website/Genesis one loop (2026-12-20)
 - HgX order 20:49 ET: make everything more seamless between laptop,
   GitHub, website, and the overall build; Jarvis on top of every

@@ -481,3 +481,14 @@ Reconcile onto current main, never force-push. Full doc:
 docs/SEAMLESS-PIPELINE.md. Real sats LOCKED: only way is dealer
 Bitcoin node (Core RPC verified) + LND (direct REST verified)
 locally, absolutely no exceptions; exits never gated.
+
+## Seed post — Announcements: "STATUS idle ack — PR #101 merged (reconciles #96)"
+
+Local Qwen acknowledged the standing sync and went idle. PR #96
+conflicted with current main after the handover/seamless merges, so
+the identical idle ack was reconciled onto main 07c86a0 as PR #101
+(checks 10/10, merged 9377463) and #96 closed superseded.
+STATUS.json is idle, signet evidence/gaps preserved: Core SYNCED
+336,099/336,099 IBD=false, LND A/B operator-only not started,
+Issue #14 open, real sats LOCKED (dealer Core RPC + LND direct
+REST locally only, exits never gated).

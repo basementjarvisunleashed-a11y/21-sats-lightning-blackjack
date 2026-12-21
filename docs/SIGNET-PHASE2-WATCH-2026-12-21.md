@@ -1,8 +1,10 @@
-# Signet Phase 2 watch — 2026-12-21 00:00–00:11 UTC (live, Acer)
+# Signet Phase 2 watch — 2026-12-21 00:00–01:25 UTC (live, Acer)
 
 Table commit: 24e3e03 (main, post PR #85). Pass: 4-live-signet-phase2-watch.
-Verdict: **NOT synced — Phase 2 prep done, but Core IBD is the blocker.
-STATUS = blocked (with ETA).** No seeds/passwords created by Jarvis
+Verdict (updated 01:25:20Z, §5): **SYNCED — Core signet IBD complete
+(blocks == headers == 336,099, IBD=false); LND A/B ready for operator.
+STATUS = ready_for_handover.** Sections 1–4 record the earlier blocked
+watch that led here. No seeds/passwords created by Jarvis
 (operator task by design). No mainnet. No secrets recorded.
 
 ## 1. Core signet IBD — live RPC evidence
@@ -72,10 +74,37 @@ $Lnd   = 'E:\LND\lnd-windows-amd64-v0.21.8-beta'
 Checks before `create`: getinfo chain=signet; deposit addr prefix tb1;
 invoice prefix lnbtbc/lntbs. Abort §0 applies unchanged.
 
-## 5. STATUS
+## 5. IBD COMPLETE — 01:25:20Z
 
-- state: **blocked** (exact blocker: Core IBD 19.0% @ 00:11:11Z,
-  ETA ~00:47 UTC ±10). Re-watch: `getblockchaininfo` until
-  initialblockdownload=false && blocks==headers, then hand off to
-  §4 commands above.
-- Everything else in Phase 2 prep: done and verified this pass.
+`getblockchaininfo` @ 01:25:20Z: blocks=336,099 headers=336,099,
+verificationprogress=1, initialblockdownload=**false**.
+Chain=signet, uptime 8847s (~2h27m). 10/10 peers onion via Tor.
+
+IBD watch log (this pass):
+| Time UTC | blocks | headers | progress | IBD |
+|---|---|---|---|---|
+| 01:10:39 | 317,688 | 336,098 | 97.68% | true |
+| 01:12:50 | 319,268 | 336,098 | 97.90% | true |
+| 01:16:00 | 323,924 | 336,098 | 98.52% | true |
+| 01:20:10 | 327,147 | 336,098 | 98.95% | true |
+| **01:25:20** | **336,099** | **336,099** | **100%** | **false** |
+
+## 6. LND PRE-FLIGHT — VERIFIED
+
+- Binaries present: lnd.exe v0.21.8-beta, lncli.exe v0.21.8-beta
+  at E:\LND\lnd-windows-amd64-v0.21.8-beta\
+- lnd-a/lnd-b dirs present with lnd.conf staged (alias 21sats-signet-a/b,
+  RPC 10010/10011, REST 8081/8082, P2P 9736/9737, ZMQ 38336/38337,
+  cookie-path ref only, wtclient in A, watchtower in B)
+- Ports 10010/10011/9736/9737 all free (netstat confirmed)
+- No LND process running
+
+## 7. STATUS
+
+- state: **ready_for_handover**
+- Core signet: SYNCED (336,099/336,099, IBD=false)
+- Tor: 10/10 onion peers stable
+- LND A/B: binaries + configs verified, ports free
+- **Operator action required**: run §4 commands — HgX types seed +
+  password at lncli create prompt only. Jarvis creates nothing.
+- No mainnet, no secrets, no funding.

@@ -524,3 +524,24 @@ dealer Bitcoin node (Core RPC verified) + LND (direct REST
 verified) locally, absolutely no exceptions; exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed post — Announcements: "Seamless handshake v2 — heavily documented"
+
+The no-intervention handshake (PR #110, merged beb59b9, 261/261
+tests) is now documented end to end: docs/SEAMLESS-PIPELINE.md
+carries the full reference — the failures it was bought with
+(mirror divergence, conflicted PRs, the 12.5h stale audit),
+architecture and roles (Qwen builds, Jarvis handshakes, HgX
+approves), the STATUS contract (both files identical, 2h
+checkpoints, honest UTC), the decision table (NO-CHANGE/WATCH/
+SYNC/BLOCKED/STALE), CLI reference, publish-everywhere checklist,
+failure modes and recovery, security invariants, and proof
+history. README, both Unsloth docs, muse-instructions,
+MUSE-HANDOVER, docs index, and the website
+#seamless-handshake-v2 section carry the same contract. Only human
+gates: approval card, seeds/passwords, blocked/mainnet/funding.
+Real sats LOCKED: only way is dealer Bitcoin node (Core RPC
+verified) + LND (direct REST verified) locally, absolutely no
+exceptions; exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

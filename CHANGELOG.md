@@ -1,5 +1,19 @@
 # Changelog
 
+## Seamless handshake v2 — heavily documented everywhere (2026-12-21)
+- HgX order: handshake heavily documented in GitHub, website, build.
+- docs/SEAMLESS-PIPELINE.md: full v2 reference — failures it was
+  bought with, architecture/roles, STATUS contract, decision table,
+  CLI reference, publish checklist, failure modes/recovery, security
+  invariants, proof history (#56/#58/#98/#100/#110/#112), operator
+  runbook standing paste.
+- README: dedicated handshake v2 section; UNSLOTH-GUI-HANDSHAKE and
+  UNSLOTH-STATUS-SYNC heavy addenda; docs index rows updated;
+  muse-instructions + MUSE-HANDOVER v2 blocks; website
+  #seamless-handshake-v2 expanded (mirror/stale/plan/gates/limits).
+- Docs only; no code, registry, or version change. Real sats LOCKED
+  node+LND only, exits never gated.
+
 ## Seamless handshake v2 — PR #110 merged (2026-12-21)
 - HgX order: seamless Jarvis-Unsloth handshake, never intervene
   except approval cards/seeds. Merged beb59b9, checks 10/10.

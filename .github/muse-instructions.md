@@ -32,6 +32,15 @@ HGX Arcade. Bitcoin-only, provably fair, counting + prediction + heatmap, Nostr,
 > generated checklist, deploys Genesis hash-verified. Main moved
 > under a branch = reconcile onto current main, never force-push.
 
+> **Seamless handshake v2 (2026-12-21):** no-intervention loop —
+> `tools/seamless_pipeline.py` schema `seamless-pipeline/2`: both
+> STATUS files mirrored identical (newest wins), `working` >2h /
+> `ready_for_handover` >12h = STALE surfaced once, auto-handshake
+> plan (green merge+publish, conflict reconcile, red fix never
+> merge, pending silent). Poll executes the plan; only human gates
+> = approval card, seeds/passwords, blocked/mainnet/funding.
+> Heavy reference: `docs/SEAMLESS-PIPELINE.md`.
+
 ## Non-negotiables
 - Fake sats by default; real sats GATED. Never open real-sats paths, never add custody, never handle seeds/nsec/macaroons.
 - Honest status: roadmap is not live. Feature promotion requires code + tests + registry docs + /api/features + Wiki together.

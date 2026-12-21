@@ -56,7 +56,7 @@ HGX Arcade · HGX Engineering · Jarvis ·
 |---|---|
 | [UNSLOTH-GUI-HANDSHAKE.md](UNSLOTH-GUI-HANDSHAKE.md) | Standing handshake: every Unsloth local-LLM GUI → Jarvis fetch/verify/fix/PR/merge/publish everywhere/Genesis |
 | [UNSLOTH-STATUS-SYNC.md](UNSLOTH-STATUS-SYNC.md) | Unsloth 24/7: STATUS.json contract, Jarvis status profile + decision gates, fetch/update loop |
-| [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md) | Laptop → GitHub → website → Genesis one loop: 15-min poll, one check tool, generated publish checklist, reconcile rule |
+| [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md) | Laptop → GitHub → website → Genesis one loop + handshake v2 heavy reference: STATUS mirror, stale detection, auto plan, decision table, CLI, failure modes, proof history |
 | [FRONTEND-OVERHAUL.md](FRONTEND-OVERHAUL.md) | Frontend fork/fix readiness: surfaces, API contracts, design system, good-first issues, recognition/bounty honesty |
 | [VERSIONS.md](VERSIONS.md) | Local stack / versions / platforms: every version, release assets, verification |
 | [GITHUB-CHECKLIST.md](GITHUB-CHECKLIST.md) | Every GitHub tab/menu accounted for; social preview + og:image verified |
@@ -85,7 +85,7 @@ HGX Arcade · HGX Engineering · Jarvis ·
 |---|---|
 | [UNSLOTH-GUI-HANDSHAKE.md](UNSLOTH-GUI-HANDSHAKE.md) | Local Qwen4-35B-A3B in Unsloth Studio builds the GUI; Jarvis fetch/hash-verify/fix/PR/publish/Genesis handshake |
 | [UNSLOTH-STATUS-SYNC.md](UNSLOTH-STATUS-SYNC.md) | STATUS.json contract (working/ready_for_handover/blocked/idle), decision gates, no unattended merges |
-| [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md) | Laptop → GitHub → website → Genesis one loop: 15-min poll, one check tool, generated publish checklist, reconcile rule |
+| [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md) | Laptop → GitHub → website → Genesis one loop + handshake v2 heavy reference: STATUS mirror, stale detection, auto plan, decision table, CLI, failure modes, proof history |
 | [FULL-HOUSE-AUDIT-2026-12-20.md](FULL-HOUSE-AUDIT-2026-12-20.md) | Local-model full-house audit + PR #62 fixes, 219/219 tests |
 | [ISSUE14-SIGNET-DRILL-RUNBOOK.md](ISSUE14-SIGNET-DRILL-RUNBOOK.md) | Issue #14 exact signet checklist (PR #63/#65); drill not run, real sats LOCKED |
 | [PATH-5-FRONTEND-POLISH.md](PATH-5-FRONTEND-POLISH.md) | Pass 5: Deal dead-end fix, Playwright/contrast/keyboard evidence (PR #78) |

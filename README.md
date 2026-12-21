@@ -96,7 +96,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 | Feature registry | **350** enumerated features |
 | Tests | **244/244** (betting lockdown) |
 | Code scanning | **CodeQL 0 open / 16 closed** |
-| Main head at this update | `331f88a` (PR #84 merged, signet drill readiness) |
+| Main head at this update | `cb4892e` (PR #87 merged, signet Phase 2 watch) |
 | Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |
 | Real sats | **🔒 LOCKED** — see the law below |
 
@@ -125,7 +125,10 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
   preflight, evidence screenshots in docs/assets/ · **#79**
   publish · **#81** STATUS idle — Pass 5 complete · **#82** publish
   · **#84** Pass 4 live signet drill readiness (Tor up, Core signet
-  IBD ~79%, LND staged, deviations recorded)
+  IBD ~79% header pre-sync, LND staged, deviations recorded) ·
+  **#85** publish · **#87** signet Phase 2 watch (IBD 19.0% blocks
+  @ 00:11:11Z, ETA ~00:47 UTC, deviation 2 closed, LND A/B
+  commands ready for operator)
 
 ### 🔒 The real-sats law (unchanged, absolute)
 
@@ -140,9 +143,11 @@ fake, free, and never convert.
 
 ### Honest gaps (named before anyone has to find them)
 
-- Issue #14 signet drill **readiness merged (PR #84), drill not run**:
-  Tor up, signet Core syncing Tor-only (~79% header pre-sync), LND
-  staged; IBD completion + live drill evidence still gate v20.
+- Issue #14 signet drill **Phase 2 watch merged (PR #87), drill not
+  run**: Tor up, signet Core IBD 219,030/336,092 blocks (19.0% @
+  2026-12-21T00:11:11Z, ETA ~00:47 UTC), deviation 2 closed (38334
+  is Core's onion bind), LND A/B commands ready for the operator;
+  IBD completion + live drill evidence still gate v20.
 - Genesis `/gui` deployed, but the dealer stack was down at last audit
   (funnel 502) — live `/gui` on Genesis is **not yet verified** until the
   manual Tor → Core → LND unlock → Docker routine runs.

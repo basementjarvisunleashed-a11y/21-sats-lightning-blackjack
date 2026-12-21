@@ -557,3 +557,21 @@ withdrawals. Future models orchestrate in behind one interface.
 100 AI features: 0 live / 100 roadmap. Audit gate first; Issue #14
 open; real sats LOCKED (dealer Bitcoin node + LND locally only,
 exits never gated). Spec: docs/V20-INSANE-AI-SPEC.md
+
+## Seed — Announcements: "v20 Qwen training — train your model on your node, LND, and real-sats play (spec)"
+
+Your data trains your model, on your machine. v20 adds opt-in,
+local-only training features for the packaged Qwen4 9B: consent
+per category (gameplay / node / Lightning / chat / spectator, all
+off by default, revocable, deletion real), dataset built from your
+own hands, counts, decisions, and node/LND conditions — real-sats
+play the premium signal. NEVER in any dataset: seeds, passwords,
+macaroons, keys; other players are never training data without
+their own opt-in. LoRA adapter must pass an eval/backtest gate
+(holdout shoes, zero invented numbers, calibration, safety) before
+it activates; export carries consent manifest + hashes. Spec only,
+0 live; audit gate + Issue #14 first; real sats LOCKED (dealer
+Bitcoin node + LND locally only, exits never gated).
+Spec: docs/V20-QWEN-TRAINING-SPEC.md
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

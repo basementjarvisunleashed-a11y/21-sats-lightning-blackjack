@@ -1,5 +1,18 @@
 # Changelog
 
+## v20 Qwen training spec — train on your node + LND + gameplay (2026-12-21)
+- HgX order: v20 must start training — features to train your local
+  Qwen when you run a node + Lightning and play for real sats.
+- docs/V20-QWEN-TRAINING-SPEC.md: opt-in per-category consent
+  (off by default, revocable, deletion real), local-only capture/
+  dataset/LoRA fine-tune of packaged Qwen4 9B, NEVER seeds/
+  passwords/macaroons/keys in any dataset (redaction fail-closed),
+  other players never training data without their own opt-in,
+  eval/backtest gate (holdout shoes, zero contradiction tolerance,
+  calibration, safety), data export with consent manifest + hashes,
+  responsible-play guardrails. SPEC ONLY, 0 live / roadmap; audit
+  gate + Issue #14 first. Docs only; real sats LOCKED node+LND only.
+
 ## v20 INSANE spec — packaged Qwen4 9B + 100 AI features (2026-12-21)
 - HgX order: v20 = entire build packaged with small Qwen4 9B local,
   future model orchestration, 100 AI features. SPEC ONLY, not built;

@@ -1,5 +1,29 @@
 # Changelog
 
+## Local Qwen / Unsloth coverage audit (2026-12-21)
+- Audited every local-Qwen pass (GUI #49, Wallet #53, handshake #56,
+  STATUS #58/#60, full-house #62, contrast #69, betting #71, mirror
+  #73, polish/Genesis #78, signet #84/#87/#91/#95, seamless #98,
+  idle ack #101, handshake v2/heavy docs #110/#114, GUI a11y #116,
+  idle sync #131, versions memory #134, problems audit #137)
+  against README ship chain, docs index, DISCUSSIONS seed, website.
+- Website already covered all; fixed stale README status table
+  (2026-12-21, 286 tests, main 5da9570), DISCUSSIONS seed + date,
+  docs index rows, website coverage section.
+- Real sats LOCKED node+LND only, exits never gated.
+
+## Honest-count recount — problems audit leftovers fixed (2026-12-21)
+- Recounted all four 100-feature sets against code: bitcoin17
+  79 live / 21 roadmap, sovereign 79/21, rail16 35/65,
+  spectator19 84/16. Doc rows regenerated to match module
+  FEATURES (rail doc was 90/10, bitcoin-only doc 85/15;
+  sovereign doc duplicated sov17, missing sov19 — fixed).
+- Website current-state Registry 340 -> 350 (historical
+  problems-audit mention kept). Spectator doc registry 350.
+- New tests/test_honest_counts.py: doc rows == module rows ==
+  header for all four sets, website registry guard.
+- Real sats LOCKED node+LND only, exits never gated.
+
 ## Problems v1-20 audit — PR #137 merged (2026-12-21)
 - Local Qwen audited every version v1 to v20 against actual code:
   docs/PROBLEMS-V1-20-AUDIT.md (severity + evidence + exact fix).

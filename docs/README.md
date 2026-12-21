@@ -28,6 +28,9 @@ Start at the [README hub](../README.md), then:
 | [VERSIONS.md](VERSIONS.md) | Every version v1-v15, commit + zip |
 | [VERSIONS-1-20-MEMORY-ARCHITECTURE.md](VERSIONS-1-20-MEMORY-ARCHITECTURE.md) | Local Qwen memory v1-v20 + platform architecture map (PR #134) |
 | [PROBLEMS-V1-20-AUDIT.md](PROBLEMS-V1-20-AUDIT.md) | Problems v1-v20 audit: exit-gate fix + reported drift (PR #137) |
+| [GUI-ACCESSIBILITY-PASS-2026-12-21.md](GUI-ACCESSIBILITY-PASS-2026-12-21.md) | GUI accessibility: strategy-hint sidebar fix + switchTab guard (PR #116) |
+| [FULL-HOUSE-AUDIT-2026-12-20.md](FULL-HOUSE-AUDIT-2026-12-20.md) | Local Qwen full-house audit (PR #62) |
+| [PATH-5-FRONTEND-POLISH.md](PATH-5-FRONTEND-POLISH.md) | Frontend polish + Genesis proof + signet preflight (PR #78) |
 | [AUDIT.md](AUDIT.md) | Audit notes |
 | [REAL-SATS-RUNBOOK.md](REAL-SATS-RUNBOOK.md) | Real-sats operator runbook (v18.0.0: only way real sats run is dealer Bitcoin node (Core RPC verified) + LND (direct REST verified) locally - absolutely no exceptions) |
 | [FUTURE-PROOF.md](FUTURE-PROOF.md) | Bitcoin tools/utilities survey, honest status per tool |

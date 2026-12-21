@@ -20,7 +20,7 @@ jobs:
           mkdir -p _site
           cp -r website/* _site/
           cp play-offline.html _site/play-offline.html
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
       - uses: actions/deploy-pages@v4

@@ -232,6 +232,10 @@ validated. No AI feature gates exits; withdrawals never blocked.
 6. Feature hundreds shipped in labelled tranches, counts updated
    honestly each release; v20 earned, branded, backtested.
 
+Training programme: [V20-QWEN-TRAINING-SPEC.md](V20-QWEN-TRAINING-SPEC.md)
+— opt-in local training from node + LND + gameplay, consent/
+privacy, eval/backtest gate. Spec only, same audit gate.
+
 ## Non-goals
 
 No cloud AI. No model on the money path. No fake certainty. No

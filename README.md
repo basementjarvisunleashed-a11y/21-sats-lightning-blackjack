@@ -28,6 +28,11 @@ exact, model never on the money path, fallback = today's engine.
 Future models orchestrate in behind one interface. **100 AI
 features: 0 live / 100 roadmap**, honestly counted.
 [docs/V20-INSANE-AI-SPEC.md](docs/V20-INSANE-AI-SPEC.md)
+**Train your Qwen (spec):** opt-in, local-only training/fine-tune
+features from your own node + LND + gameplay — real-sats hands the
+premium signal, consent per category, no seeds/passwords ever in
+any dataset, eval/backtest gate before any adapter activates.
+[docs/V20-QWEN-TRAINING-SPEC.md](docs/V20-QWEN-TRAINING-SPEC.md)
 
 ## 🔥 The prediction engine — the reason this game exists
 

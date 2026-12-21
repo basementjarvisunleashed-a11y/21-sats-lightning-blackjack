@@ -105,3 +105,4 @@ HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
 
 - [V20-INSANE-AI-SPEC.md](V20-INSANE-AI-SPEC.md) — v20 insane spec: packaged local Qwen4 9B, model orchestration, 100 AI features 0 live / 100 roadmap (spec only, audit gate first).
+- [V20-QWEN-TRAINING-SPEC.md](V20-QWEN-TRAINING-SPEC.md) — v20 Qwen training spec: opt-in local training/fine-tune from your node + LND + gameplay (real sats premium signal), consent/privacy, no seeds/passwords ever, eval/backtest gate, data export (spec only, 0 live).

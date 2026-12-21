@@ -492,3 +492,18 @@ STATUS.json is idle, signet evidence/gaps preserved: Core SYNCED
 336,099/336,099 IBD=false, LND A/B operator-only not started,
 Issue #14 open, real sats LOCKED (dealer Core RPC + LND direct
 REST locally only, exits never gated).
+
+## Seed post — Announcements: "Dependabot CI bumps — #105/#106 merged, #107/#108 pending owner merge"
+
+Dependabot PR #105 (docker/build-push-action 6→7, merged
+250854a) and #106 (actions/upload-pages-artifact 3→5, merged
+e338c33) are in, checks green. #107
+(docker/setup-buildx-action 3→4) and #108
+(actions/deploy-pages 4→5) are green/clean but still open:
+GitHub refused the App merge (403, no workflows permission
+for workflow files), so the owner merge in the GitHub UI is
+the remaining step. Real sats LOCKED: only way is dealer
+Bitcoin node (Core RPC verified) + LND (direct REST verified)
+locally, absolutely no exceptions; exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

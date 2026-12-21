@@ -1,5 +1,17 @@
 # Changelog
 
+## Dependabot CI bumps — #105/#106 merged, #107/#108 owner-merge pending (2026-12-21)
+- PR #105 docker/build-push-action 6→7 merged 250854a and
+  PR #106 actions/upload-pages-artifact 3→5 merged e338c33;
+  all checks success (CodeQL neutral) before merging.
+- PR #107 docker/setup-buildx-action 3→4 and PR #108
+  actions/deploy-pages 4→5 are green/clean but remain open:
+  GitHub refused the App merge with 403 (no `workflows`
+  permission to update workflow files). Owner merge in the
+  GitHub UI is required; not claimed merged.
+- Real sats LOCKED: only dealer Bitcoin node (Core RPC verified)
+  + LND (direct REST verified) locally, exits never gated.
+
 ## STATUS idle ack — PR #101 merged, reconciles #96 (2026-12-20)
 - PR #96 (local Qwen standing-sync STATUS idle ack) was dirty/
   conflicted vs current main after PR #95/#98/#100 moved

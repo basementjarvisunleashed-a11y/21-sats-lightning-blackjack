@@ -96,7 +96,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 | Feature registry | **350** enumerated features |
 | Tests | **244/244** (betting lockdown) |
 | Code scanning | **CodeQL 0 open / 16 closed** |
-| Main head at this update | `9377463` (PR #101 merged, STATUS idle ack reconciling #96) |
+| Main head at this update | `e338c33` (PR #106 merged; Dependabot #105/#106 in, #107/#108 owner-merge pending) |
 | Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |
 | Real sats | **🔒 LOCKED** — see the law below |
 
@@ -138,7 +138,15 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
   Genesis one loop, one check tool, 253/253 tests) · **#100**
   seamless publish · **#101** STATUS idle ack (reconciles
   conflicted #96 onto current main, closed superseded; local Qwen
-  idle, awaiting HgX/Jarvis paste)
+  idle, awaiting HgX/Jarvis paste) · **#103** STATUS idle ack
+  publish · **#105** Dependabot docker/build-push-action 6→7
+  (merged 250854a) · **#106** Dependabot
+  actions/upload-pages-artifact 3→5 (merged e338c33).
+  Dependabot **#107** docker/setup-buildx-action 3→4 and
+  **#108** actions/deploy-pages 4→5 are green/clean but still
+  open: the GitHub App merge was refused (403, no `workflows`
+  permission for workflow files) — owner merge in the GitHub UI
+  is the remaining step, not claimed done.
 
 ### 🔒 The real-sats law (unchanged, absolute)
 

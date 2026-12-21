@@ -204,3 +204,7 @@ from the Security tab, never from CI alone.
 
 HGX Arcade · HGX Engineering · Jarvis ·
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+Seamless loop: this protocol is one leg of the laptop → GitHub →
+website → Genesis pipeline in [SEAMLESS-PIPELINE.md](SEAMLESS-PIPELINE.md)
+(15-minute poll, one check tool, generated publish checklist).

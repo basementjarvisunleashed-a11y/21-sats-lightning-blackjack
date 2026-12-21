@@ -1,5 +1,49 @@
 # Changelog
 
+## Seamless pipeline — laptop/GitHub/website/Genesis one loop (2026-12-20)
+- HgX order 20:49 ET: make everything more seamless between laptop,
+  GitHub, website, and the overall build; Jarvis on top of every
+  local update. 15-minute STATUS/PR poll authorized and running
+  (silent on NO-CHANGE/WATCH/idle).
+- New `tools/seamless_pipeline.py`: one read-only check covering
+  laptop STATUS decision (reuses unsloth_status), website Pages
+  anchor + only-way law + footer, Genesis gui hash vs repo
+  (CRLF-normalized), narrow fail-closed secret scan, ordered next
+  actions; `checklist` generates the Discussions/Wiki/board/Pages
+  publish checklist. Exit codes match the status-sync contract.
+- New `docs/SEAMLESS-PIPELINE.md`: the one map, roles (Qwen builds,
+  Jarvis publishes, HgX approves), conflict/reconcile rule from
+  PR #90/#93, single sources of truth, honest limits.
+- Website section #seamless-pipeline; pointers in README, docs
+  index, muse-instructions, MUSE-HANDOVER, handshake/status docs.
+- Tests: tests/test_seamless_pipeline.py. Real sats unchanged and
+  LOCKED: only way is dealer Bitcoin node (Core RPC verified) +
+  LND (direct REST verified) locally, absolutely no exceptions;
+  exits never gated.
+
+## HgX keyboard handover — PR #95 merged (2026-12-20)
+- PR #95 merged 8cefe75, checks 10/10 green: HgX keyboard
+  handover, evidence doc sections 8-9. Exact LND A/B start
+  commands, lncli create (seed/password typed by HgX at the
+  prompt only, paper labelled signet drill test coins),
+  getinfo chain=signet + synced_to_chain checks, tb1 deposit
+  and lnbtbc invoice prefix gates, faucet plan target
+  >=300,000 sats to node A, txid+amount recorded on Issue #14,
+  never substitute mainnet/testnet3/Mutinynet.
+- PR #93 (same evidence, checks 7/7 green) could not merge:
+  mergeable_state dirty, branch predated PR #91/#92 touching
+  the same doc/STATUS. Evidence reconciled onto main 02871d1
+  in PR #95 (stale STATUS gaps corrected); PR #93 closed
+  superseded with explanation.
+- Gate re-verified ~01:35Z: Core synced 336,099/336,099
+  IBD=false, no LND running, ports free. Jarvis started
+  nothing, created no seeds/passwords, no faucet request,
+  no mainnet, no funding. Keyboard is HgX's; Issue #14 stays
+  open until live drill proof.
+- Real sats unchanged and LOCKED: only way is dealer Bitcoin
+  node (Core RPC verified) + LND (direct REST verified)
+  locally, absolutely no exceptions; exits never gated.
+
 ## Signet Core SYNCED — PR #91 merged (2026-12-20)
 - PR #91 merged d70cd3f, checks 10/10 green: signet Phase 2
   completion. Core signet IBD COMPLETE @ 2026-12-21T01:25:20Z —

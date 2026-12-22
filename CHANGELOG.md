@@ -3,6 +3,9 @@
 - Acer 46aa659+080d868 recreated: API endpoints, PLATFORM registry350, gui strip, guard. Counts 79/21.
 # Changelog
 
+## Overnight backend sweep — PR #154 merged (2026-12-22)
+- PR #154 merged 6f5657c: Acer 469ac99..3b47fd8, cashu TOCTOU fix, gui escaping, B10 tests, 298 passed verified. Counts 79/21, 79/21, 35/65, 84/16, AI 0/100, registry 350. Real sats LOCKED node+LND only, exits never gated.
+
 ## Amp 100/100/100 complete — PR #148 merged (2026-12-21)
 - PR #148 merged 873ad88: docs/FEATURES-100-AI.md, 100 AI
   features 0 live / 100 roadmap (v20 spec only, audit gate first),

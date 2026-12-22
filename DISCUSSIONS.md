@@ -710,3 +710,6 @@ HGX Arcade · HGX Engineering · Jarvis
 ## Seed — Announcements: "Unsloth triple-check — every local-Qwen pass accounted (2026-12-21)"
 
 Every Unsloth/local-Qwen pass triple-checked against GitHub main 13365a8: merged/superseded table, handshake, honest counts in docs/UNSLOTH-TRIPLE-CHECK-2026-12-21.md. No open PRs; Issue #14 signet drill only. Amp 100/100/100 not merged yet (uncommitted, no PR) — honestly labelled. Real sats LOCKED node+LND only, exits never gated.
+
+## Overnight backend sweep — PR #154 merged 6f5657c (2026-12-22)
+Cashu TOCTOU fix, gui escaping, 298 tests. Counts 79/21, registry 350, real sats LOCKED.

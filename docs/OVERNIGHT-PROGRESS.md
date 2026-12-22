@@ -252,3 +252,9 @@ Findings - 0 silent swallows, 0 code changes:
   (_log.warning("loop4: swallowed exception in <fn>", exc_info=True)).
 
 Verdict: error paths honest end to end. Suite: pending.
+
+
+## Loop 10 final guard — shipped; boundary matrix NOT written (2026-12-22)
+- counting18 deviations/bet_ramp reject non-finite true_count (ValueError -> HTTP 400); bet_ramp OverflowError clamps kelly to table max. Model-only, never money path (server.py float(tc) read-only GET).
+- Honest gap: full loop10 boundary/overflow test matrix (tips/deposits/withdrawals/faucet/seats) was contract-verified on Acer but the test file was never written/run there (0 bytes). Only the small guard test above ships. Matrix remains future work for whoever forks v21.
+- Final local handover: after this merge, local 21 Sats files may be deleted; GitHub is canonical. Real sats LOCKED node+LND only, exits never gated. Counts 79/21, 79/21, 35/65, 84/16, AI 0/100, registry 350.

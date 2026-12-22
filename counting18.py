@@ -471,6 +471,8 @@ def insurance(seen, decks=6):
 def deviations(true_count, hand=None, dealer_up=None):
     """Illustrious 18 + Fab Four, evaluated at a Hi-Lo true count."""
     tc = float(true_count)
+    if not math.isfinite(tc):
+        raise ValueError("true_count must be a finite number")
     rows = []
     for table, name in ((ILLUSTRIOUS18, "illustrious18"),
                         (FAB_FOUR, "fab_four_surrender")):
@@ -507,11 +509,21 @@ def bet_ramp(true_count, bankroll_sats=210000, unit_sats=210,
     Full Kelly = edge / variance; default half-Kelly for survival.
     """
     tc = float(true_count)
+    if not math.isfinite(tc):
+        # Model-only endpoint (never touches the money path): non-finite
+        # input must 400 cleanly via the handler's ValueError path instead
+        # of crashing int(inf)/int(nan) with an uncaught OverflowError.
+        raise ValueError("true_count must be a finite number")
     edge = -0.005 + 0.005 * tc
     variance = 1.26
     full_kelly = max(0.0, edge / variance)
     frac = full_kelly * kelly_fraction
-    kelly_bet = int(bankroll_sats * frac)
+    try:
+        kelly_bet = int(bankroll_sats * frac)
+    except OverflowError:
+        # Finite-but-astronomical inputs overflow; clamp to table max.
+        # Recommendation only - never money.
+        kelly_bet = int(table_max)
     ramp_units = {(-99): 1, 1: 2, 2: 4, 3: 6, 4: 8, 5: 12}
     units = 1
     for threshold in sorted(ramp_units):

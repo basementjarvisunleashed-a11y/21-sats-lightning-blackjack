@@ -686,3 +686,10 @@ cannot drift silently. Real sats LOCKED: dealer Bitcoin node
 exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+
+## Seed — Announcements: "Dependabot #107 + #108 merged (2026-12-21)"
+
+PR #107 docker/setup-buildx-action 3 -> 4 merged 6c4496f, checks 11/11 green. PR #108 actions/deploy-pages 4 -> 5 merged cece621, checks 7/7 green, Pages deploy run #63 success. No open PRs remain. Issue #14 stays open: signet drill not run, operator-only. Real sats LOCKED node+LND only, exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

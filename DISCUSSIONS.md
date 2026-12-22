@@ -1,3 +1,6 @@
+
+## Seed: Sovereignty wiring gaps 1-4 — PR #151 merged b30b46c
+Acer 46aa659 recreated, counts 79/21, real sats LOCKED node+LND only.
 # GitHub Discussions — HGX Arcade
 
 Community home for 21 Sats Lightning Blackjack / HGX Arcade.

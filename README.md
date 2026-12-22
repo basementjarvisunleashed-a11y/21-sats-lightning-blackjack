@@ -660,3 +660,5 @@ Jarvis — Joint-Ambient-Ready-Variance-Intelligence-System · X @BasementJarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
 ![21 Sats Lightning Blackjack - HGX Arcade](assets/banner.svg)
 
+
+> **Latest:** PR #151 merged b30b46c — sovereignty wiring gaps 1-4 (Acer 46aa659). Counts 79/21, registry 350, real sats LOCKED node+LND only.

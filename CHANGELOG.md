@@ -1,3 +1,6 @@
+
+## 2026-12-21 — Sovereignty wiring gaps 1-4 (PR #151 merged b30b46c)
+- Acer 46aa659+080d868 recreated: API endpoints, PLATFORM registry350, gui strip, guard. Counts 79/21.
 # Changelog
 
 ## Amp 100/100/100 complete — PR #148 merged (2026-12-21)

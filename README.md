@@ -120,7 +120,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 | Feature registry | **350** enumerated features |
 | Tests | **286 passed** (problems v1-v20 audit, PR #137) |
 | Code scanning | **CodeQL 0 open / 16 closed** |
-| Main head at this update | `53c2864` (PR #141 merged; Dependabot #107/#108 owner-merge pending) |
+| Main head at this update | `cece621` (Dependabot #107 merged `6c4496f`, #108 merged `cece621`; no open PRs) |
 | Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |
 | Real sats | **🔒 LOCKED** — see the law below |
 
@@ -167,10 +167,10 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
   (merged 250854a) · **#106** Dependabot
   actions/upload-pages-artifact 3→5 (merged e338c33).
   Dependabot **#107** docker/setup-buildx-action 3→4 and
-  **#108** actions/deploy-pages 4→5 are green/clean but still
-  open: the GitHub App merge was refused (403, no `workflows`
-  permission for workflow files) — owner merge in the GitHub UI
-  is the remaining step, not claimed done. · **#110** seamless
+  **#108** actions/deploy-pages 4→5 merged 2026-12-21 (`6c4496f` / `cece621`, checks 11/11 and 7/7);
+  Pages deploy run #63 success; no open PRs remain.
+  Issue #14 stays open, signet drill not run.
+  · **#110** seamless
   handshake v2 no-intervention (STATUS mirror both files, stale
   working >2h detection, auto-handshake plan; only human gates =
   approval card / seeds / blocked-mainnet-funding; merged beb59b9,

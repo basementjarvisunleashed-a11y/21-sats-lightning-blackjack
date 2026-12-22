@@ -1,5 +1,14 @@
 # Changelog
 
+## Unsloth triple-check — every pass accounted (2026-12-21)
+- Triple-checked GitHub main 13365a8: no open PRs, Issue #14 only.
+  Every local-Qwen/Unsloth pass tabled merged/superseded in
+  docs/UNSLOTH-TRIPLE-CHECK-2026-12-21.md; handshake re-verified.
+- Fixed stale README head/badge/ship chain, website Dependabot
+  pending copy. Amp 100/100/100 honestly NOT merged (uncommitted
+  on Acer, no PR); STATUS idle flip pending Qwen checkpoint.
+- Real sats LOCKED node+LND only, exits never gated.
+
 ## Coverage + honest-count publish — PR #140 + #141 merged (2026-12-21)
 - PR #140 local Qwen/Unsloth coverage audit merged 7c7a6d9,
   checks 10/10: every local-Qwen pass covered on GitHub + website.

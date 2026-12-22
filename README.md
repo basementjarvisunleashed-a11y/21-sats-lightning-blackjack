@@ -66,7 +66,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 ![nostr](https://img.shields.io/badge/nostr-NIP--07%2F46%2F55-purple)
 ![features](https://img.shields.io/badge/registry-350-f7931a)
 ![current](https://img.shields.io/badge/current-v19.0.0--beta%20Spectator%20Rail-8a2be2)
-![tests](https://img.shields.io/badge/tests-244%2F244-brightgreen)
+![tests](https://img.shields.io/badge/tests-286%20passed-brightgreen)
 ![codeql](https://img.shields.io/badge/CodeQL-0%20open%20%2F%2016%20closed-brightgreen)
 ![local-llm](https://img.shields.io/badge/local%20buildout-Qwen4--35B%20in%20Unsloth-orange)
 ![real-sats](https://img.shields.io/badge/real%20sats-LOCKED-red)
@@ -120,7 +120,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
 | Feature registry | **350** enumerated features |
 | Tests | **286 passed** (problems v1-v20 audit, PR #137) |
 | Code scanning | **CodeQL 0 open / 16 closed** |
-| Main head at this update | `cece621` (Dependabot #107 merged `6c4496f`, #108 merged `cece621`; no open PRs) |
+| Main head at this update | `13365a8` (PR #144; Dependabot #107/#108 merged; no open PRs; Unsloth triple-check docs/UNSLOTH-TRIPLE-CHECK-2026-12-21.md) |
 | Open issues | **#14 only** — v20 sovereign operator signet drill, **not run yet** |
 | Real sats | **🔒 LOCKED** — see the law below |
 
@@ -174,7 +174,7 @@ entire platform: [docs/COUNTING-PREDICTION-V18.md](docs/COUNTING-PREDICTION-V18.
   handshake v2 no-intervention (STATUS mirror both files, stale
   working >2h detection, auto-handshake plan; only human gates =
   approval card / seeds / blocked-mainnet-funding; merged beb59b9,
-  checks 10/10, 261/261 tests) · **#114** handshake v2 heavily documented everywhere (merged 9bbdbf4, checks 10/10; published #118) · **#115/#119** Qwen4 9B counting-engine roadmap, not live (reconciled) · **#116** GUI strategy-hint sidebar fix + switchTab guard + verification evidence (merged 435a689, checks 10/10) · **#117** v20 INSANE spec (packaged Qwen4 9B + 100 AI features, 0 live / 100 roadmap) · **#121** v20 Qwen training spec (opt-in local training, spec only) · **#125/#126/#128** Qwen4 9B counting-engine roadmap (not live) · **#130** GUI accessibility publish · **#131** STATUS idle sync — local Qwen synced through 7825de2, nothing new to push, awaiting paste (merged 66f13e8, checks 10/10) · **#134** versions 1→20 memory + platform architecture map by local Qwen (merged 348f0b5, checks 10/10; [docs/VERSIONS-1-20-MEMORY-ARCHITECTURE.md](docs/VERSIONS-1-20-MEMORY-ARCHITECTURE.md)) · **#137** problems v1→v20 audit by local Qwen: MED cashu withdraw exit-gate violation fixed (exits never gated, all 4 withdraw paths re-verified clean), LOW VERSIONS.md v11 stale row fixed, honest-count drift + website Registry 340 reported with exact fixes (merged 19a03e9, checks 14/14, 286 passed; [docs/PROBLEMS-V1-20-AUDIT.md](docs/PROBLEMS-V1-20-AUDIT.md)) · **#140** local Qwen/Unsloth coverage audit — every local-Qwen pass covered on GitHub + website (merged 7c7a6d9, checks 10/10) · **#141** honest-count recount + website Registry 350 + row-vs-header guard — bitcoin17 79/21, sovereign 79/21, rail16 35/65, spectator19 84/16 (merged 53c2864, checks 10/10).
+  checks 10/10, 261/261 tests) · **#114** handshake v2 heavily documented everywhere (merged 9bbdbf4, checks 10/10; published #118) · **#115/#119** Qwen4 9B counting-engine roadmap, not live (reconciled) · **#116** GUI strategy-hint sidebar fix + switchTab guard + verification evidence (merged 435a689, checks 10/10) · **#117** v20 INSANE spec (packaged Qwen4 9B + 100 AI features, 0 live / 100 roadmap) · **#121** v20 Qwen training spec (opt-in local training, spec only) · **#125/#126/#128** Qwen4 9B counting-engine roadmap (not live) · **#130** GUI accessibility publish · **#131** STATUS idle sync — local Qwen synced through 7825de2, nothing new to push, awaiting paste (merged 66f13e8, checks 10/10) · **#134** versions 1→20 memory + platform architecture map by local Qwen (merged 348f0b5, checks 10/10; [docs/VERSIONS-1-20-MEMORY-ARCHITECTURE.md](docs/VERSIONS-1-20-MEMORY-ARCHITECTURE.md)) · **#137** problems v1→v20 audit by local Qwen: MED cashu withdraw exit-gate violation fixed (exits never gated, all 4 withdraw paths re-verified clean), LOW VERSIONS.md v11 stale row fixed, honest-count drift + website Registry 340 reported with exact fixes (merged 19a03e9, checks 14/14, 286 passed; [docs/PROBLEMS-V1-20-AUDIT.md](docs/PROBLEMS-V1-20-AUDIT.md)) · **#140** local Qwen/Unsloth coverage audit — every local-Qwen pass covered on GitHub + website (merged 7c7a6d9, checks 10/10) · **#141** honest-count recount + website Registry 350 + row-vs-header guard — bitcoin17 79/21, sovereign 79/21, rail16 35/65, spectator19 84/16 (merged 53c2864, checks 10/10) · **#142** coverage/honest publish · **#107/#108** Dependabot merged + **#144** publish (main 13365a8, no open PRs) · **Unsloth triple-check** every local-Qwen pass accounted (docs/UNSLOTH-TRIPLE-CHECK-2026-12-21.md).
 
 ### 🔒 The real-sats law (unchanged, absolute)
 

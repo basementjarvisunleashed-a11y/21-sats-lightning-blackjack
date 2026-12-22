@@ -713,3 +713,6 @@ Every Unsloth/local-Qwen pass triple-checked against GitHub main 13365a8: merged
 
 ## Overnight backend sweep — PR #154 merged 6f5657c (2026-12-22)
 Cashu TOCTOU fix, gui escaping, 298 tests. Counts 79/21, registry 350, real sats LOCKED.
+
+## Overnight loops 4-9 — PR #157 merged 49b7a39 (2026-12-22)
+Logger, faucet/deal replay guards, count18 fuzz, a11y guard, 319 tests. Counts 79/21, registry 350, real sats LOCKED node+LND only, exits never gated.

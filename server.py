@@ -18,6 +18,7 @@ never sent to the browser or logged.
 
 Stdlib only. No pip dependencies.
 """
+import logging
 import base64
 import copy
 from contextlib import contextmanager
@@ -51,6 +52,7 @@ import bitcoin17 as bitcoin17_lib
 import counting18 as counting18_lib
 import spectator19 as spectator19_lib
 import operator20 as operator20_lib
+_log = logging.getLogger("21sats")
 
 
 # --- SSRF guard (CodeQL #40): user-influenced fetches ---------------------
@@ -1310,7 +1312,7 @@ def player_label(player, c=None):
             if row and row["display_name"]:
                 return row["display_name"]
         except Exception:
-            pass
+            _log.warning("loop4: swallowed exception in player_label", exc_info=True)
     if player == GUEST:
         return "guest"
     if isinstance(player, str) and player.startswith("guest:"):
@@ -2174,7 +2176,7 @@ def _load_solo_game(c, player):
                 game["solo_player"] = player
                 return game
         except Exception:
-            pass
+            _log.warning("loop4: swallowed exception in _load_solo_game", exc_info=True)
     return None
 
 
@@ -3033,7 +3035,7 @@ def standings(c, window="all", currency="play", player=GUEST):
             st["blackjacks"] += sum(
                 1 for h in detail.get("hands", []) if h.get("result") == "BLACKJACK")
         except Exception:
-            pass
+            _log.warning("loop4: swallowed exception in standings", exc_info=True)
     rail_rows = c.execute(
         "SELECT bettor, status, amount, payout FROM rail_bets "
         "WHERE currency=? AND ts>=? AND status IN ('won','lost','refunded')",
@@ -3312,7 +3314,7 @@ def migrate_guest_to_nostr(c, guest_token, pubkey):
             c.execute(f"UPDATE {table} SET {col}=? WHERE {col}=?",
                       (pubkey, guest_player))
         except Exception:
-            pass
+            _log.warning("loop4: swallowed exception in migrate_guest_to_nostr", exc_info=True)
     for col in ("bettor", "seat_player"):
         c.execute(f"UPDATE rail_bets SET {col}=? WHERE {col}=?",
                   (pubkey, guest_player))
@@ -5057,7 +5059,7 @@ def cashier_config():
         if cfg.get("adminkey") and cfg.get("inkey"):
             return cfg
     except Exception:
-        pass
+        _log.warning("loop4: swallowed exception in cashier_config", exc_info=True)
     return None
 
 
@@ -6818,7 +6820,7 @@ def audit(c, action, detail=""):
                   "VALUES (?,?,?,?)",
                   (int(time.time()), _AUDIT_ACTOR, action, str(detail)[:200]))
     except Exception:
-        pass
+        _log.warning("loop4: swallowed exception in audit", exc_info=True)
 
 
 def audit_log(c, limit=100):
@@ -6947,7 +6949,7 @@ def achievements(c, player=GUEST):
             blackjacks += sum(1 for h in detail.get("hands", [])
                               if h.get("result") == "BLACKJACK")
         except Exception:
-            pass
+            _log.warning("loop4: swallowed exception in achievements", exc_info=True)
     tips = c.execute("SELECT COUNT(*) FROM tips WHERE from_player=?",
                      (player,)).fetchone()[0]
     rail_wins = c.execute(
@@ -7038,7 +7040,7 @@ def daily_challenge(c, player=GUEST):
                 progress += sum(1 for h in detail.get("hands", [])
                                 if h.get("result") == "BLACKJACK")
             except Exception:
-                pass
+                _log.warning("loop4: swallowed exception in daily_challenge", exc_info=True)
     else:
         progress = c.execute(
             "SELECT COUNT(*) FROM tips WHERE from_player=? AND ts>=?",
@@ -7103,7 +7105,7 @@ def fee_estimate():
                            "half_hour_sat_vb": data.get("halfHourFee"),
                            "hour_sat_vb": data.get("hourFee")})
         except Exception:
-            pass
+            _log.warning("loop4: swallowed exception in fee_estimate", exc_info=True)
     _FEE_CACHE.update({"at": time.time(), "value": result})
     return result
 
@@ -8562,7 +8564,7 @@ def _infinite_record(c, state, player, entry):
     try:
         v11_accrue(c, player, entry["currency"], entry["total_bet"])
     except Exception:
-        pass
+        _log.warning("loop4: swallowed exception in _infinite_record", exc_info=True)
 
 
 def infinite_timeout(c, force=False):
@@ -8954,7 +8956,7 @@ def autoplay_start(c, spec, player=GUEST):
                            json.dumps(status))
                     conn.commit()
             except Exception:
-                pass
+                _log.warning("loop4: swallowed exception in run", exc_info=True)
 
     thread = threading.Thread(target=run, daemon=True,
                               name=f"autoplay-{str(player)[:12]}")

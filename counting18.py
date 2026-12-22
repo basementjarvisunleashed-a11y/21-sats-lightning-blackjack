@@ -456,7 +456,8 @@ def dealer_distribution_from_counts(counts_t, upcard, hit_soft17=False):
 def insurance(seen, decks=6):
     """Exact insurance EV: pays 2:1, break-even at P(ten)=1/3."""
     rem = remaining(seen, decks)
-    p_ten = sum(rem["rank_left"][r] for r in TEN_RANKS) / rem["cards_left"]
+    left = rem["cards_left"] or 1  # shoe-exhaustion guard mirrors counts()
+    p_ten = sum(rem["rank_left"][r] for r in TEN_RANKS) / left
     evv = 3 * p_ten - 1
     return {"p_ten_in_hole": round(p_ten, 6),
             "ev_per_unit_insurance_bet": round(evv, 6),

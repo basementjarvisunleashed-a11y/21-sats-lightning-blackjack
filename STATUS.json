@@ -1,26 +1,10 @@
 {
-  "schema": "unsloth-status-file/1",
-  "project": "21 Sats (frontend)",
-  "model": "Qwen4-35B-A3B-GGUF",
   "state": "working",
-  "task": "OVERNIGHT MASTER ORDER 21: B1-B9 backend v1.0->v20.0 sweep on overnight/backend-v1-20-2026-12-22",
-  "summary": "B1-B5 done. B1 cashu TOCTOU fix + unknown-quote ValueError + exits-guard test (01efbb6); B2 money grep-proof no float money (1828040); B3 security sweep clean (7de4adc); B4 modules clean counts-guarded (5c6e4b3); B5 frontend sweep clean. Suite 295 green. No push - gh auth broken, Jarvis fetches via SSH.",
-  "next": "B6 tools/tests guard sweep, B7 docs truth pass, B8 second pass, B9 final report + PR-description-overnight.md",
-  "blocked_reason": null,
-  "files": [
-    "server.py",
-    "docs/OVERNIGHT-PROGRESS.md",
-    "tests/test_overnight_b1.py"
-  ],
-  "checks": {
-    "suite": "295 passed",
-    "counts": "79/21 79/21 35/65 84/16 AI 0/100 registry350",
-    "real_sats": "LOCKED node+LND only",
-    "exits": "never gated",
-    "push": "blocked_auth"
-  },
-  "updated_utc": "2026-12-22T07:49:34Z",
-  "note": "B10 loops 2+3 done, suite 298 green, queue empty -> deeper passes next",
-  "detail": "overnight checkpoint",
-  "branch": "overnight/backend-v1-20-2026-12-22"
+  "utc": "2026-12-22T18:11:16Z",
+  "branch": "overnight/backend-v1-20-2026-12-22",
+  "head": "47c4273",
+  "suite": "319 green",
+  "last_batch": "B10 loop8 docs-vs-code drift re-diff \u2014 clean",
+  "counts": "bitcoin17 79/21, sovereign 79/21, rail16 35/65, spectator19 84/16, AI 0/100, registry 350",
+  "law": "real sats LOCKED (node+LND only), ALLOW_REAL_SATS=0, exits never gated, no push"
 }

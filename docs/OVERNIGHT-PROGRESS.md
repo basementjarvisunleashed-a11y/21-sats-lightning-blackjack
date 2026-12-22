@@ -123,3 +123,132 @@ Suite: 295 passed (baseline 290 + 5 new).
 - loop3 mutation checks prove guards actually fire: FEATURES-100-BITCOIN-ONLY header 79/21->87/13 = FAILS-AS-EXPECTED; website/index.html Registry 350->340 = FAILS-AS-EXPECTED
 - earlier attempt reverted (10000 was a VALID bet, not bad)
 - suite: 298 passed
+
+
+## Loop 4 - bare except-pass classification (2026-12-22 16:42:04 UTC)
+
+Scan scope: repo *.py, excluding tests/, vendored `.unsloth-packages/` (third-party, not ours).
+Sites found: 12. Pattern: `except ...:` whose body's next statement is a bare `pass`.
+
+| site | func | classification | action |
+|---|---|---|---|
+| nostr.py:305 | publish_to_relay | needs review | DOCUMENTED (no module logger in file) |
+| server.py:1312 | player_label | needs review | DOCUMENTED (no module logger in file) |
+| server.py:2176 | _load_solo_game | needs review | DOCUMENTED (no module logger in file) |
+| server.py:3035 | standings | needs review | DOCUMENTED (no module logger in file) |
+| server.py:3314 | migrate_guest_to_nostr | needs review | DOCUMENTED (no module logger in file) |
+| server.py:5059 | cashier_config | needs review | DOCUMENTED (no module logger in file) |
+| server.py:6820 | audit | needs review | DOCUMENTED (no module logger in file) |
+| server.py:6949 | achievements | needs review | DOCUMENTED (no module logger in file) |
+| server.py:7040 | daily_challenge | needs review | DOCUMENTED (no module logger in file) |
+| server.py:7105 | fee_estimate | needs review | DOCUMENTED (no module logger in file) |
+| server.py:8564 | _infinite_record | needs review | DOCUMENTED (no module logger in file) |
+| server.py:8956 | run | needs review | DOCUMENTED (no module logger in file) |
+
+Guard: `tests/test_overnight_loop4.py` pins the post-fix allowlist exactly (both directions);
+new or removed bare except-pass without classification fails the suite.
+
+## Loop 4 FINAL - except-pass classification + logging (2026-12-22 16:54:09 UTC)
+
+Fix: added `import logging` + `_log = logging.getLogger("21sats")` to server.py; replaced 11 bare `pass`
+fallbacks with `_log.warning("loop4: swallowed exception in <func>", exc_info=True)`. Observability-only,
+no behavior change. nostr.py left as-is (SAFE-CLEANUP below).
+
+| site | func | classification | action |
+|---|---|---|---|
+| server.py:1312 | player_label | display-name lookup fallback -> "guest" | FIXED-LOGGED |
+| server.py:2176 | _load_solo_game | solo-state load, None fallback | FIXED-LOGGED |
+| server.py:3035 | standings | corrupt ledger-detail row skipped in stats | FIXED-LOGGED |
+| server.py:3314 | migrate_guest_to_nostr | per-column UPDATE, partial-migration risk | FIXED-LOGGED (money-adjacent; proper fix = surface migration status API, documented not shipped) |
+| server.py:5059 | cashier_config | config read, None = feature off | FIXED-LOGGED |
+| server.py:6820 | audit | audit INSERT must never crash request; silent loss documented | FIXED-LOGGED |
+| server.py:6949 | achievements | stats JSON parse skip | FIXED-LOGGED |
+| server.py:7040 | daily_challenge | stats JSON parse skip | FIXED-LOGGED |
+| server.py:7105 | fee_estimate | fee fetch fail, stale cache kept | FIXED-LOGGED |
+| server.py:8564 | _infinite_record | v11_accrue after record; accrual loss documented | FIXED-LOGGED |
+| server.py:8956 | run | autoplay kv status write in thread | FIXED-LOGGED |
+| nostr.py:305 | publish_to_relay | `finally: sock.close()` idiomatic cleanup | SAFE-CLEANUP kept pass (intentional) |
+
+Guard: tests/test_overnight_loop4.py allowlist now exact = {'nostr.py': 1} (both directions).
+
+
+## B10 loop5 — faucet idempotency + deal concurrency replay (2026-12-22 2026-12-22T17:15:59Z)
+- tests/test_overnight_loop5.py: 4 integration guards, subprocess servers on
+  isolated DATA_DIR tmps (ports 22141-22143), real thread contention via
+  barriers. Run twice back-to-back to shake phase/order flakes: stable.
+  - faucet sequential replay x3: balance stays exactly FAUCET.
+  - faucet concurrent storm (8 threads, 1 guest): all 200, final balance
+    EXACTLY FAUCET -> global request LOCK serializes the top-up delta math;
+    a stale-delta race would show balance != FAUCET.
+  - concurrent deal storm (6 threads): exactly ONE 2xx (one round), hand live
+    (phase player OR insurance - dealer upcard ace legitimately opens
+    insurance), balance debited EXACTLY once.
+  - sequential deal replay during live hand: 4xx, no second debit.
+- Two test-side bugs found + fixed during authoring (server code untouched):
+  (1) sequential test inherited storm server's live-hand phase -> own server;
+  (2) phase assertion too narrow -> insurance is a valid live phase.
+- LAW held: play-sats only, ALLOW_REAL_SATS=0 in test envs, no secrets.
+
+### B10 Loop 6 — count18 exact-math fuzz (commit b93c2dd)
+- 9 fuzz tests in tests/test_overnight_loop6.py: independent recomputation of all 7 counting systems against theory-verified tag maps (Hi-Lo, KO, Omega II, Hi-Opt II, Wong Halves); shoe fields (cards_left, decks_left, penetration, rank_left via Counter); order invariance (reversed shoe); linearity (rc(a[:k])+rc(a[k:])==rc(a)); hand_value exhaustive 169 pairs + random triples; bet_ramp integer-sats/bounds/monotonicity/edge-formula; balanced-system zero-sum invariant (sum of tags over 52 cards == 0 for balanced, == 4 for KO); boundary values (fresh shoe, full shoe, over-dealt ValueError); determinism (json-equal on repeat call)
+- Fix: insurance() line 459 divides by rem["cards_left"] unguarded -> ZeroDivisionError when shoe is 100% dealt; mirror counts()'s `or 1` guard (same pattern already used in counts())
+- Suite: 312 green (302 pre-loop6 + 9 loop6 fuzz tests + 1 accounting delta from loop5 file collection; actual pytest total 312)
+- Test-side bugs found and fixed during development: wrong output-shape keys (shoe sub-dict, estimated_edge vs edge), theory sum over entire map vs per-card, linearity base comparison
+- Drift note for loop8: counting18.py docstring says "four systems" but SYSTEMS dict has 7 (hilo, ko, omega2, hiopt2, zen, mentor, wong)
+
+## B10 loop 7 — dead code + GUI a11y/responsive/keyboard (commit pending)
+- Dead-public-def scan (no external non-test consumers): counting18.parse_seen,
+  counting18.dealer_distribution_from_counts, sovereign.chain_entry, sovereign.build_chain.
+  DECISION: document only, do NOT remove — public API surface may be consumed by
+  docs/Jarvis tooling; removal late-night is riskier than the dead weight. bitcoin17: none.
+- GUI a11y audit (gui.html, index.html, lobby.html, play-offline.html): 0 violations.
+  viewport meta x4 OK; img alt OK; button accessible names OK; input labels OK;
+  clickable div/span without role/tabindex: none found.
+- Responsive 375px: all >375px hits are max-width caps or @media breakpoints, except
+  lobby .heat-table min-width 560/520px which sits inside .heat-scroll{overflow-x:auto}
+  with :focus-visible outline — intentional scrollable-table pattern, keyboard OK.
+- Guard test added: tests/test_gui_a11y.py (7 tests) locks all of the above.
+
+
+## B10 loop7 (dead code + GUI a11y/responsive/keyboard) — COMPLETE
+- Dead public defs (no external non-test consumers): counting18.parse_seen, counting18.dealer_distribution_from_counts, sovereign.chain_entry, sovereign.build_chain — DOCUMENTED, not removed (public API surface; removal = separate reviewed change).
+- a11y audit of gui.html/index.html/lobby.html/play-offline.html: viewport meta present on all; all <img> have alt; all <button> have accessible names; all <input> labeled.
+- FIRST guard run was RED: clickable div without role/tabindex = index.html:180 drawer scrim onclick="drawer(false)". FIX SHIPPED: aria-hidden="true" added (decorative overlay; keyboard path is .closeX button with aria-label). Guard rule: clickable div/span must have role/tabindex OR be aria-hidden with documented accessible alternative.
+- Responsive: all >375px widths are max-width caps or @media breakpoints EXCEPT lobby .heat-table min-width 520/560px — verified inside .heat-scroll{overflow-x:auto} with :focus-visible outline = intentional scrollable-table pattern, keyboard OK at 375px.
+- Guard test: tests/test_gui_a11y.py (7 tests) locks all of the above; re-run after every GUI edit.
+- Commits: 6a259b1 (guard + scrim fix + doc). Suite 319 green.
+
+## B10 loop8 (docs-vs-code drift re-diff) — COMPLETE, 0 fixes needed
+- Re-grepped all docs for stale counts (287, 87/83, registry 340/345/349/351, old suite totals). Every hit is one of: explicit correction ("not 87/83"), historical log/audit (HOURLY-*, PROBLEMS-V1-20-AUDIT, GUI-ACCESSIBILITY-PASS-2026-12-21, V19-PROOF-AUDIT), or an unrelated number (312/400 shoes in counting docs, server.py:312 line ref).
+- registry-340 drift check: only "340" left in code/gui is BIP-340 (nostr.py Schnorr) — unrelated. No stale registry strings.
+- v20 specs: V20-INSANE-AI-SPEC + V20-QWEN-TRAINING-SPEC state "100 AI features: 0 live / 100 roadmap" (= AI 0/100, different wording). V20-OPERATOR-REHEARSAL is rehearsal-only with honest "simulated drill shipped; LIVE signet" status, no AI claim. No drift.
+- Issue #14: all CHANGELOG refs consistent ("only open issue", "stays open until live drill proof").
+- RELEASE_VERSION = "19.0.0" (server.py:314) matches spectator19 era; honest_counts guard 4/4 green.
+- CONCLUSION: docs-vs-code clean after B7 + overnight fixes. No doc edits this loop.
+
+
+## Loop 9 - error-path sweep: every except/raise on money paths (2026-12-22 2026-12-22 18:18 UTC)
+
+Scope: all 7 except sites in money fns (fetch_block_tip, publish_tip,
+_maybe_promote_after_settle, cashu_deposit) + global bare except-pass census.
+
+Findings - 0 silent swallows, 0 code changes:
+- server.py:471/490/499 block-tip: degrade to None, honest source field
+  ("disabled"/"unavailable"), read-only diagnostics, not money movement.
+- server.py:3166 nostr publish: logged ("nostr publish failed").
+- server.py:3442 waitlist: fail-safe return, never seats a player on error.
+- server.py:5800-5810 cashu melt: conservative ambiguity resolver -
+  inner fallback state="UNKNOWN"; lock released + row deleted only if
+  state != "PAID"; outer re-raises ValueError with evidence. B1 pattern held.
+- Global census (non-test, non-vendored): nostr.py 6, server.py 4,
+  tools/seamless_pipeline.py 1 bare/except-pass sites.
+  - nostr.py:136/208 verify fns return False on bad input (correct semantics).
+  - nostr.py:260 ip parse fallthrough; 297 bad-frame continue.
+  - nostr.py:305/499/502/519 sock.close()/CLOSE in finally - best effort.
+  - nostr.py:549 RelayPool records fail counter (logged, not swallowed).
+  - server.py:2420 intentional, commented: "XP/rakeback never blocks settle".
+  - seamless_pipeline.py:88 OSError continue on file scan.
+- Loop 4 logging confirmed in place at 11 server.py sites
+  (_log.warning("loop4: swallowed exception in <fn>", exc_info=True)).
+
+Verdict: error paths honest end to end. Suite: pending.

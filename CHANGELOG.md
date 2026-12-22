@@ -930,3 +930,9 @@ First open-source release.
 
 ## Security — CodeQL #40 (2026-12-18)
 SSRF guard on player-influenced fetches, log redaction, exact-host test assertions; sovereign command-line alert documented false positive. See docs/CODEQL-AUDIT-40.md. 194/194 tests.
+
+## Dependabot #107 + #108 merged (2026-12-21)
+- PR #107 docker/setup-buildx-action 3 -> 4 merged 6c4496f, checks 11/11 green.
+- PR #108 actions/deploy-pages 4 -> 5 merged cece621, checks 7/7 green; Pages deploy run #63 success.
+- No open PRs remain. Issue #14 stays open: signet drill not run, operator-only.
+- Real sats LOCKED node+LND only, exits never gated.

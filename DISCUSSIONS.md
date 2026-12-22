@@ -9,6 +9,16 @@ Discussions are enabled on the repo and the seed posts below are live
 on the Discussions tab (Announcements / Q&A / Ideas / Show and tell).
 This file remains the canonical seed text for re-posting or for a fork.
 
+
+## Seed — Announcements: "Amp 100/100/100 complete — PR #148 merged"
+PR #148 merged 873ad88. 100 AI features documented 0 live / 100
+roadmap (docs/FEATURES-100-AI.md, v20 spec only), drift guard in
+CI, 289 tests. Honest counts: bitcoin 79/21, sovereign 79/21,
+rail 35/65, spectator 84/16, AI 0/100. Real sats LOCKED — dealer
+Bitcoin node + LND locally only, exits never gated.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com
+
 ## Categories
 
 | Category | Format | For |

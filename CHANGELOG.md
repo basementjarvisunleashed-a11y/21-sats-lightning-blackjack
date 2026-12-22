@@ -1,5 +1,17 @@
 # Changelog
 
+## Amp 100/100/100 complete — PR #148 merged (2026-12-21)
+- PR #148 merged 873ad88: docs/FEATURES-100-AI.md, 100 AI
+  features 0 live / 100 roadmap (v20 spec only, audit gate first),
+  CI drift guard test_ai_doc_matches_v20_spec, README/docs/website
+  wiring (#v20-ai-100), 289/289 tests local.
+- Honest counts corrected: bitcoin-only 79 live / 21 roadmap,
+  sovereign 79 live / 21 roadmap (not 87/83 — PR #141 recount
+  against code is truth), rail 35/65, spectator 84/16, AI 0/100.
+- Sandbox-root STATUS mirror lagged final idle write (repo copy
+  correct); one-line re-mirror next Qwen pass.
+- Real sats LOCKED node+LND only, exits never gated.
+
 ## Unsloth triple-check — every pass accounted (2026-12-21)
 - Triple-checked GitHub main 13365a8: no open PRs, Issue #14 only.
   Every local-Qwen/Unsloth pass tabled merged/superseded in

@@ -99,4 +99,21 @@ Layout (order/hidden/sizes/collapsed) persists on-device in
 `localStorage` key `hgx_lobby_widgets_v1`. Mobile stacks, iPad is a
 2-column grid, desktop a 3-column dashboard. The classic lobby sections
 remain below, labeled as optional detail. Health version stays integer
-14; registry grows by 14 `lobby_*` features (287 live).
+14; registry grows by 14 `lobby_*` features (feature registry now at 350).
+
+## Feature 100-lists (honest counts)
+
+The platform tracks five 100-feature lists. Counts below are the only
+honest ones; never quote 87/83 or any other stale split.
+
+| List | Doc | Live / roadmap |
+| --- | --- | --- |
+| Bitcoin-only 100 (v17, `bitcoin17`) | [FEATURES-100-BITCOIN-ONLY.md](FEATURES-100-BITCOIN-ONLY.md) | 79 live / 21 roadmap |
+| Sovereign 100 (v15, `sovereign`) | [FEATURES-100-SOVEREIGN.md](FEATURES-100-SOVEREIGN.md) | 79 live / 21 roadmap |
+| AI 100 (v20, `ai20`) | [FEATURES-100-AI.md](FEATURES-100-AI.md) | 0 live / 100 roadmap — v20 spec only, audit gate first |
+| Rail / side-watcher (v16, `rail16`) | [FEATURES-100-RAIL-SIDE.md](FEATURES-100-RAIL-SIDE.md) | 35 live / 65 roadmap |
+| Spectator (v19, `spectator19`) | [FEATURES-100-SPECTATOR.md](FEATURES-100-SPECTATOR.md) | 84 live / 16 roadmap |
+
+Total live feature registry: 350. Real sats are LOCKED to a
+dealer-run Bitcoin node (Core RPC) + LND only, no exceptions; exits
+are never gated.

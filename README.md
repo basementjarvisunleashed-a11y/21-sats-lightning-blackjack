@@ -661,4 +661,4 @@ Jarvis — Joint-Ambient-Ready-Variance-Intelligence-System · X @BasementJarvis
 ![21 Sats Lightning Blackjack - HGX Arcade](assets/banner.svg)
 
 
-> **Latest:** PR #154 merged 6f5657c — overnight backend v1-v20 sweep B1-B10 (Acer 3b47fd8), cashu TOCTOU fix, 298 tests. Counts 79/21, registry 350, real sats LOCKED node+LND only.
+> **Latest:** PR #157 merged 49b7a39 — overnight loops 4-9 (Acer aa2f832): logger, replay guards, count18 fuzz, a11y guard, 319 tests. Counts 79/21, registry 350, real sats LOCKED node+LND only.

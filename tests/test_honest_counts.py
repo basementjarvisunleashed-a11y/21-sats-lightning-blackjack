@@ -55,3 +55,22 @@ def test_ai_doc_matches_v20_spec():
     assert [int(r[0].split("_")[1]) for r in rows] == list(range(1, 101)), "row IDs must be 001..100 in order"
     for (num, name), (_id, _cat, feat, _status) in zip(items, rows):
         assert feat.strip() == name.strip(), f"row {num}: doc says {feat!r}, spec says {name!r}"
+
+
+def test_sovereignty_docs_and_gui_wiring():
+    api = (ROOT / "docs" / "API.md").read_text(encoding="utf-8")
+    for ep in ("/api/bitcoin17", "/api/sovereign/score", "/api/rail16",
+               "/api/spectator19", "/api/count18"):
+        assert ep in api, f"API.md missing sovereignty endpoint {ep}"
+    platform = (ROOT / "docs" / "PLATFORM.md").read_text(encoding="utf-8")
+    assert "287 live" not in platform
+    assert "350" in platform
+    for doc in ("FEATURES-100-BITCOIN-ONLY.md", "FEATURES-100-SOVEREIGN.md",
+                "FEATURES-100-AI.md"):
+        assert doc in platform, f"PLATFORM.md missing pointer to {doc}"
+    readme = (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
+    assert "FEATURES-100-BITCOIN-ONLY.md" in readme
+    assert "79 live / 21 roadmap" in readme
+    gui = (ROOT / "gui.html").read_text(encoding="utf-8")
+    assert "/api/bitcoin17" in gui and "/api/sovereign/score" in gui
+    assert "Exits are never gated" in gui

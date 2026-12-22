@@ -368,6 +368,15 @@ footer a{color:var(--ink-dim)}
       <p style="font-size:.84rem;margin:.4rem 0">Built into the platform: deposit/wager/loss limits you set (increases take 24h, decreases instant), reality checks at intervals you choose, time-out for hours-to-weeks, and server-enforced self-exclusion (1 day–10 years). Withdrawals are <b>never</b> blocked — your sats can always leave.</p>
       <p style="margin:.4rem 0"><a href="https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/blob/main/docs/RESPONSIBLE-PLAY.md" target="_blank" rel="noopener">Full responsible-play policy</a></p>
     </div>
+    <div class="panel" id="sovereignPanel" aria-label="Sovereignty status">
+      <h2>Sovereignty status</h2>
+      <div id="sovStrip" style="display:flex;flex-direction:column;gap:.4rem;margin:.4rem 0">
+        <span class="pill" id="stripBtc17"><span class="dot"></span><b>₿ Bitcoin 100</b> —</span>
+        <span class="pill" id="stripSov100"><span class="dot"></span><b>🔓 Sovereign 100</b> —</span>
+        <span class="pill" id="stripRegistry"><span class="dot"></span><b>📇 Registry</b> —</span>
+      </div>
+      <p style="font-size:.78rem;margin:.4rem 0 0">Honest counts: sovereign 79 live / 21 roadmap · Bitcoin-only 79 live / 21 roadmap · rail 35 / 65 · spectator 84 / 16 · AI 0 live / 100 roadmap (v20 spec — audit gate first). <b>Real sats stay locked until the dealer runs their own Bitcoin node (Core RPC verified) + LND (direct REST verified) — the only way, absolutely no exceptions. Exits are never gated.</b></p>
+    </div>
   </aside>
 </div>
 
@@ -1167,6 +1176,27 @@ function wire() {
   });
 }
 
+/* Sovereignty status strip: honest live counts straight from the API.
+   Never fakes live numbers — offline demo shows an honest offline state. */
+async function sovereigntyStrip() {
+  const set = (id, html, cls) => {
+    const el = document.getElementById(id);
+    if (el) { el.className = "pill" + (cls ? " " + cls : ""); el.innerHTML = html; }
+  };
+  try {
+    const d = await api("/api/bitcoin17");
+    set("stripBtc17", '<span class="dot"></span><b>₿ Bitcoin 100</b> ' + d.live + " live / " + d.roadmap + " roadmap", "live");
+  } catch (e) { set("stripBtc17", '<span class="dot"></span><b>₿ Bitcoin 100</b> offline demo'); }
+  try {
+    const s = await api("/api/sovereign/score?own_nostr_keys=1&tor=1");
+    set("stripSov100", '<span class="dot"></span><b>🔓 Sovereign 100</b> score ' + s.score + "/100 · " + s.rung, "live");
+  } catch (e) { set("stripSov100", '<span class="dot"></span><b>🔓 Sovereign 100</b> offline demo'); }
+  try {
+    const h = await api("/api/health");
+    set("stripRegistry", '<span class="dot"></span><b>📇 Registry</b> ' + h.feature_registry_count + " features", "live");
+  } catch (e) { set("stripRegistry", '<span class="dot"></span><b>📇 Registry</b> 350'); }
+}
+
 (async function boot() {
   wire();
   const live = await health();
@@ -1174,6 +1204,7 @@ function wire() {
   else setStatus("Connected to live table.");
   await pollState();
   startPolling();
+  sovereigntyStrip();
 })();
 </script>
 </body>

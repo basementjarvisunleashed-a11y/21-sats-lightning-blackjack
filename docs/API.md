@@ -144,3 +144,76 @@ structured JSON lines.
 | `GET /api/responsible`, `POST /api/responsible/limits|timeout|reality-ack|session-reset` | responsible-play dashboard + limits (increase +24h) |
 | `GET /api/vip`, `POST /api/vip/claim`, `POST /api/dealer/promo/fund` | VIP/XP, rakeback claim, dealer promo pool (hash-chained) |
 | `side_bets` on seat/deal/solo/infinite | `{any_pair, hot_3, bust_it, dealer_pair}` stakes beside `side_pairs`/`side_21_3` |
+
+## v15–v19 sovereignty endpoints
+
+The sovereignty stack (v15 sovereign, v16 rail, v17 Bitcoin-only, v18
+counting, v19 spectator) is exposed read-mostly over the same HTTP API.
+Every list endpoint returns `{feature_count, live, roadmap, ...}` so
+surfaces can show honest counts — never fake live numbers. The feature
+registry stands at **350** live entries (`FEATURE_REGISTRY` in
+`server.py`, asserted unique at boot; `/api/health` reports
+`feature_registry_count`). Only-way lock: real sats require the dealer's
+own Bitcoin node (Core RPC verified) + LND (direct REST verified) —
+absolutely no exceptions. Exits/withdrawals are never gated.
+
+### v15 — Sovereign 100 (79 live / 21 roadmap)
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/sovereign[?category=&status=live\|roadmap]` | All 100 self-sovereign features, honest live/roadmap counts |
+| `GET /api/sovereign/score?own_core=&own_lnd=&own_node=&own_nostr_keys=&own_relay=&tor=&backups=&no_kyc=&...` | Sovereignty score /100 + ladder rung + next step |
+| `GET /api/sovereign/ladder` | Ladder rungs with pass flags |
+| `GET /api/sovereign/privacy` | Privacy profile check against the flags |
+| `GET /api/sovereign/timelock[?blocks=&days=&height=]` | Timelock planner |
+| `GET /api/sovereign/channel-plan[?capacity_sats=&fee_sat_vb=]` | Channel planner |
+| `GET /api/sovereign/fees[?vbytes=]` | Fee/route planner |
+| `GET /api/sovereign/clock[?height=]` | Block-clock status |
+| `GET /api/sovereign/address?address=` | Address parser/validator |
+| `GET /api/sovereign/invoice?invoice=` | BOLT11 invoice parser |
+| `GET /api/sovereign/checklist?name=&backup=` | Operational checklist |
+| `GET /api/sovereign/manifest` | Table manifest (table + version) |
+| `GET /api/sovereign/verify-chain[?entries=]` | Verify proof-chain entries |
+
+### v16 — Rail & side watcher 100 (35 live / 65 roadmap)
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/rail16` | All 100 rail/side-watcher features, honest counts |
+| `GET /api/rail16/odds[?stake=]` | Payout odds for a rail stake |
+| `GET /api/rail16/leaderboard[?kind=]` | Watcher leaderboards |
+| `GET /api/rail16/watcher[?rounds=]` | Side-watcher picks vs results |
+| `GET /api/rail16/party[?host=]` | Rail party summary |
+| `GET /api/rail16/sentiment` | Table sentiment from rail bets |
+
+### v17 — Bitcoin-only 100 (79 live / 21 roadmap)
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/bitcoin17` | All 100 Bitcoin-only features + thesis, honest live/roadmap counts |
+| `GET /api/bitcoin17/denomination` | Denomination ladder |
+| `GET /api/bitcoin17/supply` | Supply/schedule status |
+| `GET /api/bitcoin17/scale` | Scaling story |
+| `GET /api/bitcoin17/verify` | Verification checklist |
+| `GET /api/bitcoin17/no-middleman` | No-middleman posture |
+| `GET /api/bitcoin17/ecosystem` | Ecosystem map |
+
+### v18 — Counting + prediction engine
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/count18` | Engine overview (Hi-Lo/KO/Omega II/Hi-Opt II/Zen/Mentor/Wong Halves) |
+| `GET /api/count18/analyze?seen=&decks=&hand=&dealer=&bankroll=` | Exact odds over the remaining shoe, dealer distribution + EV |
+| `GET /api/count18/counts?seen=&decks=` | Running true count |
+| `GET /api/count18/predict?seen=&decks=` | Next-card prediction |
+
+### v19 — Spectator rail 100 (84 live / 16 roadmap)
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/spectator19` | All 100 spectator features, honest counts |
+| `GET /api/spectator19/view` | Delayed, hole-hidden spectator view |
+| `GET /api/spectator19/replays[?limit=]` | Settled replays |
+| `GET /api/spectator19/replay?hand_id=` | One settled replay + proof hash |
+| `GET /api/spectator19/etiquette` | Spectator etiquette rules |
+| `GET /api/spectator19/audit` | Spectator audit trail |

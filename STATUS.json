@@ -3,26 +3,34 @@
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
   "state": "idle",
-  "task": "AMP 100 AI (HgX 2026-12-21): DONE \u2014 PR #148 green, ready for Jarvis merge.",
-  "summary": "Audit done. Fixed: MED cashu withdraw ALLOW_REAL_SATS exit-gate violation (server.py:5821, exits never gated); LOW VERSIONS.md v11 stale row linked 16ba6d9. Reported: MED honest-count drift (btc17 79/21 header vs 87/18 rows; sovereign ~83/24; rail rows 90/10 vs server 35/65), LOW website Registry 340 vs 350, INFO signet drill operator-only (Issue #14), INFO no local tags. 286 tests passed. Doc: docs/PROBLEMS-V1-20-AUDIT.md.",
-  "next": "Idle. Jarvis auto-merges PR #148 when green; no action needed. Awaiting next HgX/Jarvis paste.",
-  "blocked_reason": null,
+  "task": "Gaps 1-4 sovereignty wiring: DONE locally. docs/API.md v15-v19 endpoints, PLATFORM.md 100-lists table + registry 350 (fix 287), README Bitcoin-only row 79/21, gui.html sovereignty status strip (live counts, only-way lock, exits never gated), guard test test_sovereignty_docs_and_gui_wiring.",
+  "summary": "Branch gap-fixes-sovereignty-wiring commit 46aa659 (5 files, +142/-1). Full suite: 290 passed 0 failed. PUSH BLOCKED: no GitHub auth on this host (gh not logged in, no credential for github.com) \u2014 human gate. PR not yet opened. Counts locked: bitcoin17 79/21, sovereign 79/21, rail 35/65, spectator 84/16, AI 0/100, registry 350. Real sats LOCKED node+LND only; exits never gated.",
+  "next": "HgX: run 'gh auth login' or push branch gap-fixes-sovereignty-wiring (commit 46aa659) from an authenticated machine, then open PR. Then STATUS working->ready_for_handover->idle.",
+  "blocked_reason": "push/PR requires GitHub auth (human gate: credentials)",
   "files": [
-    "STATUS.json"
+    "docs/API.md",
+    "docs/PLATFORM.md",
+    "docs/README.md",
+    "gui.html",
+    "tests/test_honest_counts.py"
   ],
   "evidence": [
-    "main b05ea01",
-    "PR #137",
-    "286 tests passed 0 failed",
-    "CI green: tests py3.12+py3.15, docker smoke x2, CodeQL, Analyze x3 \u2014 all SUCCESS, MERGEABLE"
+    "main 8f3ea81",
+    "commit 46aa659 on gap-fixes-sovereignty-wiring",
+    "290 tests passed 0 failed",
+    "pytest full suite green 2026-12-21"
   ],
-  "gaps": [],
-  "updated_utc": "2026-12-22T03:01:17Z",
-  "branch": "audit/problems-v1-20-2026-12-21",
-  "pr": 137,
+  "gaps": [
+    "push blocked: no GitHub auth on host",
+    "PR not opened"
+  ],
+  "updated_utc": "2026-12-22T04:41:38Z",
+  "branch": "gap-fixes-sovereignty-wiring",
+  "pr": null,
   "ready_for_handover": {
-    "branch": "audit/problems-v1-20-2026-12-21",
-    "pr": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/137",
-    "state": "handed_over"
+    "branch": "gap-fixes-sovereignty-wiring",
+    "commit": "46aa659",
+    "pr": null,
+    "state": "blocked_pending_auth"
   }
 }

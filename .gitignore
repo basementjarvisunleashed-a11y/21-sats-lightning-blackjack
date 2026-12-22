@@ -16,3 +16,6 @@ nostr_table_key.json
 *.key
 .env.*
 !.env.example
+
+# local builder tooling (pytest etc) — never commit
+.unsloth-packages/

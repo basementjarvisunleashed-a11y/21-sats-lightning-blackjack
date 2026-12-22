@@ -14,6 +14,7 @@ Start at the [README hub](../README.md), then:
 | [SDK.md](SDK.md) | Game SDK: manifest, identity, rails, proof, registry |
 | [FEATURES-100.md](FEATURES-100.md) | The original 100 live features, where to find each |
 | [FEATURES-100-SOVEREIGN.md](FEATURES-100-SOVEREIGN.md) | 100 self-sovereign features, 79 live / 21 roadmap |
+| [FEATURES-100-AI.md](FEATURES-100-AI.md) | 100 AI features, 0 live / 100 roadmap — v20 spec only, audit gate first |
 | [GUI-100.md](GUI-100.md) | v14: 100 GUI improvements, 90s arcade × modern app |
 | [QA-CHECKLIST.md](QA-CHECKLIST.md) | v14.1 final QA: foolproof, maxi-first, every-button proof |
 | [DESIGN.md](DESIGN.md) | Design standard: library lobby, mode cards, blue-felt table, maxi, foolproof |

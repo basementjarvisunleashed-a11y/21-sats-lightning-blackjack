@@ -2,35 +2,25 @@
   "schema": "unsloth-status-file/1",
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
-  "state": "idle",
-  "task": "Gaps 1-4 sovereignty wiring: DONE locally. docs/API.md v15-v19 endpoints, PLATFORM.md 100-lists table + registry 350 (fix 287), README Bitcoin-only row 79/21, gui.html sovereignty status strip (live counts, only-way lock, exits never gated), guard test test_sovereignty_docs_and_gui_wiring.",
-  "summary": "Branch gap-fixes-sovereignty-wiring commit 46aa659 (5 files, +142/-1). Full suite: 290 passed 0 failed. PUSH BLOCKED: no GitHub auth on this host (gh not logged in, no credential for github.com) \u2014 human gate. PR not yet opened. Counts locked: bitcoin17 79/21, sovereign 79/21, rail 35/65, spectator 84/16, AI 0/100, registry 350. Real sats LOCKED node+LND only; exits never gated.",
-  "next": "HgX: run 'gh auth login' or push branch gap-fixes-sovereignty-wiring (commit 46aa659) from an authenticated machine, then open PR. Then STATUS working->ready_for_handover->idle.",
-  "blocked_reason": "push/PR requires GitHub auth (human gate: credentials)",
+  "state": "working",
+  "task": "OVERNIGHT MASTER ORDER 21: B1-B9 backend v1.0->v20.0 sweep on overnight/backend-v1-20-2026-12-22",
+  "summary": "B1-B5 done. B1 cashu TOCTOU fix + unknown-quote ValueError + exits-guard test (01efbb6); B2 money grep-proof no float money (1828040); B3 security sweep clean (7de4adc); B4 modules clean counts-guarded (5c6e4b3); B5 frontend sweep clean. Suite 295 green. No push - gh auth broken, Jarvis fetches via SSH.",
+  "next": "B6 tools/tests guard sweep, B7 docs truth pass, B8 second pass, B9 final report + PR-description-overnight.md",
+  "blocked_reason": null,
   "files": [
-    "docs/API.md",
-    "docs/PLATFORM.md",
-    "docs/README.md",
-    "gui.html",
-    "tests/test_honest_counts.py"
+    "server.py",
+    "docs/OVERNIGHT-PROGRESS.md",
+    "tests/test_overnight_b1.py"
   ],
-  "evidence": [
-    "main 8f3ea81",
-    "commit 46aa659 on gap-fixes-sovereignty-wiring",
-    "290 tests passed 0 failed",
-    "pytest full suite green 2026-12-21"
-  ],
-  "gaps": [
-    "push blocked: no GitHub auth on host",
-    "PR not opened"
-  ],
-  "updated_utc": "2026-12-22T04:41:38Z",
-  "branch": "gap-fixes-sovereignty-wiring",
-  "pr": null,
-  "ready_for_handover": {
-    "branch": "gap-fixes-sovereignty-wiring",
-    "commit": "46aa659",
-    "pr": null,
-    "state": "blocked_pending_auth"
-  }
+  "checks": {
+    "suite": "295 passed",
+    "counts": "79/21 79/21 35/65 84/16 AI 0/100 registry350",
+    "real_sats": "LOCKED node+LND only",
+    "exits": "never gated",
+    "push": "blocked_auth"
+  },
+  "updated_utc": "2026-12-22T07:49:34Z",
+  "note": "B10 loops 2+3 done, suite 298 green, queue empty -> deeper passes next",
+  "detail": "overnight checkpoint",
+  "branch": "overnight/backend-v1-20-2026-12-22"
 }

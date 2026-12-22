@@ -607,7 +607,7 @@
 - New `sovereign.py` + `/api/sovereign/*`: score, ladder, timelock,
   channel-plan, fees, halving clock, address/invoice parsers, privacy
   grade, checklists, manifest hashing. Lobby section + score button.
-- Registry 287 -> 297. Docs: FEATURES-100-SOVEREIGN.md.
+- Registry 350 -> 297. Docs: FEATURES-100-SOVEREIGN.md.
 - Core loop unchanged; real sats still gated.
 
 ## Hourly verification — 2026-12-17 03:17 America/Toronto

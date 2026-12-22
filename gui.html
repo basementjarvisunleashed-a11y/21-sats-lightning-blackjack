@@ -1185,15 +1185,15 @@ async function sovereigntyStrip() {
   };
   try {
     const d = await api("/api/bitcoin17");
-    set("stripBtc17", '<span class="dot"></span><b>₿ Bitcoin 100</b> ' + d.live + " live / " + d.roadmap + " roadmap", "live");
+    set("stripBtc17", '<span class="dot"></span><b>₿ Bitcoin 100</b> ' + escapeHTML(String(d.live)) + " live / " + escapeHTML(String(d.roadmap)) + " roadmap", "live");
   } catch (e) { set("stripBtc17", '<span class="dot"></span><b>₿ Bitcoin 100</b> offline demo'); }
   try {
     const s = await api("/api/sovereign/score?own_nostr_keys=1&tor=1");
-    set("stripSov100", '<span class="dot"></span><b>🔓 Sovereign 100</b> score ' + s.score + "/100 · " + s.rung, "live");
+    set("stripSov100", '<span class="dot"></span><b>🔓 Sovereign 100</b> score ' + escapeHTML(String(s.score)) + "/100 · " + escapeHTML(String(s.rung)), "live");
   } catch (e) { set("stripSov100", '<span class="dot"></span><b>🔓 Sovereign 100</b> offline demo'); }
   try {
     const h = await api("/api/health");
-    set("stripRegistry", '<span class="dot"></span><b>📇 Registry</b> ' + h.feature_registry_count + " features", "live");
+    set("stripRegistry", '<span class="dot"></span><b>📇 Registry</b> ' + escapeHTML(String(h.feature_registry_count)) + " features", "live");
   } catch (e) { set("stripRegistry", '<span class="dot"></span><b>📇 Registry</b> 350'); }
 }
 

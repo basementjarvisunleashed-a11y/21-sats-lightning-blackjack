@@ -5538,6 +5538,7 @@ class MockCashuMint:
                         for a, k in self.secret_keys.items()}
         self.keyset_id = cashu_keyset_id(self.pubkeys)
         self.spent = set()
+        self._spend_lock = threading.Lock()
         self.melt_quotes = {}
         self.mint_quotes = {}
 
@@ -5566,15 +5567,29 @@ class MockCashuMint:
         return signatures
 
     def _verify_and_spend(self, inputs):
-        for p in inputs:
-            if p["secret"] in self.spent:
-                raise ValueError("proof already spent")
-            y = cashu_hash_to_curve(p["secret"].encode())
-            expected = _point_hex(nostr_lib._mul(y, self.secret_keys[p["amount"]]))
-            if expected != p["C"]:
-                raise ValueError("invalid proof signature")
-        for p in inputs:
-            self.spent.add(p["secret"])
+        # B1 fix (overnight audit): close the TOCTOU double-spend window.
+        # Hold the spend lock for the whole verify+mark operation, and mark
+        # each secret spent BEFORE its signature check so two concurrent
+        # melts presenting the same proof can never both pass the spent-check.
+        # On any failure the secrets claimed by THIS call are rolled back so
+        # a rejected request cannot lock proofs forever.
+        claimed = []
+        try:
+            with self._spend_lock:
+                for p in inputs:
+                    if p["secret"] in self.spent:
+                        raise ValueError("proof already spent")
+                    self.spent.add(p["secret"])
+                    claimed.append(p["secret"])
+                for p in inputs:
+                    y = cashu_hash_to_curve(p["secret"].encode())
+                    expected = _point_hex(nostr_lib._mul(y, self.secret_keys[p["amount"]]))
+                    if expected != p["C"]:
+                        raise ValueError("invalid proof signature")
+        except Exception:
+            for s in claimed:
+                self.spent.discard(s)
+            raise
 
     def handle(self, method, path, body):
         if path == "/v1/keysets":
@@ -5593,11 +5608,15 @@ class MockCashuMint:
                     "fee_reserve": self.FEE_RESERVE, "state": "UNPAID",
                     "expiry": int(time.time()) + 600}
         if path.startswith("/v1/melt/quote/bolt11/"):
-            q = self.melt_quotes[path.rsplit("/", 1)[1]]
+            q = self.melt_quotes.get(path.rsplit("/", 1)[1])
+            if q is None:
+                raise ValueError("unknown melt quote")
             return {"quote": path.rsplit("/", 1)[1], "amount": q["amount"],
                     "fee_reserve": self.FEE_RESERVE, "state": q["state"]}
         if path == "/v1/melt/bolt11" and method == "POST":
-            q = self.melt_quotes[body["quote"]]
+            q = self.melt_quotes.get(body.get("quote"))
+            if q is None:
+                raise ValueError("unknown melt quote")
             inputs = body["inputs"]
             total = sum(p["amount"] for p in inputs)
             fee = -(-self.INPUT_FEE_PPK * len(inputs) // 1000)

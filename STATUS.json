@@ -3,24 +3,25 @@
   "project": "21 Sats (frontend)",
   "model": "Qwen4-35B-A3B-GGUF",
   "state": "ready_for_handover",
-  "task": "FIND ALL PROBLEMS v1-20 (HgX 2026-12-21): COMPLETE.",
-  "summary": "Audit done. Fixed: MED cashu withdraw ALLOW_REAL_SATS exit-gate violation (server.py:5821, exits never gated); LOW VERSIONS.md v11 stale row linked 16ba6d9. Reported: MED honest-count drift (btc17 79/21 header vs 87/18 rows; sovereign ~83/24; rail rows 90/10 vs server 35/65), LOW website Registry 340 vs 350, INFO signet drill operator-only (Issue #14), INFO no local tags. 286 tests passed. Doc: docs/PROBLEMS-V1-20-AUDIT.md.",
-  "next": "Jarvis: review + merge PR #137 (branch audit/problems-v1-20-2026-12-21), then optional docs-only recount PR for honest counts. Then idle.",
+  "task": "AMP 100 AI (HgX 2026-12-21): COMPLETE \u2014 docs + guard test + wiring.",
+  "summary": "docs/FEATURES-100-AI.md generated from V20-INSANE-AI-SPEC numbered list: 100 rows (10 categories x 10), ai20_001..ai20_100, ALL ROADMAP \u2014 0 live / 100 roadmap, honest, spec only, audit gate first. CI drift guard test_ai_doc_matches_v20_spec added (doc must match spec exactly). Wiring: README list+footer, docs/README table, website #v20-ai-100 section. .gitignore excludes local .unsloth-packages/. Full suite 289/289 passed. Honest counts: Bitcoin 87 live/13 roadmap, sovereign 83/17, AI 0/100.",
+  "next": "Jarvis: review + merge PR #148 (branch amp/ai-100-doc-2026-12-21) when green. Then idle.",
   "blocked_reason": null,
   "files": [
     "STATUS.json"
   ],
   "evidence": [
-    "main b05ea01",
-    "PR #137",
-    "286 tests passed 0 failed"
+    "main 6956d4b base",
+    "PR #148",
+    "289 tests passed 0 failed",
+    "guard test parses 100 spec items vs 100 doc rows"
   ],
   "gaps": [],
-  "updated_utc": "2026-12-21T20:18:15Z",
-  "branch": "audit/problems-v1-20-2026-12-21",
-  "pr": 137,
+  "updated_utc": "2026-12-22T02:58:41Z",
+  "branch": "amp/ai-100-doc-2026-12-21",
+  "pr": 148,
   "ready_for_handover": {
-    "branch": "audit/problems-v1-20-2026-12-21",
-    "pr": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/137"
+    "branch": "amp/ai-100-doc-2026-12-21",
+    "pr": "https://github.com/basementjarvisunleashed-a11y/21-sats-lightning-blackjack/pull/148"
   }
 }

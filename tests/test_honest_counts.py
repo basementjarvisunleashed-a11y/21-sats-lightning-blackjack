@@ -34,3 +34,24 @@ def test_website_registry_current():
     text = (ROOT / "website/index.html").read_text()
     assert "Registry 340, health" not in text
     assert "Registry 350" in text
+
+AI_DOC = ROOT / "docs" / "FEATURES-100-AI.md"
+AI_SPEC = ROOT / "docs" / "V20-INSANE-AI-SPEC.md"
+
+
+def test_ai_doc_matches_v20_spec():
+    """The AI-100 doc must match the v20 spec's numbered list exactly:
+    100 rows, all roadmap (0 live until proven), names in order. The spec
+    is the source of truth; this test fails CI if the doc drifts."""
+    spec = AI_SPEC.read_text(encoding="utf-8")
+    section = spec.split("## 100 AI features", 1)[1].split("\n## ", 1)[0]
+    items = re.findall(r"^\s*(\d+)\.\s+(.+?)\s+\u2014\s+roadmap\s*$", section, re.M)
+    assert len(items) == 100, f"spec must list 100 AI features, found {len(items)}"
+    doc = AI_DOC.read_text(encoding="utf-8")
+    assert "0 live / 100 roadmap" in doc, "AI doc header must say 0 live / 100 roadmap"
+    rows = re.findall(r"\| (ai20_\d{3}) \| ([^|]+) \| ([^|]+) \| (live|roadmap) \|", doc)
+    assert len(rows) == 100, f"AI doc must have 100 rows, found {len(rows)}"
+    assert all(r[3] == "roadmap" for r in rows), "no AI feature is live until proven"
+    assert [int(r[0].split("_")[1]) for r in rows] == list(range(1, 101)), "row IDs must be 001..100 in order"
+    for (num, name), (_id, _cat, feat, _status) in zip(items, rows):
+        assert feat.strip() == name.strip(), f"row {num}: doc says {feat!r}, spec says {name!r}"

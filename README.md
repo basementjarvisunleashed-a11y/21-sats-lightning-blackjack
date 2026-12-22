@@ -485,6 +485,7 @@ Stable URL scheme — adding a game is data, not redesign:
 - **172 features, all live:** [docs/FEATURES-100.md](docs/FEATURES-100.md)
 - **100 self-sovereign features (79 live / 21 roadmap, honest):** [docs/FEATURES-100-SOVEREIGN.md](docs/FEATURES-100-SOVEREIGN.md) — API `/api/sovereign`
   — the v10 hundred plus the v11 Tier-1 pack below.
+- **100 AI features (0 live / 100 roadmap, honest — v20 spec only, audit gate first):** [docs/FEATURES-100-AI.md](docs/FEATURES-100-AI.md)
 - **Feature parity:** every feature works in ALL settings —
   anyone + invite (invited), guest + NIP-07, play + real sats,
   local + world (funnel/onion), lobby + table. The matrix is live at
@@ -640,7 +641,7 @@ Open source (MIT) in every format — full matrix and honest gates in
 [Self-host](docs/SELF-HOST.md) · [API](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Deploy](docs/DEPLOY.md) · [Platform](docs/PLATFORM.md) ·
 [SDK](docs/SDK.md) · [100 sovereign](docs/FEATURES-100-SOVEREIGN.md) ·
-[100 Bitcoin-only](docs/FEATURES-100-BITCOIN-ONLY.md) · [v11 features](docs/FEATURES-100.md) ·
+[100 Bitcoin-only](docs/FEATURES-100-BITCOIN-ONLY.md) · [100 AI](docs/FEATURES-100-AI.md) · [v11 features](docs/FEATURES-100.md) ·
 [Testing](docs/TESTING.md) · [Transparency](docs/TRANSPARENCY.md) ·
 [Versions](docs/VERSIONS.md) · [Changelog](CHANGELOG.md) ·
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·

@@ -27,6 +27,7 @@ Start at the [README hub](../README.md), then:
 | [TRANSPARENCY.md](TRANSPARENCY.md) | Open-source, Bitcoin-only, version-access principles |
 | [VERSIONS.md](VERSIONS.md) | Every version v1-v15, commit + zip |
 | [VERSIONS-1-20-MEMORY-ARCHITECTURE.md](VERSIONS-1-20-MEMORY-ARCHITECTURE.md) | Local Qwen memory v1-v20 + platform architecture map (PR #134) |
+| [UNSLOTH-TRIPLE-CHECK-2026-12-21.md](UNSLOTH-TRIPLE-CHECK-2026-12-21.md) | Every local-Qwen/Unsloth pass accounted, handshake, gaps |
 | [PROBLEMS-V1-20-AUDIT.md](PROBLEMS-V1-20-AUDIT.md) | Problems v1-v20 audit: exit-gate fix + reported drift (PR #137) |
 | [GUI-ACCESSIBILITY-PASS-2026-12-21.md](GUI-ACCESSIBILITY-PASS-2026-12-21.md) | GUI accessibility: strategy-hint sidebar fix + switchTab guard (PR #116) |
 | [FULL-HOUSE-AUDIT-2026-12-20.md](FULL-HOUSE-AUDIT-2026-12-20.md) | Local Qwen full-house audit (PR #62) |

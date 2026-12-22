@@ -693,3 +693,7 @@ HGX Arcade · HGX Engineering · Jarvis
 PR #107 docker/setup-buildx-action 3 -> 4 merged 6c4496f, checks 11/11 green. PR #108 actions/deploy-pages 4 -> 5 merged cece621, checks 7/7 green, Pages deploy run #63 success. No open PRs remain. Issue #14 stays open: signet drill not run, operator-only. Real sats LOCKED node+LND only, exits never gated.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+
+## Seed — Announcements: "Unsloth triple-check — every local-Qwen pass accounted (2026-12-21)"
+
+Every Unsloth/local-Qwen pass triple-checked against GitHub main 13365a8: merged/superseded table, handshake, honest counts in docs/UNSLOTH-TRIPLE-CHECK-2026-12-21.md. No open PRs; Issue #14 signet drill only. Amp 100/100/100 not merged yet (uncommitted, no PR) — honestly labelled. Real sats LOCKED node+LND only, exits never gated.

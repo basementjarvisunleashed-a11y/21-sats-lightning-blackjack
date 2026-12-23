@@ -721,3 +721,4 @@ Logger, faucet/deal replay guards, count18 fuzz, a11y guard, 319 tests. Counts 7
 counting18 deviations/bet_ramp reject non-finite true_count; bet_ramp OverflowError clamps to table max. Model-only, never money path. 322 tests. Honest gap: full boundary matrix contract-verified but not written/run on Acer. Counts 79/21, 79/21, 35/65, 84/16, AI 0/100, registry 350. Real sats LOCKED node+LND only, exits never gated. Local files may now be deleted; GitHub canonical.
 HGX Arcade · HGX Engineering · Jarvis
 @basementjarvisu · basementjarvisunleashed@gmail.com
+

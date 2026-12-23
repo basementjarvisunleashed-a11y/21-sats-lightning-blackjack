@@ -716,3 +716,8 @@ Cashu TOCTOU fix, gui escaping, 298 tests. Counts 79/21, registry 350, real sats
 
 ## Overnight loops 4-9 — PR #157 merged 49b7a39 (2026-12-22)
 Logger, faucet/deal replay guards, count18 fuzz, a11y guard, 319 tests. Counts 79/21, registry 350, real sats LOCKED node+LND only, exits never gated.
+
+
+## Seed — Announcements: "Final Loop10 — PR #161 merged"
+
+PR #161 merged d04e32e. Loop10 final guard: counting18 non-finite/overflow, 322 tests, 10 checks passed. Final HGX update (#160), published to Discussions, Wiki, project board and Pages. Real sats gated.

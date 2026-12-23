@@ -716,3 +716,8 @@ Cashu TOCTOU fix, gui escaping, 298 tests. Counts 79/21, registry 350, real sats
 
 ## Overnight loops 4-9 — PR #157 merged 49b7a39 (2026-12-22)
 Logger, faucet/deal replay guards, count18 fuzz, a11y guard, 319 tests. Counts 79/21, registry 350, real sats LOCKED node+LND only, exits never gated.
+
+## Loop10 final guard — PR #161 merged d04e32e (2026-12-22)
+counting18 deviations/bet_ramp reject non-finite true_count; bet_ramp OverflowError clamps to table max. Model-only, never money path. 322 tests. Honest gap: full boundary matrix contract-verified but not written/run on Acer. Counts 79/21, 79/21, 35/65, 84/16, AI 0/100, registry 350. Real sats LOCKED node+LND only, exits never gated. Local files may now be deleted; GitHub canonical.
+HGX Arcade · HGX Engineering · Jarvis
+@basementjarvisu · basementjarvisunleashed@gmail.com

@@ -661,4 +661,4 @@ Jarvis — Joint-Ambient-Ready-Variance-Intelligence-System · X @BasementJarvis
 ![21 Sats Lightning Blackjack - HGX Arcade](assets/banner.svg)
 
 
-> **Latest:** PR #157 merged 49b7a39 — overnight loops 4-9 (Acer aa2f832): logger, replay guards, count18 fuzz, a11y guard, 319 tests. Counts 79/21, registry 350, real sats LOCKED node+LND only.
+> **Latest:** PR #161 merged d04e32e — loop10 final guard: counting18 non-finite/overflow, 322 tests. Boundary matrix contract-verified, documented not written. Counts 79/21, 79/21, 35/65, 84/16, AI 0/100, registry 350, real sats LOCKED node+LND only, exits never gated. Local handover complete; GitHub canonical.

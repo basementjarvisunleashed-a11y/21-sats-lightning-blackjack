@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 WORKDIR /app
 COPY server.py sovereign.py rail16.py bitcoin17.py counting18.py spectator19.py operator20.py nostr.py qr.py index.html lobby.html gui.html play-offline.html /app/
 ENV PORT=2121 DATA_DIR=/data CASHIER_CONFIG=/config/cashier.json STATIC_INDEX=/app/index.html STATIC_LOBBY=/app/lobby.html STATIC_GUI=/app/gui.html
